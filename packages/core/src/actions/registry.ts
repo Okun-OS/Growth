@@ -3,8 +3,15 @@
  * Growth AI greifen ausschließlich über dieses Register auf Schreiboperationen zu.
  */
 import { ActionRegistry } from './framework.js';
+import { markNotificationsRead } from '../modules/notifications.js';
+import { companyActions } from '../modules/company.js';
+import { campaignActions } from '../modules/campaigns.js';
+import { leadActions } from '../modules/leads.js';
+import { billingActions } from '../modules/billing.js';
+import { extraActions } from './extra.js';
 
 export function buildRegistry(): ActionRegistry {
   const registry = new ActionRegistry();
+  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...extraActions());
   return registry;
 }

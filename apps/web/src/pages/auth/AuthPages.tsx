@@ -1,0 +1,374 @@
+/**
+ * Registrierung, Anmeldung, E-Mail-Bestätigung, Passwort-Reset, MFA (O01–O08).
+ * Meldungen bewusst generisch (Schutz vor Konto-Enumeration).
+ */
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { MailCheck, ShieldCheck } from 'lucide-react';
+import { apiPost, ApiError, errorMessage } from '../../app/api';
+import { useSession } from '../../app/session';
+import { BareShell } from '../../components/shell/AppShell';
+import { Button, Card, Field, Input, Notice } from '../../components/ui';
+
+function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+  return (
+    <BareShell>
+      <div className="auth">
+        <Card className="auth__card" glow>
+          <h1>{title}</h1>
+          {subtitle ? <p className="muted" style={{ marginBottom: 20 }}>{subtitle}</p> : null}
+          {children}
+        </Card>
+      </div>
+    </BareShell>
+  );
+}
+
+function SocialLogin() {
+  const { authProvider } = useSession();
+  // O02/O03: Offizielle Google-/Microsoft-Anmeldung läuft über Supabase Auth.
+  if (authProvider !== 'supabase') {
+    return (
+      <Notice tone="info">
+        Anmeldung mit Google oder Microsoft ist verfügbar, sobald Supabase Auth mit den OAuth-Zugängen eingerichtet ist (siehe Zugangsliste).
+      </Notice>
+    );
+  }
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      <a className="btn btn--block" href="/api/auth/oauth/google">
+        Mit Google anmelden
+      </a>
+      <a className="btn btn--block" href="/api/auth/oauth/azure">
+        Mit Microsoft anmelden
+      </a>
+    </div>
+  );
+}
+
+export function LoginPage() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const { refresh } = useSession();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await apiPost('/api/auth/login', { email, password });
+      await refresh();
+      navigate(params.get('next') ?? '/', { replace: true });
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AuthLayout title="Willkommen zurück" subtitle="Melde dich bei OKUN Growth an.">
+      <form className="stack" onSubmit={submit} noValidate>
+        <Field label="E-Mail-Adresse">{(p) => <Input {...p} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
+        <Field label="Passwort">{(p) => <Input {...p} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        <Button type="submit" variant="primary" size="lg" block loading={busy} disabled={!email || !password}>
+          Anmelden
+        </Button>
+        <div className="row row--between small">
+          <Link to="/forgot-password">Passwort vergessen?</Link>
+          <Link to="/register">Konto erstellen</Link>
+        </div>
+        <SocialLogin />
+      </form>
+    </AuthLayout>
+  );
+}
+
+export function RegisterPage() {
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ displayName: '', email: '', password: '', acceptTerms: false, acceptPrivacy: false });
+  const [error, setError] = useState<string | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setProblems([]);
+    try {
+      await apiPost('/api/auth/register', form);
+      navigate(`/check-email?email=${encodeURIComponent(form.email)}`);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        const d = err.details as { problems?: string[] } | null;
+        setProblems(d?.problems ?? []);
+      }
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AuthLayout title="Konto erstellen" subtitle="Starte mit OKUN Growth. Die Registrierung löst keine kostenpflichtige Buchung aus.">
+      <form className="stack" onSubmit={submit} noValidate>
+        <Field label="Dein Name">{(p) => <Input {...p} autoComplete="name" value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} />}</Field>
+        <Field label="E-Mail-Adresse">{(p) => <Input {...p} type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />}</Field>
+        <Field label="Passwort" hint="Mindestens 10 Zeichen. Eine längere Passphrase ist sicherer als Sonderzeichen-Regeln." error={problems.length ? problems.join(' · ') : null}>
+          {(p) => <Input {...p} type="password" autoComplete="new-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />}
+        </Field>
+        <label className="check">
+          <input type="checkbox" checked={form.acceptTerms} onChange={(e) => setForm({ ...form, acceptTerms: e.target.checked })} />
+          <span>
+            Ich akzeptiere die <Link to="/legal/agb" target="_blank">AGB</Link> (Entwurf, Version wird protokolliert).
+          </span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={form.acceptPrivacy} onChange={(e) => setForm({ ...form, acceptPrivacy: e.target.checked })} />
+          <span>
+            Ich habe die <Link to="/legal/datenschutz" target="_blank">Datenschutzinformationen</Link> gelesen.
+          </span>
+        </label>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        <Button type="submit" variant="primary" size="lg" block loading={busy} disabled={!form.email || !form.password || !form.acceptTerms || !form.acceptPrivacy}>
+          Konto erstellen
+        </Button>
+        <p className="small muted">
+          Bereits registriert? <Link to="/login">Zur Anmeldung</Link>
+        </p>
+        <SocialLogin />
+      </form>
+    </AuthLayout>
+  );
+}
+
+export function CheckEmailPage() {
+  const [params] = useSearchParams();
+  const email = params.get('email') ?? '';
+  const [sent, setSent] = useState(false);
+  return (
+    <AuthLayout title="Prüfe dein Postfach">
+      <div className="stack">
+        <MailCheck size={40} color="var(--brand)" aria-hidden />
+        <p>
+          Wenn die Adresse <strong>{email}</strong> gültig ist, haben wir dir eine E-Mail geschickt. Bestätige den Link, um fortzufahren. Der Link ist 24 Stunden gültig.
+        </p>
+        <Button
+          disabled={!email || sent}
+          onClick={async () => {
+            await apiPost('/api/auth/resend-verification', { email });
+            setSent(true);
+          }}
+        >
+          {sent ? 'Erneut gesendet' : 'Bestätigungs-E-Mail erneut senden'}
+        </Button>
+        <DevMailHint />
+        <Link to="/login">Zur Anmeldung</Link>
+      </div>
+    </AuthLayout>
+  );
+}
+
+/** Im Entwicklungsmodus werden E-Mails nicht versendet – Hinweis auf die Outbox. */
+function DevMailHint() {
+  if (!import.meta.env.DEV) return null;
+  return (
+    <Notice tone="sandbox" title="Entwicklungsmodus">
+      E-Mails werden lokal nicht versendet. Du findest sie unter <a href="/dev/mail">/dev/mail</a>.
+    </Notice>
+  );
+}
+
+export function VerifyEmailPage() {
+  const [params] = useSearchParams();
+  const { refresh, session } = useSession();
+  const [state, setState] = useState<'pending' | 'ok' | 'error'>('pending');
+  useEffect(() => {
+    const token = params.get('token') ?? params.get('token_hash');
+    if (!token) {
+      setState('error');
+      return;
+    }
+    apiPost<{ ok: boolean }>('/api/auth/verify', { token })
+      .then(async (r) => {
+        setState(r.ok ? 'ok' : 'error');
+        await refresh();
+      })
+      .catch(() => setState('error'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <AuthLayout title="E-Mail-Bestätigung">
+      {state === 'pending' ? <p>Wird geprüft …</p> : null}
+      {state === 'ok' ? (
+        <div className="stack">
+          <Notice tone="info" title="Bestätigt">Deine E-Mail-Adresse ist bestätigt.</Notice>
+          <Link className="btn btn--primary" to={session ? '/' : '/login'}>
+            Weiter
+          </Link>
+        </div>
+      ) : null}
+      {state === 'error' ? (
+        <div className="stack">
+          <Notice tone="error" title="Link ungültig oder abgelaufen">Fordere auf der Anmeldeseite eine neue Bestätigungs-E-Mail an.</Notice>
+          <Link to="/login">Zur Anmeldung</Link>
+        </div>
+      ) : null}
+    </AuthLayout>
+  );
+}
+
+export function VerifyPendingPage() {
+  const { session } = useSession();
+  return (
+    <AuthLayout title="Bitte bestätige deine E-Mail" subtitle="Bevor du loslegen kannst, bestätige bitte deine E-Mail-Adresse.">
+      <CheckEmailInner email={session?.email ?? ''} />
+    </AuthLayout>
+  );
+}
+
+function CheckEmailInner({ email }: { email: string }) {
+  const [sent, setSent] = useState(false);
+  return (
+    <div className="stack">
+      <p>
+        Wir haben eine E-Mail an <strong>{email}</strong> geschickt.
+      </p>
+      <Button
+        disabled={sent}
+        onClick={async () => {
+          await apiPost('/api/auth/resend-verification', { email });
+          setSent(true);
+        }}
+      >
+        {sent ? 'Erneut gesendet' : 'Erneut senden'}
+      </Button>
+      <DevMailHint />
+      <Button
+        variant="ghost"
+        onClick={async () => {
+          await apiPost('/api/auth/logout');
+          window.location.assign('/login');
+        }}
+      >
+        Abmelden
+      </Button>
+    </div>
+  );
+}
+
+export function ForgotPasswordPage() {
+  const [email, setEmail] = useState('');
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    <AuthLayout title="Passwort zurücksetzen" subtitle="Wir senden dir einen sicheren Link (60 Minuten gültig).">
+      {done ? (
+        <div className="stack">
+          <Notice tone="info">Falls ein Konto zu dieser Adresse existiert, haben wir dir eine E-Mail geschickt.</Notice>
+          <DevMailHint />
+          <Link to="/login">Zur Anmeldung</Link>
+        </div>
+      ) : (
+        <form
+          className="stack"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            await apiPost('/api/auth/password/forgot', { email }).catch(() => undefined);
+            setBusy(false);
+            setDone(true);
+          }}
+        >
+          <Field label="E-Mail-Adresse">{(p) => <Input {...p} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
+          <Button type="submit" variant="primary" block loading={busy} disabled={!email}>
+            Link anfordern
+          </Button>
+        </form>
+      )}
+    </AuthLayout>
+  );
+}
+
+export function ResetPasswordPage() {
+  const [params] = useSearchParams();
+  const token = params.get('token') ?? params.get('token_hash') ?? '';
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    <AuthLayout title="Neues Passwort festlegen">
+      {done ? (
+        <div className="stack">
+          <Notice tone="info">Dein Passwort wurde geändert. Alle Sitzungen wurden abgemeldet.</Notice>
+          <Link className="btn btn--primary" to="/login">
+            Zur Anmeldung
+          </Link>
+        </div>
+      ) : (
+        <form
+          className="stack"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setError(null);
+            try {
+              await apiPost('/api/auth/password/reset', { token, password });
+              setDone(true);
+            } catch (err) {
+              setError(errorMessage(err));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Field label="Neues Passwort" hint="Mindestens 10 Zeichen.">
+            {(p) => <Input {...p} type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}
+          </Field>
+          {error ? <Notice tone="error">{error}</Notice> : null}
+          <Button type="submit" variant="primary" block loading={busy} disabled={!password || !token}>
+            Passwort speichern
+          </Button>
+        </form>
+      )}
+    </AuthLayout>
+  );
+}
+
+export function MfaVerifyPage() {
+  const { refresh } = useSession();
+  const navigate = useNavigate();
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <AuthLayout title="Zweiter Faktor" subtitle="Gib den 6-stelligen Code aus deiner Authenticator-App oder einen Wiederherstellungscode ein.">
+      <form
+        className="stack"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          try {
+            await apiPost('/api/auth/mfa/verify', { code });
+            await refresh();
+            navigate('/', { replace: true });
+          } catch (err) {
+            setError(errorMessage(err));
+          }
+        }}
+      >
+        <ShieldCheck size={36} color="var(--brand)" aria-hidden />
+        <Field label="Code">{(p) => <Input {...p} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.trim())} />}</Field>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        <Button type="submit" variant="primary" block disabled={code.length < 6}>
+          Bestätigen
+        </Button>
+      </form>
+    </AuthLayout>
+  );
+}

@@ -1,0 +1,26 @@
+/* OKUN Growth – design tokens v1.0, Vorschlag */
+:root {
+  color-scheme: dark;
+  --brand: #FF7900; --brand-light: #FFB347; --bg: #080A0D;
+  --surface: #16181B; --input: #23262A; --border: #3A3C41;
+  --muted: #9CA3AF; --text: #F5F6F7; --white: #FFFFFF;
+  --success: #22C55E; --error: #EF4444; --warning: #F59E0B; --info: #3B82F6;
+  --font: Inter, system-ui, sans-serif;
+  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-pill: 999px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px;
+  --glow: 0 0 14px rgb(255 121 0 / 30%); --transition: 160ms ease;
+}
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 14px/1.5 var(--font); }
+.growth-shell { min-height: 100dvh; position: relative; isolation: isolate; }
+.growth-shell::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: 300px; background: linear-gradient(to bottom, transparent, var(--bg)), url('./OKUN_Growth_Background.webp') center 53% / cover no-repeat; opacity: .8; pointer-events: none; }
+.growth-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+.growth-button { min-height: 44px; padding: 10px 18px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--input); color: var(--text); font: 600 14px/1.4 var(--font); cursor: pointer; transition: background var(--transition), box-shadow var(--transition); }
+.growth-button--primary { background: var(--brand); color: #080A0D; border-color: var(--brand-light); box-shadow: var(--glow); }
+.growth-button--primary:hover:not(:disabled) { background: var(--brand-light); }
+.growth-button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+:where(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--brand-light); outline-offset: 3px; }
+.growth-input { min-height: 44px; box-sizing: border-box; background: var(--input); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; font: inherit; }
+.growth-grid { display: grid; gap: 16px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+@media (max-width: 1199px) { .growth-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 767px) { .growth-grid { grid-template-columns: 1fr; } .growth-shell::before { height: 200px; opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
