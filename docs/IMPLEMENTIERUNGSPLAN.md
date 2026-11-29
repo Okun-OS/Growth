@@ -1,0 +1,28 @@
+# Implementierungsplan OKUN Growth
+
+Vollständiger Zielumfang laut Masterkonzept V0.25 – phasenweise Umsetzung als vertikale Funktionsketten (Daten, Logik, UI, Integration, Tests). Status je Funktions-ID: `FUNKTIONSMATRIX.md`.
+
+## Etappen und Abhängigkeiten
+
+| Etappe | Inhalt | Abhängig von | Stand |
+|---|---|---|---|
+| 0 Fundament | Monorepo, Datenmodell aller Module, Migrationen, RLS, Auth/Sitzungen/MFA, Mandanten/Rollen, Aktionsregister mit Idempotenz und Audit, Job-Queue, E-Mail, Adapter-Schnittstellen | – | ✅ |
+| 1 Designsystem & Shell | Tokens, Komponenten, Kopfbereich D01–D06, Light/Dark, Auth- und Workspace-Seiten | 0 | ✅ |
+| 2 Kernkette | Unternehmensprofil/Angebote → Kampagnenentwurf (Assistent + Growth AI, gemeinsamer Entwurf) → Lead-Eingang mit Dubletten → Abrechnungsnachweis/Tarife → KPIs | 0–1 | Backend ✅, UI in Arbeit |
+| 3 Cockpit & Workspaces | Dashboard D01–D20, Kampagnenübersicht K01–K15, Kampagnen-Workspace C01–C30, Lead Center LC01–LC40 (UI) | 2 | in Arbeit |
+| 4 Growth AI | Chat-Workspace mit Tool-Aufrufen über das Aktionsregister, Gesprächshistorie, Uploads, Diktat/Transkription, Kontextaufbau, Kostenprotokoll | 2 | geplant |
+| 5 Publishing | Anzeigenentwürfe, Freigabe an Snapshot gebunden, Publishing-Jobs je Plattform mit idempotenten Schritten, Teilfehler/Retry/Abgleich, Status-Sync, Pausieren/Fortsetzen; Meta/Google live nach Zugang | 2, Integrationen | geplant |
+| 6 Conversion | Formular-/Quiz-Builder (Logik, Scoring, Vorschau, native Kompatibilität), Landingpage-Builder (Renderer, Hosting, Versionen, Domains), Funnel-Tracking | 2 | geplant |
+| 7 Creative Studio | Brief, Generierung (Bild/Text), Editor mit Ebenen und Versionen, Formate, Tests, Übergabe an Anzeigen | 4, 5 | geplant |
+| 8 Setter | Konfiguration, Vorlagen, Opt-in/24-h-Regel, Follow-ups, Übernahme, Kalenderbuchung, Simulation | 2, Integrationen | geplant |
+| 9 Integrationscenter | OAuth-Verbindungen, Ressourcenauswahl, Sync, Fehler, API-Schlüssel, Webhooks, Feldzuordnung | 0 | geplant |
+| 10 Optimierung | Monitoring, Signale, Empfehlungen mit Datengrundlage, Freigaben, Autopilot-Grenzen, Wirkungskontrolle, Not-Aus | 3, 5 | geplant |
+| 11 Onboarding | Geführter/selbstständiger Einstieg O01–O40 auf Basis der Module | 2–9 | teilweise |
+| 12 Superadmin | Getrennte Staff-Anmeldung mit MFA, Kunden, Umsätze, Lead-Register/Reklamationen, KI-Kosten, Betrieb, Feature Flags, Reports | alle | geplant |
+
+## Querschnitt je Etappe
+
+- Unit-/Integrations-Tests gegen PostgreSQL (inkl. Cross-Tenant-Negativtests), API-Tests, Playwright-E2E.
+- Lade-, Leer-, Fehler- und Teilerfolgszustände; responsive Darstellung; visuelle Gegenprüfung mit den Referenzbildern.
+- Keine echten Kosten, Nachrichten oder Veröffentlichungen ohne Freigabe; Testadapter gekennzeichnet.
+- Funktionsmatrix und Dokumentation werden mit jeder Etappe aktualisiert.

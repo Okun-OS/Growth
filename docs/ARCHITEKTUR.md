@@ -1,0 +1,51 @@
+# Architekturentscheidung (ADR-001) – OKUN Growth
+
+Stand: 29.11.2026 · Status: angenommen (technische Entscheidung des Entwicklungsteams; Anbieter gemäß Masterkonzept)
+
+## Kontext
+
+OKUN Growth ist eine Multi-Tenant-SaaS-Plattform, die Marketingplanung, Werbemittel, Veröffentlichung auf Meta und Google, Tracking, Optimierung, Leadverwaltung und KI-gestütztes Setting bis zur Terminbuchung abdeckt (Masterkonzept V0.25, 547 Funktions-IDs). Vorgaben: Supabase (Daten/Auth/Storage), Cloudflare (Hosting/Domains), Stripe, Resend, OpenAI/Anthropic/Vertex AI, Meta/Google/WhatsApp-APIs; strenge Mandantentrennung, typisierte KI-Aktionen, keine Mock-Erfolge, dauerhafte Hintergrundprozesse.
+
+## Entscheidungen
+
+| Thema | Entscheidung | Begründung |
+|---|---|---|
+| Sprache | TypeScript (Node 22, ESM) für Backend, Worker und Web | Eine Sprache, geteilte Zod-Schemas zwischen UI, API und KI-Tool-Definitionen; offizielle SDKs aller Kernanbieter |
+| Repository | pnpm-Monorepo: `apps/{api,web,worker}`, `packages/{shared,db,core,integrations,renderer}` | Klare Grenzen; ein Datenmodell und eine Aktionsschicht für alle Einstiegspunkte |
+| Datenbank | PostgreSQL 16, Supabase-kompatibel; Drizzle ORM + SQL-Migrationen | Supabase = Postgres; Drizzle liefert Typsicherheit ohne Laufzeit-Magie |
+| Mandantentrennung | `tenant_id` auf allen Mandantentabellen + **Row Level Security (FORCE)**; App-Rolle `okun_app` ohne BYPASSRLS; jede Operation in `withTenant()` mit `SET LOCAL app.tenant_id` | Zweite Verteidigungslinie zusätzlich zur serverseitigen Prüfung; Negativtests belegen die Trennung |
+| Privilegierter Zugriff | Systemrolle `okun_system` (BYPASSRLS) nur für Auth, Webhook-Routing, Worker-Fan-out, Superadmin | Minimierte, nachvollziehbare Ausnahmen |
+| Auth | API-eigene Fassade mit Server-Sitzungen (httpOnly-Cookie, Hash in DB, widerrufbar); Provider: **Supabase Auth** (Produktion), lokaler Provider (Argon2id) nur für Entwicklung/Test – Produktionsstart mit lokalem Provider wird verweigert | Kernanbieter bleibt Supabase; lokale Entwicklung ohne externe Zugänge möglich |
+| API | Fastify 5; CSRF-Schutz über Pflicht-Header `X-OKUN-Request` + Origin-Prüfung; Rate Limits; Helmet | Schlank, gut testbar (`inject`) |
+| Aktionsschicht | **Ein Aktionsregister** (`packages/core/src/actions`): Zod-Eingabe, Berechtigung, Wirkungsklasse (`read/internal/cost/external`), Idempotenzschlüssel (`action_executions`), Audit-Hash-Kette. Web nutzt `POST /api/actions/:name`, Growth AI dieselben Aktionen als Tools | Erfüllt D08, E21–E24, S39, F35, L39, P40, LC38, WA37, U38, I36, AI02 ohne parallele Logik |
+| KI | KI-Gateway (`core/ai/gateway.ts`): Modellregister + Aufgabenrouting aus DB (Superadmin), Kostenlimit vor Generierung, Verbrauch je Mandant/Kampagne/Aktion/Modell; Adapter: OpenAI (Responses/Images/Audio), Anthropic (Messages, adaptive Thinking, serverseitige Fallbacks), Testadapter | Anbieterzuordnung laut S. 117; Tool-Schleife läuft im eigenen Backend, weil jede Aktion serverseitig Rechte, Freigaben und Kosten prüfen muss und die Schleife anbieterneutral sein soll. Ein anbietergehosteter Agent-Dienst würde diese Prüfungen aus unserem Backend herauslösen |
+| Hintergrundjobs | Eigene dauerhafte Queue auf PostgreSQL (`jobs`, Outbox-Muster, `FOR UPDATE SKIP LOCKED`, Backoff, Dead-Letter, Singleton-Schlüssel) + Scheduler (`job_schedules`) | Jobs werden in derselben Transaktion wie die Fachänderung angelegt → keine verlorenen oder doppelten Publishing-/Abrechnungsaufträge; keine zusätzliche Infrastruktur |
+| Externe Integrationen | Adapter je Anbieter mit gemeinsamer Schnittstelle; je Verbindung Modus `live`/`sandbox`. Testadapter sind überall als „Testmodus“ gekennzeichnet und können Fehlerszenarien (Teilfehler, Timeout mit unklarem Ergebnis) simulieren | Entwicklung ohne Zugänge möglich, ohne Mock-Erfolge als Produktivfunktion auszugeben |
+| Web | React 19 + Vite 7 + React Router 7 + TanStack Query; eigenes CSS-Designsystem auf Basis der Original-Tokens; Inter selbst gehostet (kein Google-Fonts-CDN); Lucide-Icons | Volle Kontrolle über den hochwertigen schwarz-orangen Look; WCAG 2.2 AA als Ziel |
+| Landingpages | Strukturiertes JSON-Dokument + eigener Server-Renderer (`packages/renderer`), keine KI-Skripte; stabile URLs, Versionen, Rollback; später auslieferbar über Cloudflare | L01, L32, L40 |
+| Speicher | Supabase Storage (privater Bucket, nur serverseitig) bzw. lokales Dateisystem in Entwicklung; Upload-Prüfung per Magic Bytes | API12/U11/S14 |
+| Geheimnisse | `.env` nur lokal; Integrations-Tokens AES-256-GCM verschlüsselt mit Schlüssel-ID (Rotation); Tokens nur als Hash; Log-Redaktion | MASTER_PROMPT §6, I38 |
+| Tests | Vitest gegen echte PostgreSQL-Testdatenbank (inkl. RLS), Fastify-`inject` für API, Playwright für E2E und Screenshots | Abnahmeszenarien aus dem PDF reproduzierbar |
+
+## Datenfluss (vereinfacht)
+
+```
+Web (React) ──HTTP──► API (Fastify) ──► Aktionsregister ──► withTenant(tx) ──► PostgreSQL (RLS)
+   ▲                     │                    │                                 ▲
+   │                     │                    └─ enqueueJob (Outbox, gleiche Tx)─┤
+   │                     ├─ Growth AI: KI-Gateway ⇄ OpenAI/Anthropic (Tools = Aktionen)
+   │                     └─ Webhooks (Meta, Google, WhatsApp, Stripe) ─► Signaturprüfung ─► Dedupe ─► Aktionen
+Worker ◄── jobs (SKIP LOCKED) ──► Publishing, Sync, Setter, Abrechnung, Optimierung, E-Mail
+```
+
+## Konsequenzen
+
+- Neue Funktionen werden immer als Aktion (+ Lese-Endpunkt) umgesetzt; UI und Growth AI erhalten sie gleichzeitig.
+- Live-Integrationen benötigen Zugänge (siehe `ZUGAENGE.md`); bis dahin laufen Ketten vollständig im Testmodus und sind als solche gekennzeichnet.
+- Produktivbetrieb erfordert: Supabase-Projekt (EU), Resend, Stripe, KI-Zugänge, Hosting-Entscheidung für API/Worker (laut Konzept offen), Sentry.
+
+## Verworfene Alternativen
+
+- **pg-boss / externe Queue:** eigene Outbox-Queue ist transaktional mit den Fachdaten und ohne Zusatzdienst; pg-boss bleibt als Option.
+- **Next.js mit Server Actions:** keine klare Trennung zwischen Aktionsschicht und UI; zusätzlicher Worker wäre ohnehin nötig.
+- **Eigene Auth statt Supabase:** würde den gewünschten Kernanbieter stillschweigend ersetzen – nur als Entwicklungsprovider zulässig.

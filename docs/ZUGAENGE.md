@@ -1,0 +1,31 @@
+# Zugänge und Freigaben, die OKUN bereitstellen muss
+
+Grundlage: API19–API22, AI04 (S. 120, 125). Keine Schlüssel im Repository; Hinterlegung ausschließlich im Secrets Manager der jeweiligen Umgebung (Dev/Staging/Prod getrennt). Platzhalter siehe `.env.example`.
+
+| # | Zugang / Konto | Zweck im Produkt | Umgebungsvariablen | Status | Hinweise |
+|---|---|---|---|---|---|
+| 1 | **Supabase** (Organisation, Projekte Dev/Prod in EU-Region) | PostgreSQL, Auth (inkl. Google/Microsoft-Login), Storage | `DATABASE_URL_*`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | fehlt | Rollen `okun_app`/`okun_system` per SQL anlegen (siehe `scripts/db-setup.sh`); AVV/DPA prüfen; Auth-E-Mails per Custom SMTP über Resend |
+| 2 | **Resend** (verifizierte Versand-Subdomain, SPF/DKIM/DMARC) | System- und Auth-E-Mails, Bounce/Complaint-Webhooks | `RESEND_API_KEY`, `EMAIL_FROM`, `RESEND_WEBHOOK_SECRET` | fehlt | Getrennte Schlüssel Test/Prod |
+| 3 | **Stripe** (Konto, Test- und Live-Schlüssel) | Softwareabrechnung: Subscription 199 €/Monat bzw. Meter 50 €/Lead, SetupIntents/Checkout, Webhooks | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_SUBSCRIPTION`, `STRIPE_PRICE_PERFORMANCE`, `STRIPE_METER_EVENT_NAME` | fehlt | Preise und Meter in Stripe anlegen; Steuerdarstellung offen |
+| 4 | **OpenAI** (Organisation, Projektschlüssel, Billing) | Hauptchat (gpt-6.2-sol), Planung (gpt-6.2-astra), Bilder (gpt-image-2.6-*), Transkription (gpt-transcribe), Embeddings | `OPENAI_API_KEY` | fehlt | Datenverwendung/Retention prüfen (developers.openai.com/api/docs/guides/your-data) |
+| 5 | **Anthropic** (Workspace, Schlüssel, Billing) | Strategie (claude-opus-5-5), Texte (claude-sonnet-5-5), Setter/Klassifizierung (claude-haiku-5-5) | `ANTHROPIC_API_KEY` | fehlt | Serverseitige Fallbacks bei Ablehnungen aktiviert (Opus/Sonnet) |
+| 6 | **Google Cloud** (Projekt, Vertex AI API, Service Account) | KI-Video (Veo 3.1) – Kandidat | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_REGION`, `GOOGLE_APPLICATION_CREDENTIALS` | fehlt | Feature Flag `video_generation` standardmäßig aus |
+| 7 | **Meta Business / Developer** (App, Business-Portfolio, Tech-Provider) | Marketing API, Lead Ads (leadgen-Webhooks), Conversions API, WhatsApp Cloud API (Embedded Signup) | `META_APP_ID`, `META_APP_SECRET`, `META_GRAPH_VERSION`, `META_WEBHOOK_VERIFY_TOKEN`, `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID` | fehlt | App Review/Advanced Access für ads_management, leads_retrieval, whatsapp_business_* früh starten |
+| 8 | **Google Ads** (Cloud-Projekt mit API-Zugang, OAuth-Client, Managerkonto) | Kampagnen, Lead Form Assets, Reporting; Data Manager API für Offline-Conversions | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID`, `GOOGLE_LEAD_FORM_WEBHOOK_KEY` | fehlt | Seit 09.09.2026 projektbezogener Zugang (laut Konzept) |
+| 9 | **Microsoft Entra** (App-Registrierung) | Login mit Microsoft, Outlook-Kalender (Calendars.ReadWrite delegiert) | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | fehlt | |
+| 10 | **Cal.com** (OAuth-Client) | Buchungen/Verfügbarkeiten | `CALCOM_CLIENT_ID`, `CALCOM_CLIENT_SECRET` | fehlt | Calendly später |
+| 11 | **HubSpot / Pipedrive** (Developer-Apps) | CRM-Synchronisierung | `HUBSPOT_*`, `PIPEDRIVE_*` | fehlt | |
+| 12 | **OKUN CRM** | Eigener API-Vertrag + Testinstanz | `OKUN_CRM_BASE_URL` | fehlt | API-Vertrag muss von OKUN bereitgestellt werden |
+| 13 | **Cloudflare** (Zone, API-Token, Cloudflare for SaaS) | Hosting/CDN, Kundendomains (Custom Hostnames), TLS | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_SAAS_FALLBACK_ORIGIN` | fehlt | Domain für Landingpages festlegen (Konzept nutzt Platzhalter) |
+| 14 | **Sentry** (optional) | Fehlerüberwachung mit PII-Filter | `SENTRY_DSN` | fehlt | |
+| 15 | **Domain & DNS** | App-, API- und Seiten-Domains, Versand-Subdomain | – | fehlt | |
+| 16 | **Testwerbekonten** Meta/Google | Abnahmetests T01–T03 ohne echte Ausgaben | – | fehlt | |
+| 17 | **Backend-Hosting** (API + Worker) | Dauerhafte Prozesse | – | Entscheidung offen | Laut Konzept noch festzulegen |
+
+## Vom Entwickler eingerichtet (API20)
+
+- Getrennte Umgebungen über eigene Datenbanken/Projekte und eigene `.env` je Umgebung.
+- Rollen nach Minimalprinzip: `okun_owner` (Migrationen), `okun_app` (RLS), `okun_system` (privilegierte Ausnahmen).
+- Webhook-Endpunkte: `/api/webhooks/{meta,whatsapp,google-leads,stripe,resend}` (Signaturprüfung, Dedupe).
+- OAuth-Redirects: `${API_BASE_URL}/api/integrations/{provider}/callback`.
+- Schlüsselrotation: `ENCRYPTION_KEYS` mit Schlüssel-IDs; neue Schlüssel vorn eintragen, Altdaten werden beim nächsten Schreiben neu verschlüsselt.
