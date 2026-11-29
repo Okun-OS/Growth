@@ -24,3 +24,6 @@ export * from './modules/billing.js';
 export { decideBilling, normalizePhone, type BillingCandidate, type BillingDecision, type BillingRuleSettings } from './modules/billing-rules.js';
 export * from './ai/gateway.js';
 export * from './actions/extra.js';
+export * from './modules/assistant.js';
+export * from './modules/insights.js';
+export * from './modules/assets.js';

@@ -33,11 +33,13 @@ export function Button({
   icon,
   children,
   className = '',
+  disabled,
+  type = 'button',
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: 'sm' | 'lg'; loading?: boolean; block?: boolean; pill?: boolean; icon?: ReactNode }) {
   const cls = ['btn', variant !== 'secondary' ? `btn--${variant}` : '', size ? `btn--${size}` : '', block ? 'btn--block' : '', pill ? 'btn--pill' : '', className].filter(Boolean).join(' ');
   return (
-    <button type="button" className={cls} aria-busy={loading || undefined} disabled={loading || rest.disabled} {...rest}>
+    <button {...rest} type={type} className={cls} aria-busy={loading || undefined} disabled={Boolean(loading || disabled)}>
       {loading ? <span className="spinner" aria-hidden /> : icon}
       {children}
     </button>

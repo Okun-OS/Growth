@@ -25,7 +25,7 @@ import {
   type LeadConsent,
   type Tx,
 } from '@okun/db';
-import { PIPELINE_STAGES, QUALIFICATION_STATUSES, type ConversionPath, type LeadPlatform, type LeadSource, type PipelineStage, type Tariff } from '@okun/shared';
+import { PIPELINE_STAGES, QUALIFICATION_STATUSES, type ConversionPath, type LeadPlatform, type LeadSource, type PipelineStage, type QualificationStatus, type Tariff } from '@okun/shared';
 import { defineAction, type ActionContext } from '../actions/framework.js';
 import { AppError, notFound, precondition } from '../errors.js';
 import { enqueueJob } from '../jobs.js';
@@ -621,6 +621,7 @@ export interface LeadFilters {
   appointments?: 'booked' | 'qualified_booked';
   customers?: boolean;
   favorite?: boolean;
+  qualification?: QualificationStatus;
   assigneeUserId?: string;
   includeTests?: boolean;
   sort?: 'newest' | 'oldest' | 'score' | 'name';
@@ -639,6 +640,7 @@ function leadConditions(f: LeadFilters, opts: { ignoreStage?: boolean } = {}): S
     f.conversionPath ? eq(leads.conversionPath, f.conversionPath) : undefined,
     f.campaignId ? eq(leads.campaignId, f.campaignId) : undefined,
     f.favorite ? eq(leads.favorite, true) : undefined,
+    f.qualification ? eq(leads.qualificationStatus, f.qualification) : undefined,
     f.assigneeUserId ? eq(leads.assigneeUserId, f.assigneeUserId) : undefined,
     f.from ? sql`(${leads.submittedAt} at time zone ${tz})::date >= ${f.from}::date` : undefined,
     f.to ? sql`(${leads.submittedAt} at time zone ${tz})::date <= ${f.to}::date` : undefined,

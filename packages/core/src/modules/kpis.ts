@@ -143,12 +143,18 @@ export interface KpiBundle {
 export async function computeKpis(tx: Tx, tenantId: string, period: ResolvedPeriod, scope: Scope = {}): Promise<KpiBundle> {
   const tz = period.timezone;
   const { createdAt } = await tenantTimezone(tx, tenantId);
-  const [lc, lp] = await Promise.all([countLeads(tx, tz, period.current, scope), countLeads(tx, tz, period.previous, scope)]);
-  const [ac, ap] = await Promise.all([countAppointments(tx, tz, period.current, scope), countAppointments(tx, tz, period.previous, scope)]);
-  const [sc, sp] = await Promise.all([sumSpend(tx, period.current, scope), sumSpend(tx, period.previous, scope)]);
-  const [attrC, attrP] = await Promise.all([countLeads(tx, tz, period.current, scope, true), countLeads(tx, tz, period.previous, scope, true)]);
+  // Sequenziell: alle Abfragen laufen auf derselben Transaktionsverbindung (keine parallelen Queries je Client)
+  const lc = await countLeads(tx, tz, period.current, scope);
+  const lp = await countLeads(tx, tz, period.previous, scope);
+  const ac = await countAppointments(tx, tz, period.current, scope);
+  const ap = await countAppointments(tx, tz, period.previous, scope);
+  const sc = await sumSpend(tx, period.current, scope);
+  const sp = await sumSpend(tx, period.previous, scope);
+  const attrC = await countLeads(tx, tz, period.current, scope, true);
+  const attrP = await countLeads(tx, tz, period.previous, scope, true);
   const custAvail = await customersAvailable(tx, scope);
-  const [cc, cp] = custAvail ? await Promise.all([countCustomers(tx, tz, period.current, scope), countCustomers(tx, tz, period.previous, scope)]) : [null, null];
+  const cc = custAvail ? await countCustomers(tx, tz, period.current, scope) : null;
+  const cp = custAvail ? await countCustomers(tx, tz, period.previous, scope) : null;
   const dataStartsOn = createdAt.toISOString().slice(0, 10);
   // Vorzeitraum vor Datenbeginn → keine Vergleichsbasis
   const prevHasBase = period.previous.to >= dataStartsOn;
@@ -208,4 +214,38 @@ export async function campaignSeries(tx: Tx, tenantId: string, campaignId: strin
     const spend = S.has(date) ? S.get(date)! : null;
     return { date, leads: leadsN, appointments: before && !A.has(date) ? null : (A.get(date) ?? 0), cplCents: spend !== null && leadsN ? Math.round(spend / leadsN) : null, spendCents: spend };
   });
+}
+
+/**
+ * Kostenaufschlüsselung einer Kampagne (C20): Werbeausgaben je Plattform ÷ zugeordnete Leads je Plattform.
+ * Keine Softwaregebühr im CPL, kein CPL bei null Leads oder ohne Ausgabedaten; Testmodus-Daten zählen nicht.
+ */
+export async function campaignCostBreakdown(tx: Tx, campaignId: string, period: ResolvedPeriod) {
+  const tz = period.timezone;
+  const spend = await tx
+    .select({
+      platform: platformMetricsDaily.platform,
+      spend: sql<number>`coalesce(sum(${platformMetricsDaily.spendCents}), 0)::bigint`,
+      days: sql<number>`count(distinct ${platformMetricsDaily.date})::int`,
+      partial: sql<boolean>`coalesce(bool_or(${platformMetricsDaily.isPartial}), false)`,
+      synced: sql<Date | null>`max(${platformMetricsDaily.syncedAt})`,
+    })
+    .from(platformMetricsDaily)
+    .where(and(eq(platformMetricsDaily.campaignId, campaignId), sql`${platformMetricsDaily.source} <> 'sandbox'`, sql`${platformMetricsDaily.date} between ${period.current.from}::date and ${period.current.to}::date`))
+    .groupBy(platformMetricsDaily.platform);
+  const leadRows = await tx
+    .select({ platform: leads.platform, n: sql<number>`count(*)::int` })
+    .from(leads)
+    .where(and(validLead(), eq(leads.campaignId, campaignId), inRange(leads.submittedAt, tz, period.current)))
+    .groupBy(leads.platform);
+  const platforms = Array.from(new Set([...spend.map((s) => s.platform as string), ...leadRows.map((l) => l.platform as string)])).sort();
+  const rows = platforms.map((p) => {
+    const s = spend.find((x) => x.platform === p);
+    const n = leadRows.find((x) => x.platform === p)?.n ?? 0;
+    const spendCents = s && s.days > 0 ? Number(s.spend) : null;
+    return { platform: p, spendCents, leads: n, cplCents: spendCents === null ? null : costPerLeadCents(spendCents, n), partial: Boolean(s?.partial), lastSyncedAt: s?.synced ? new Date(s.synced).toISOString() : null };
+  });
+  const totalSpend = rows.some((r) => r.spendCents !== null) ? rows.reduce((a, r) => a + (r.spendCents ?? 0), 0) : null;
+  const totalLeads = rows.reduce((a, r) => a + r.leads, 0);
+  return { rows, total: { spendCents: totalSpend, leads: totalLeads, cplCents: totalSpend === null ? null : costPerLeadCents(totalSpend, totalLeads) } };
 }

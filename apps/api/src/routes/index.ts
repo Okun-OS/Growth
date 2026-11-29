@@ -4,7 +4,11 @@
 import type { FastifyInstance } from 'fastify';
 import type { CoreDeps } from '@okun/core';
 import { registerNotificationRoutes } from './notifications.js';
+import { registerQueryRoutes } from './app-queries.js';
+import { registerAiRoutes } from './ai.js';
 
 export async function registerAppRoutes(app: FastifyInstance, deps: CoreDeps) {
   await registerNotificationRoutes(app, deps);
+  await registerQueryRoutes(app, deps);
+  await registerAiRoutes(app, deps);
 }

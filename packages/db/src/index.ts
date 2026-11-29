@@ -33,14 +33,11 @@ export interface Databases {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function createDatabases(config: DbConfig): Databases {
-  const appPool = new pg.Pool({ connectionString: config.appUrl, max: config.maxConnections ?? 10 });
-  const systemPool = new pg.Pool({ connectionString: config.systemUrl, max: Math.max(2, Math.floor((config.maxConnections ?? 10) / 2)) });
-  // Zeitzone der Sitzung fix auf UTC – Tagesgrenzen werden explizit in Unternehmenszeitzone berechnet.
-  for (const pool of [appPool, systemPool]) {
-    pool.on('connect', (client) => {
-      void client.query("SET TIME ZONE 'UTC'");
-    });
-  }
+  // Zeitzone der Sitzung fix auf UTC (Startparameter, kein nachgelagertes SET) – Tagesgrenzen werden
+  // explizit in der Unternehmenszeitzone berechnet.
+  const options = '-c TimeZone=UTC';
+  const appPool = new pg.Pool({ connectionString: config.appUrl, max: config.maxConnections ?? 10, options });
+  const systemPool = new pg.Pool({ connectionString: config.systemUrl, max: Math.max(2, Math.floor((config.maxConnections ?? 10) / 2)), options });
   return {
     app: drizzle(appPool, { schema }),
     system: drizzle(systemPool, { schema }),

@@ -3,7 +3,7 @@
  * Einstellungen, Integrationen, Abrechnung und Unternehmensprofil über das Profilmenü.
  */
 import { lazy, Suspense, type ReactNode } from 'react';
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SessionProvider, useSession } from './session';
 import { AppShell } from '../components/shell/AppShell';
@@ -21,6 +21,13 @@ import {
 import { WorkspacePage } from '../pages/onboarding/WorkspacePage';
 
 const OverviewPage = lazy(() => import('../pages/overview/OverviewPage'));
+const AiWorkspacePage = lazy(() => import('../pages/ai/AiWorkspacePage'));
+const AiEntryPage = lazy(() => import('../pages/ai/AiWorkspacePage').then((m) => ({ default: m.AiEntryPage })));
+const CampaignsPage = lazy(() => import('../pages/campaigns/CampaignsPage'));
+const CampaignCreatePage = lazy(() => import('../pages/campaigns/CampaignCreatePage'));
+const CampaignSetupPage = lazy(() => import('../pages/campaigns/CampaignSetupPage'));
+const CampaignWorkspacePage = lazy(() => import('../pages/campaigns/CampaignWorkspacePage'));
+const LeadsPage = lazy(() => import('../pages/leads/LeadsPage'));
 const DevMailPage = lazy(() => import('../pages/DevMailPage'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
 
@@ -81,6 +88,7 @@ function Providers() {
   return (
     <SessionProvider>
       <ToastProvider>
+        <ScrollRestoration />
         <Suspense fallback={<Splash />}>
           <Outlet />
         </Suspense>
@@ -109,6 +117,13 @@ const router = createBrowserRouter([
         element: <RequireApp />,
         children: [
           { path: '/overview', element: <OverviewPage /> },
+          { path: '/ai', element: <AiEntryPage /> },
+          { path: '/ai/:id', element: <AiWorkspacePage /> },
+          { path: '/campaigns', element: <CampaignsPage /> },
+          { path: '/campaigns/new', element: <CampaignCreatePage /> },
+          { path: '/campaigns/:id/setup', element: <CampaignSetupPage /> },
+          { path: '/campaigns/:id/:tab?', element: <CampaignWorkspacePage /> },
+          { path: '/leads/:section?', element: <LeadsPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },
