@@ -44,6 +44,8 @@ import {
   publishingOverview,
   creativeStudio,
   creativeVersionsOf,
+  listWebForms,
+  webFormDetail,
   profileStatus,
   resolveTenantPeriod,
   type CoreDeps,
@@ -69,6 +71,8 @@ const READ_PERMISSIONS: Record<string, Permission> = {
   '/api/campaigns/:id/publishing': 'campaign:read',
   '/api/campaigns/:id/creatives': 'campaign:read',
   '/api/creatives/:id/versions': 'campaign:read',
+  '/api/campaigns/:id/forms': 'campaign:read',
+  '/api/forms/:id': 'campaign:read',
   '/api/onboarding': 'tenant:read',
   '/api/company': 'profile:read',
   '/api/offers': 'profile:read',
@@ -285,6 +289,20 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
   app.get<{ Params: { id: string } }>('/api/creatives/:id/versions', async (req) => {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
     return scoped(deps, req, (tx) => creativeVersionsOf(tx, id));
+  });
+
+  // ------------------------------------------------------------ Leadformular- & Quiz-Builder (F08–F14, F32)
+  app.get<{ Params: { id: string } }>('/api/campaigns/:id/forms', async (req) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    return scoped(deps, req, async (tx) => {
+      const [c] = await tx.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.id, id));
+      if (!c) throw new AppError('not_found', 'Kampagne nicht gefunden.');
+      return { forms: await listWebForms(tx, id) };
+    });
+  });
+  app.get<{ Params: { id: string } }>('/api/forms/:id', async (req) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    return scoped(deps, req, (tx) => webFormDetail(deps, tx, id));
   });
 
   // ------------------------------------------------------------ Onboarding (O14–O16, O37)

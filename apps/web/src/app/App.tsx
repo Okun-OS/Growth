@@ -26,6 +26,7 @@ const AiEntryPage = lazy(() => import('../pages/ai/AiWorkspacePage').then((m) =>
 const CampaignsPage = lazy(() => import('../pages/campaigns/CampaignsPage'));
 const CampaignCreatePage = lazy(() => import('../pages/campaigns/CampaignCreatePage'));
 const CampaignSetupPage = lazy(() => import('../pages/campaigns/CampaignSetupPage'));
+const FormBuilderPage = lazy(() => import('../pages/campaigns/forms/FormBuilderPage'));
 const CampaignWorkspacePage = lazy(() => import('../pages/campaigns/CampaignWorkspacePage'));
 const LeadsPage = lazy(() => import('../pages/leads/LeadsPage'));
 const OnboardingPage = lazy(() => import('../pages/onboarding/OnboardingPage'));
@@ -127,6 +128,7 @@ const router = createBrowserRouter([
           { path: '/campaigns', element: <CampaignsPage /> },
           { path: '/campaigns/new', element: <CampaignCreatePage /> },
           { path: '/campaigns/:id/setup', element: <CampaignSetupPage /> },
+          { path: '/campaigns/:id/forms/:formId/:tab?', element: <FormBuilderPage /> },
           { path: '/campaigns/:id/:tab?', element: <CampaignWorkspacePage /> },
           { path: '/leads/:section?', element: <LeadsPage /> },
           { path: '/onboarding', element: <OnboardingPage /> },

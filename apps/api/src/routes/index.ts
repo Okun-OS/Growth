@@ -7,10 +7,12 @@ import { registerNotificationRoutes } from './notifications.js';
 import { registerQueryRoutes } from './app-queries.js';
 import { registerAiRoutes } from './ai.js';
 import { registerSandboxRoutes } from './sandbox.js';
+import { registerPublicFormRoutes } from './public-forms.js';
 
 export async function registerAppRoutes(app: FastifyInstance, deps: CoreDeps) {
   await registerNotificationRoutes(app, deps);
   await registerQueryRoutes(app, deps);
   await registerAiRoutes(app, deps);
   await registerSandboxRoutes(app, deps);
+  await registerPublicFormRoutes(app, deps);
 }

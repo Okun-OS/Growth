@@ -20,6 +20,7 @@ import {
   forms,
   funnelEvents,
   leads,
+  memberships,
   withTenant,
   type FormDefinition,
   type LeadAnswer,
@@ -124,7 +125,10 @@ export const createForm = defineAction({
       .where(sql`coalesce(${forms.draft}->'settings'->>'privacyUrl', '') <> ''`)
       .orderBy(desc(forms.updatedAt))
       .limit(1);
-    let def = defaultFormDefinition(input.type, input.name, { primaryColor: brand?.colors.find((x) => x.role === 'primary')?.hex, privacyUrl: prev?.url ?? '', logoAssetId: brand?.logoAssetIds[0] });
+    // Nur Rasterlogos übernehmen (SVG wird in öffentlichen Formularen aus Sicherheitsgründen nicht ausgeliefert)
+    const logos = brand?.logoAssetIds.length ? await ctx.tx.select({ id: assets.id, mime: assets.mimeType }).from(assets).where(inArray(assets.id, brand.logoAssetIds)) : [];
+    const logo = brand?.logoAssetIds.find((id) => logos.some((l) => l.id === id && l.mime.startsWith('image/') && l.mime !== 'image/svg+xml'));
+    let def = defaultFormDefinition(input.type, input.name, { primaryColor: brand?.colors.find((x) => x.role === 'primary')?.hex, privacyUrl: prev?.url ?? '', logoAssetId: logo });
     if (input.templateId) {
       const [t] = await ctx.tx.select().from(formTemplates).where(eq(formTemplates.id, input.templateId));
       if (!t) throw notFound('Vorlage');
@@ -149,6 +153,10 @@ export const saveForm = defineAction({
     if (input.expectedRevision && input.expectedRevision !== f.revision) throw conflict('Das Formular wurde zwischenzeitlich geändert. Bitte lade es neu.');
     const def = input.definition as FormDefinition;
     await assertOwnAssets(ctx.tx, def);
+    if (def.settings.ownerUserId) {
+      const [m] = await ctx.tx.select({ id: memberships.id }).from(memberships).where(and(eq(memberships.userId, def.settings.ownerUserId), eq(memberships.status, 'active')));
+      if (!m) throw precondition('Die zuständige Person gehört nicht (mehr) zu deinem Team.');
+    }
     const [u] = await ctx.tx
       .update(forms)
       .set({ draft: def, name: input.name ?? f.name, type: input.type ?? f.type, revision: f.revision + 1, updatedAt: new Date() })
@@ -418,7 +426,12 @@ export async function webFormDetail(deps: CoreDeps, tx: Tx, formId: string) {
   const f = await loadWebForm(tx, formId);
   const [c] = await tx.select({ id: campaigns.id, name: campaigns.name, platforms: campaigns.platforms, conversionPaths: campaigns.conversionPaths }).from(campaigns).where(eq(campaigns.id, f.campaignId));
   const versions = await tx.select({ id: formVersions.id, versionNo: formVersions.versionNo, note: formVersions.note, createdAt: formVersions.createdAt }).from(formVersions).where(eq(formVersions.formId, f.id)).orderBy(desc(formVersions.versionNo)).limit(50);
-  const [pub] = await tx.select().from(formPublications).where(and(eq(formPublications.formId, f.id), eq(formPublications.target, 'okun_web'), eq(formPublications.status, 'ready'))).limit(1);
+  const [pub] = await tx
+    .select({ versionId: formPublications.formVersionId, since: formPublications.createdAt, definition: formVersions.definition })
+    .from(formPublications)
+    .innerJoin(formVersions, eq(formVersions.id, formPublications.formVersionId))
+    .where(and(eq(formPublications.formId, f.id), eq(formPublications.target, 'okun_web'), eq(formPublications.status, 'ready')))
+    .limit(1);
   const templates = await tx.select({ id: formTemplates.id, name: formTemplates.name, goal: formTemplates.goal, industry: formTemplates.industry, createdAt: formTemplates.createdAt }).from(formTemplates).orderBy(desc(formTemplates.createdAt)).limit(50);
   const since = new Date(Date.now() - 30 * 86400_000);
   const stats = (await formStats(tx, [f.id], since)).get(f.id)!;
@@ -427,15 +440,23 @@ export async function webFormDetail(deps: CoreDeps, tx: Tx, formId: string) {
     .from(funnelEvents)
     .where(and(eq(funnelEvents.formId, f.id), eq(funnelEvents.eventType, 'step_view'), eq(funnelEvents.isTest, false), sql`${funnelEvents.occurredAt} >= ${since}`))
     .groupBy(funnelEvents.stepKey);
+  const [brand] = await tx.select({ logoAssetIds: brandProfiles.logoAssetIds }).from(brandProfiles).limit(1);
+  const logoRows = brand?.logoAssetIds.length ? await tx.select({ id: assets.id, mime: assets.mimeType }).from(assets).where(inArray(assets.id, brand.logoAssetIds)) : [];
+  const brandLogos = (brand?.logoAssetIds ?? []).map((id) => {
+    const mime = logoRows.find((l) => l.id === id)?.mime ?? '';
+    return { id, usable: mime.startsWith('image/') && mime !== 'image/svg+xml' };
+  });
   const usedBy = c ? (Object.entries(c.conversionPaths) as [Platform, { path: string; ref?: string | null } | undefined][]).filter(([, v]) => v?.path === 'okun_form' && v.ref === f.id).map(([p]) => p) : [];
   return {
     form: { id: f.id, name: f.name, type: f.type, status: f.status, revision: f.revision, latestVersionNo: f.latestVersionNo, draft: f.draft, updatedAt: f.updatedAt, campaignId: f.campaignId },
     campaign: c ? { id: c.id, name: c.name, platforms: c.platforms } : null,
     issues: validateFormDefinition(f.draft),
     versions,
-    live: pub ? { versionId: pub.formVersionId, since: pub.createdAt, url: publicFormUrl(deps, f.id) } : null,
+    // jsonb normalisiert die Schlüsselreihenfolge – gleicher Inhalt ergibt dieselbe Serialisierung
+    live: pub ? { versionId: pub.versionId, since: pub.since, url: publicFormUrl(deps, f.id), draftChanged: JSON.stringify(pub.definition) !== JSON.stringify(f.draft) } : null,
     usedBy,
     templates,
+    brandLogos,
     stats: { periodDays: 30, ...stats, stepViews: stepViews.filter((s) => s.stepKey).map((s) => ({ stepKey: s.stepKey!, sessions: s.n })) },
     testToken: previewToken(deps, f.id),
   };
