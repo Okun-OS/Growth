@@ -1,0 +1,26 @@
+{
+  "name": "@okun/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.0.0",
+    "@fastify/helmet": "^13.0.0",
+    "@fastify/multipart": "^9.0.0",
+    "@fastify/rate-limit": "^10.3.0",
+    "@okun/core": "workspace:*",
+    "@okun/db": "workspace:*",
+    "@okun/integrations": "workspace:*",
+    "@okun/renderer": "workspace:*",
+    "@okun/shared": "workspace:*",
+    "drizzle-orm": "^0.45.0",
+    "fastify": "^5.6.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": { "pino-pretty": "^13.0.0" }
+}

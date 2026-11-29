@@ -1,0 +1,26 @@
+{
+  "name": "@okun/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.0.2",
+    "@okun/db": "workspace:*",
+    "@okun/integrations": "workspace:*",
+    "@okun/renderer": "workspace:*",
+    "@okun/shared": "workspace:*",
+    "drizzle-orm": "^0.45.0",
+    "libphonenumber-js": "^1.12.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1"
+  }
+}

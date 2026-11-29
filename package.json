@@ -1,0 +1,35 @@
+{
+  "name": "okun-growth",
+  "private": true,
+  "version": "0.1.0",
+  "description": "OKUN Growth – The AI Growth Operating System (Multi-Tenant SaaS)",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:api": "pnpm --filter @okun/api dev",
+    "dev:web": "pnpm --filter @okun/web dev",
+    "dev:worker": "pnpm --filter @okun/worker dev",
+    "db:setup": "bash scripts/db-setup.sh",
+    "db:generate": "pnpm --filter @okun/db generate",
+    "db:migrate": "pnpm --filter @okun/db migrate",
+    "db:seed": "pnpm --filter @okun/db seed",
+    "db:reset": "pnpm --filter @okun/db reset",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test --trace off",
+    "build": "pnpm -r build",
+    "matrix": "node tools/function-matrix/generate.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.19.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
