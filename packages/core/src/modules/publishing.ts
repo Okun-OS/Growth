@@ -1,0 +1,640 @@
+/**
+ * Publishing Engine (P01–P03, P24–P34, O33–O35, E17–E20).
+ *
+ *  1. Startprüfung je Plattform (Konto, Zahlung, Tarif, Anzeigen, Formular, Budget, Adapter-Prüfung).
+ *  2. Freigabe an Rolle und unveränderte Entwurfsversion gebunden (Snapshot-Hash).
+ *  3. Ein Klick → ein Publish-Request → je Plattform ein dauerhafter Auftrag im Worker.
+ *  4. Auftrag = idempotente Einzelschritte mit stabilen Labels; erledigte Schritte werden bei Wiederholung
+ *     übersprungen, unklare Ergebnisse (Zeitüberschreitung) vor erneutem Senden abgeglichen (P31).
+ *  5. Status nur aus Plattformbestätigung (P30); Pausieren/Fortsetzen ebenfalls über den Worker.
+ *
+ * Alle externen Aufrufe laufen im Worker; im Testmodus ausschließlich über den Sandbox-Adapter.
+ */
+import { and, desc, eq, inArray, isNotNull, ne } from 'drizzle-orm';
+import { z } from 'zod';
+import {
+  ads,
+  approvals,
+  campaignPlatforms,
+  campaignTasks,
+  campaigns,
+  creativeVersions,
+  formPublications,
+  formVersions,
+  forms,
+  integrationConnections,
+  integrationResources,
+  platformMetricsDaily,
+  publishJobs,
+  publishRequests,
+  tariffContracts,
+  withTenant,
+  type PublishStep,
+  type Tx,
+} from '@okun/db';
+import { ExternalServiceError, type AdsConnectionContext, type AdsPublisher, type PreflightIssue, type PublishStepSpec, type SandboxAdsScenario } from '@okun/integrations';
+import { PLATFORMS, type Platform, type PlatformStatus } from '@okun/shared';
+import { defineAction } from '../actions/framework.js';
+import { conflict, notFound, precondition } from '../errors.js';
+import { sha256Hex, stableStringify } from '../crypto.js';
+import { enqueueJob } from '../jobs.js';
+import type { CoreDeps } from '../deps.js';
+import { registerJobHandlers } from '../worker/handlers.js';
+import { notify } from './notifications.js';
+import { evaluateCampaign } from './campaigns.js';
+import { nativeFormFor, validateAd, type AdIssue } from './ads.js';
+
+const NAME: Record<Platform, string> = { meta: 'Meta', google: 'Google' };
+
+// ---------------------------------------------------------------- Startprüfung (P25, O33)
+
+export interface PlatformPreflight {
+  platform: Platform;
+  mode: 'live' | 'sandbox' | null;
+  account: { connectionId: string; resourceId: string; name: string; externalId: string; currency: string | null; timezone: string | null; paymentStatus: string; pageExternalId: string | null } | null;
+  budgetCents: number | null;
+  ads: { id: string; name: string; revision: number; publishedRevision: number | null; status: string; issues: AdIssue[] }[];
+  issues: PreflightIssue[];
+  ready: boolean;
+}
+
+async function accountFor(tx: Tx, platform: Platform) {
+  const provider = platform === 'meta' ? 'meta_ads' : 'google_ads';
+  const type = platform === 'meta' ? 'meta_ad_account' : 'google_customer';
+  const rows = await tx
+    .select({ conn: integrationConnections, res: integrationResources })
+    .from(integrationResources)
+    .innerJoin(integrationConnections, eq(integrationConnections.id, integrationResources.connectionId))
+    .where(and(eq(integrationConnections.provider, provider), eq(integrationConnections.status, 'connected'), eq(integrationResources.resourceType, type)))
+    .orderBy(desc(integrationResources.selected));
+  const first = rows[0];
+  if (!first) return null;
+  const [page] =
+    platform === 'meta'
+      ? await tx.select({ externalId: integrationResources.externalId }).from(integrationResources).where(and(eq(integrationResources.connectionId, first.conn.id), eq(integrationResources.resourceType, 'meta_page'))).limit(1)
+      : [];
+  return { conn: first.conn, res: first.res, pageExternalId: page?.externalId ?? null };
+}
+
+function publisherFor(deps: CoreDeps, platform: Platform, mode: 'live' | 'sandbox'): AdsPublisher | null {
+  return mode === 'sandbox' ? deps.external.ads[platform].sandbox : (deps.external.ads[platform].live ?? null);
+}
+
+function adsContext(acc: NonNullable<Awaited<ReturnType<typeof accountFor>>>, deps: CoreDeps): AdsConnectionContext {
+  let accessToken: string | null = null;
+  if (acc.conn.credentialsEncrypted) {
+    try {
+      accessToken = (JSON.parse(deps.crypto.decrypt(acc.conn.credentialsEncrypted)) as { accessToken?: string }).accessToken ?? null;
+    } catch {
+      accessToken = null;
+    }
+  }
+  if (acc.conn.mode === 'sandbox') {
+    const scenario = (acc.conn.settings as { sandboxScenario?: SandboxAdsScenario }).sandboxScenario;
+    if (scenario) deps.external.sandboxScenarios.set(acc.conn.id, scenario);
+    else deps.external.sandboxScenarios.delete(acc.conn.id);
+  }
+  return {
+    connectionId: acc.conn.id,
+    mode: acc.conn.mode,
+    accessToken,
+    adAccountId: acc.res.externalId,
+    pageId: acc.pageExternalId,
+    currency: acc.res.currency ?? 'EUR',
+    timezone: acc.res.timezone ?? 'Europe/Berlin',
+  };
+}
+
+function platformBudget(c: typeof campaigns.$inferSelect, platform: Platform): number | null {
+  if (!c.budgetAmountCents) return null;
+  if (c.platforms.length <= 1) return c.budgetAmountCents;
+  return c.budgetSplit[platform] ?? null;
+}
+
+/** Ads, die in dieser Veröffentlichung übertragen werden: Entwürfe und geänderte Revisionen. */
+async function adsToPublish(tx: Tx, campaignId: string, platform: Platform) {
+  const rows = await tx.select().from(ads).where(and(eq(ads.campaignId, campaignId), eq(ads.platform, platform), ne(ads.status, 'archived')));
+  return rows.filter((a) => a.publishedRevision === null || a.publishedRevision !== a.revision);
+}
+
+export async function preflightCampaign(deps: CoreDeps, tx: Tx, campaignId: string, onlyPlatforms?: Platform[]) {
+  const [c] = await tx.select().from(campaigns).where(eq(campaigns.id, campaignId));
+  if (!c) throw notFound('Kampagne');
+  const evaluation = await evaluateCampaign(tx, c);
+  const now = new Date();
+  const [tariff] = await tx.select({ id: tariffContracts.id, tariff: tariffContracts.tariff }).from(tariffContracts).where(eq(tariffContracts.status, 'active')).limit(1);
+  const selected = (onlyPlatforms ?? c.platforms).filter((p) => c.platforms.includes(p));
+  const campaignIssues: PreflightIssue[] = evaluation.issues
+    .filter((i) => i.severity === 'blocker' && (!i.platform || selected.includes(i.platform)))
+    .map((i) => ({ code: `draft_${i.step}`, severity: 'blocker' as const, message: i.message, fixPath: c.status === 'draft' ? `/campaigns/${c.id}/setup` : `/campaigns/${c.id}/settings` }));
+  if (!tariff) campaignIssues.push({ code: 'no_tariff', severity: 'blocker', message: 'Es ist noch kein Preismodell gebucht (Growth Subscription oder Growth Performance).', fixPath: '/settings/billing' });
+  if (c.endDate && c.endDate < now.toISOString().slice(0, 10)) campaignIssues.push({ code: 'ended', severity: 'blocker', message: 'Das Enddatum der Kampagne liegt in der Vergangenheit.', fixPath: `/campaigns/${c.id}/settings` });
+  if (c.startDate && c.startDate < now.toISOString().slice(0, 10)) campaignIssues.push({ code: 'start_past', severity: 'warning', message: 'Das Startdatum liegt in der Vergangenheit – die Auslieferung beginnt nach Freigabe und Plattformprüfung.' });
+
+  const platforms: PlatformPreflight[] = [];
+  for (const platform of selected) {
+    const issues: PreflightIssue[] = [];
+    const acc = await accountFor(tx, platform);
+    if (!acc) issues.push({ code: 'no_account', severity: 'blocker', message: `Kein ${NAME[platform]}-Werbekonto verbunden.`, fixPath: '/settings/integrations' });
+    else {
+      if (acc.res.paymentStatus !== 'ok') issues.push({ code: 'payment', severity: 'blocker', message: `${NAME[platform]}: Für das Werbekonto ist keine gültige Zahlungsmethode bestätigt.`, fixPath: '/settings/integrations' });
+      if (!acc.res.permissionsOk) issues.push({ code: 'permissions', severity: 'blocker', message: `${NAME[platform]}: Die Berechtigungen für das Werbekonto reichen nicht aus.`, fixPath: '/settings/integrations' });
+      if (platform === 'meta' && !acc.pageExternalId) issues.push({ code: 'page', severity: 'blocker', message: 'Meta: Keine Facebook-Seite für die Anzeigenidentität verbunden.', fixPath: '/settings/integrations' });
+      if (!publisherFor(deps, platform, acc.conn.mode)) issues.push({ code: 'live_unavailable', severity: 'blocker', message: `Die Live-Veröffentlichung für ${NAME[platform]} ist in diesem Entwicklungsstand noch nicht freigeschaltet.`, fixPath: '/settings/integrations' });
+      if (acc.conn.mode === 'sandbox') issues.push({ code: 'sandbox', severity: 'warning', message: `Testverbindung: ${NAME[platform]} wird nur simuliert – keine echte Veröffentlichung, keine Kosten.` });
+    }
+    const budgetCents = platformBudget(c, platform);
+    if (!budgetCents) issues.push({ code: 'budget', severity: 'blocker', message: `Kein Budget für ${NAME[platform]} festgelegt.`, fixPath: `/campaigns/${c.id}/setup` });
+    const list = await adsToPublish(tx, c.id, platform);
+    const adRows = list.map((a) => ({ id: a.id, name: a.name, revision: a.revision, publishedRevision: a.publishedRevision, status: a.status, issues: validateAd(a) }));
+    if (!adRows.length) {
+      const anyLive = (await tx.select({ id: ads.id }).from(ads).where(and(eq(ads.campaignId, c.id), eq(ads.platform, platform), isNotNull(ads.publishedRevision))).limit(1)).length > 0;
+      issues.push(anyLive ? { code: 'nothing_new', severity: 'blocker', message: `${NAME[platform]}: Keine neuen oder geänderten Anzeigen zu übertragen.` } : { code: 'no_ads', severity: 'blocker', message: `Für ${NAME[platform]} ist noch keine Anzeige vorbereitet.`, fixPath: `/campaigns/${c.id}/ads` });
+    }
+    for (const a of adRows) for (const i of a.issues.filter((x) => x.severity === 'blocker')) issues.push({ code: `ad_${i.field}`, severity: 'blocker', message: `Anzeige „${a.name}“: ${i.message}`, fixPath: `/campaigns/${c.id}/ads?ad=${a.id}` });
+    const path = c.conversionPaths[platform]?.path;
+    if (path === 'meta_instant_form' || path === 'google_lead_form') {
+      const f = await nativeFormFor(tx, c.id);
+      if (!f) issues.push({ code: 'form_missing', severity: 'blocker', message: `${NAME[platform]}: Das Leadformular ist noch nicht eingerichtet.`, fixPath: `/campaigns/${c.id}/ads#leadformular` });
+      else if (!f.draft.settings.privacyUrl) issues.push({ code: 'privacy_url', severity: 'blocker', message: 'Für das Leadformular fehlt die Datenschutz-URL.', fixPath: `/campaigns/${c.id}/ads#leadformular` });
+    }
+    if (acc && adRows.length && publisherFor(deps, platform, acc.conn.mode)) {
+      const steps = buildSteps(platform, c, list, await nativeFormFor(tx, c.id), budgetCents ?? 0, null);
+      const adapterIssues = await publisherFor(deps, platform, acc.conn.mode)!.preflight(adsContext(acc, deps), steps);
+      issues.push(...adapterIssues);
+    }
+    platforms.push({
+      platform,
+      mode: acc?.conn.mode ?? null,
+      account: acc ? { connectionId: acc.conn.id, resourceId: acc.res.id, name: acc.res.name, externalId: acc.res.externalId, currency: acc.res.currency, timezone: acc.res.timezone, paymentStatus: acc.res.paymentStatus, pageExternalId: acc.pageExternalId } : null,
+      budgetCents,
+      ads: adRows,
+      issues,
+      ready: !issues.some((i) => i.severity === 'blocker') && !campaignIssues.some((i) => i.severity === 'blocker'),
+    });
+  }
+  return { campaign: c, campaignIssues, platforms, tariff: tariff?.tariff ?? null };
+}
+
+// ---------------------------------------------------------------- Schritte je Plattform
+
+type CampaignRow = typeof campaigns.$inferSelect;
+type AdRow = typeof ads.$inferSelect;
+type FormRow = typeof forms.$inferSelect;
+
+function label(c: CampaignRow, platform: Platform, key: string) {
+  return `okun-${c.id.slice(0, 8)}-${platform}-${key}`;
+}
+
+/** Zerlegt die Veröffentlichung in idempotente Schritte (P02/P31). */
+export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], form: FormRow | null, budgetCents: number, creativeAssets: Record<string, string> | null): PublishStepSpec[] {
+  const steps: PublishStepSpec[] = [];
+  const budget = { type: c.budgetType ?? 'daily', amountCents: budgetCents, start: c.startDate, end: c.endDate };
+  const geo = c.audience?.regions ?? [];
+  const native = platform === 'meta' ? c.conversionPaths.meta?.path === 'meta_instant_form' : c.conversionPaths.google?.path === 'google_lead_form';
+  if (platform === 'meta') {
+    steps.push({ key: 'campaign', kind: 'campaign', idempotencyLabel: label(c, platform, 'campaign'), payload: { name: c.name, objective: 'OUTCOME_LEADS', specialAdCategories: [], status: 'PAUSED' }, dependsOn: [] });
+    steps.push({ key: 'adset', kind: 'adset', idempotencyLabel: label(c, platform, 'adset'), payload: { name: `${c.name} – Zielgruppe`, budget, optimizationGoal: 'LEAD_GENERATION', billingEvent: 'IMPRESSIONS', geo, audience: c.audience }, dependsOn: ['campaign'] });
+    if (native && form) steps.push({ key: 'lead_form', kind: 'lead_form', idempotencyLabel: label(c, platform, `form-r${form.revision}`), payload: { definition: form.draft }, dependsOn: [] });
+    for (const a of list) {
+      const r = `${a.id.slice(0, 8)}-r${a.revision}`;
+      const versionId = a.creativeVersionIds[0];
+      steps.push({ key: `image_asset:${a.id}:r${a.revision}`, kind: 'image_asset', idempotencyLabel: label(c, platform, `img-${r}`), payload: { creativeVersionId: versionId ?? null, assetId: versionId ? (creativeAssets?.[versionId] ?? null) : null }, dependsOn: [] });
+      steps.push({ key: `creative:${a.id}:r${a.revision}`, kind: 'creative', idempotencyLabel: label(c, platform, `cr-${r}`), payload: { content: a.content, destination: a.destination, destinationUrl: a.destinationUrl }, dependsOn: [`image_asset:${a.id}:r${a.revision}`, ...(native && form ? ['lead_form'] : [])] });
+      steps.push({ key: `ad:${a.id}:r${a.revision}`, kind: 'ad', idempotencyLabel: label(c, platform, `ad-${r}`), payload: { name: a.name, status: 'ACTIVE' }, dependsOn: ['adset', `creative:${a.id}:r${a.revision}`] });
+    }
+  } else {
+    steps.push({ key: 'campaign', kind: 'campaign', idempotencyLabel: label(c, platform, 'campaign'), payload: { name: c.name, channel: 'SEARCH', bidding: 'MAXIMIZE_CONVERSIONS', budget, geo, status: 'PAUSED' }, dependsOn: [] });
+    steps.push({ key: 'ad_group', kind: 'ad_group', idempotencyLabel: label(c, platform, 'adgroup'), payload: { name: `${c.name} – Anzeigengruppe` }, dependsOn: ['campaign'] });
+    if (native && form) steps.push({ key: 'lead_form', kind: 'lead_form_asset', idempotencyLabel: label(c, platform, `form-r${form.revision}`), payload: { definition: form.draft }, dependsOn: ['campaign'] });
+    for (const a of list) {
+      const r = `${a.id.slice(0, 8)}-r${a.revision}`;
+      steps.push({ key: `keywords:${a.id}:r${a.revision}`, kind: 'keywords', idempotencyLabel: label(c, platform, `kw-${r}`), payload: { keywords: a.content.keywords, negativeKeywords: a.content.negativeKeywords }, dependsOn: ['ad_group'] });
+      steps.push({ key: `ad:${a.id}:r${a.revision}`, kind: 'responsive_search_ad', idempotencyLabel: label(c, platform, `rsa-${r}`), payload: { headlines: a.content.headlines, descriptions: a.content.descriptions, finalUrl: a.destinationUrl }, dependsOn: ['ad_group'] });
+    }
+  }
+  steps.push({ key: 'activate', kind: 'activate', idempotencyLabel: label(c, platform, `activate-${list.map((a) => `${a.id.slice(0, 4)}r${a.revision}`).join('')}`), payload: {}, dependsOn: ['campaign'] });
+  return steps;
+}
+
+// ---------------------------------------------------------------- Freigabe & Veröffentlichung (P28, P29)
+
+function snapshotOf(pre: Awaited<ReturnType<typeof preflightCampaign>>) {
+  const c = pre.campaign;
+  return {
+    campaignId: c.id,
+    campaignRevision: c.revision,
+    budgetType: c.budgetType,
+    startDate: c.startDate,
+    endDate: c.endDate,
+    hardSpendLimitCents: c.hardSpendLimitCents,
+    tariff: pre.tariff,
+    platforms: pre.platforms.map((p) => ({ platform: p.platform, accountResourceId: p.account?.resourceId ?? null, mode: p.mode, budgetCents: p.budgetCents, ads: p.ads.map((a) => ({ id: a.id, revision: a.revision })) })),
+  };
+}
+
+export const requestPublish = defineAction({
+  name: 'campaign.requestPublish',
+  title: 'Veröffentlichung vorbereiten',
+  description: 'Führt die Startprüfung aus und erstellt eine Freigabeübersicht (Plattformen, Konten, Budgets, Anzeigen). Veröffentlicht nichts.',
+  input: z.object({ campaignId: z.uuid(), platforms: z.array(z.enum(PLATFORMS)).min(1).max(2) }),
+  permission: 'campaign:write',
+  effect: 'internal',
+  aiExposed: true,
+  async handler(ctx, input) {
+    const pre = await preflightCampaign(ctx.deps, ctx.tx, input.campaignId, input.platforms);
+    const blockers = [...pre.campaignIssues, ...pre.platforms.flatMap((p) => p.issues)].filter((i) => i.severity === 'blocker');
+    if (blockers.length) throw precondition(`Startprüfung nicht bestanden: ${blockers.map((b) => b.message).join(' · ')}`, { issues: blockers });
+    const snapshot = snapshotOf(pre);
+    const snapshotHash = sha256Hex(stableStringify(snapshot));
+    // Offene, ältere Freigabeanfragen dieser Kampagne verfallen
+    await ctx.tx.update(approvals).set({ decision: 'expired' }).where(and(eq(approvals.subjectId, input.campaignId), eq(approvals.kind, 'publish'), eq(approvals.decision, 'pending')));
+    const [a] = await ctx.tx
+      .insert(approvals)
+      .values({ tenantId: ctx.tenantId, kind: 'publish', subjectType: 'campaign', subjectId: input.campaignId, snapshot, snapshotHash, requestedBy: ctx.actor.userId, requestedByType: ctx.actor.type, expiresAt: new Date(Date.now() + 24 * 3600_000) })
+      .returning({ id: approvals.id });
+    if (ctx.actor.type === 'ai') {
+      await notify(ctx.tx, { tenantId: ctx.tenantId, type: 'approval_required', title: `Freigabe erforderlich: Veröffentlichung „${pre.campaign.name}“`, body: 'Growth AI hat die Veröffentlichung vorbereitet. Bitte prüfen und freigeben.', linkPath: `/campaigns/${input.campaignId}/ads`, isApproval: true, dedupeKey: `approval:${a!.id}` });
+    }
+    return {
+      data: { approvalId: a!.id, snapshotHash, snapshot, warnings: [...pre.campaignIssues, ...pre.platforms.flatMap((p) => p.issues)].filter((i) => i.severity === 'warning') },
+      summary: `Veröffentlichung für ${input.platforms.map((p) => NAME[p]).join(' und ')} vorbereitet – Freigabe ausstehend`,
+      object: { type: 'approval', id: a!.id, linkPath: `/campaigns/${input.campaignId}/ads` },
+    };
+  },
+});
+
+export const publishCampaign = defineAction({
+  name: 'campaign.publish',
+  title: 'Kampagne veröffentlichen',
+  description: 'Gibt die vorbereitete Veröffentlichung frei und startet je Plattform einen getrennten Publishing-Auftrag. Nur durch berechtigte Nutzer, nie durch Growth AI.',
+  input: z.object({ approvalId: z.uuid(), snapshotHash: z.string().length(64), confirm: z.literal(true) }),
+  permission: 'campaign:publish',
+  effect: 'external',
+  aiExposed: false,
+  async handler(ctx, input) {
+    const [ap] = await ctx.tx.select().from(approvals).where(eq(approvals.id, input.approvalId));
+    if (!ap || ap.kind !== 'publish') throw notFound('Freigabeanfrage');
+    if (ap.decision !== 'pending') throw precondition('Diese Freigabeanfrage ist nicht mehr offen. Bitte die Veröffentlichung erneut vorbereiten.');
+    if (ap.expiresAt && ap.expiresAt < new Date()) throw precondition('Die Freigabeanfrage ist abgelaufen. Bitte erneut prüfen.');
+    if (ap.snapshotHash !== input.snapshotHash) throw conflict('Die Freigabe bezieht sich auf eine andere Fassung.');
+    const snap = ap.snapshot as ReturnType<typeof snapshotOf>;
+    const platformsRequested = snap.platforms.map((p) => p.platform);
+    const pre = await preflightCampaign(ctx.deps, ctx.tx, snap.campaignId, platformsRequested);
+    const now = snapshotOf(pre);
+    if (sha256Hex(stableStringify(now)) !== ap.snapshotHash) throw conflict('Der Entwurf wurde seit der Prüfung geändert. Bitte die Freigabeübersicht erneut prüfen.');
+    const blockers = [...pre.campaignIssues, ...pre.platforms.flatMap((p) => p.issues)].filter((i) => i.severity === 'blocker');
+    if (blockers.length) throw precondition(`Startprüfung nicht bestanden: ${blockers.map((b) => b.message).join(' · ')}`, { issues: blockers });
+
+    await ctx.tx.update(approvals).set({ decision: 'approved', decidedBy: ctx.actor.userId, decidedAt: new Date() }).where(eq(approvals.id, ap.id));
+    const [req] = await ctx.tx
+      .insert(publishRequests)
+      .values({ tenantId: ctx.tenantId, campaignId: snap.campaignId, approvalId: ap.id, idempotencyKey: `approval:${ap.id}`, platforms: platformsRequested, status: 'queued', requestedBy: ctx.actor.userId })
+      .returning();
+    const jobIds: string[] = [];
+    for (const p of pre.platforms) {
+      const [row] = await ctx.tx.select().from(campaignPlatforms).where(and(eq(campaignPlatforms.campaignId, snap.campaignId), eq(campaignPlatforms.platform, p.platform)));
+      const values = {
+        connectionId: p.account!.connectionId,
+        adAccountResourceId: p.account!.resourceId,
+        campaignType: p.platform === 'meta' ? ('meta_leads' as const) : ('google_search' as const),
+        budgetCents: p.budgetCents,
+        status: 'submitting' as PlatformStatus,
+        statusDetail: 'Übermittlung beauftragt',
+        lastError: null,
+        updatedAt: new Date(),
+      };
+      if (row) await ctx.tx.update(campaignPlatforms).set(values).where(eq(campaignPlatforms.id, row.id));
+      else await ctx.tx.insert(campaignPlatforms).values({ tenantId: ctx.tenantId, campaignId: snap.campaignId, platform: p.platform, ...values });
+      const [job] = await ctx.tx.insert(publishJobs).values({ tenantId: ctx.tenantId, publishRequestId: req!.id, campaignId: snap.campaignId, platform: p.platform, mode: p.mode ?? 'sandbox', status: 'queued' }).returning({ id: publishJobs.id });
+      jobIds.push(job!.id);
+      await ctx.tx.update(ads).set({ status: 'submitting', updatedAt: new Date() }).where(inArray(ads.id, p.ads.map((a) => a.id)));
+      await enqueueJob(ctx.tx, 'publishing.run', { tenantId: ctx.tenantId, payload: { publishJobId: job!.id }, singletonKey: `publish:${job!.id}` });
+    }
+    await ctx.tx.update(campaigns).set({ status: pre.campaign.status === 'draft' ? 'active' : pre.campaign.status, everPublished: true, updatedAt: new Date() }).where(eq(campaigns.id, snap.campaignId));
+    const sandbox = pre.platforms.every((p) => p.mode === 'sandbox');
+    return {
+      data: { publishRequestId: req!.id, jobIds, sandbox },
+      summary: `Veröffentlichung beauftragt: ${platformsRequested.map((p) => NAME[p]).join(' und ')} werden getrennt übermittelt. Aktiv erst nach Bestätigung der Plattform${sandbox ? ' (Testmodus – keine echte Veröffentlichung)' : ''}.`,
+      object: { type: 'publish_request', id: req!.id, linkPath: `/campaigns/${snap.campaignId}/ads` },
+    };
+  },
+});
+
+export const retryPublishJob = defineAction({
+  name: 'publishing.retry',
+  title: 'Veröffentlichung wiederholen',
+  description: 'Wiederholt einen fehlgeschlagenen Plattform-Auftrag. Bereits angelegte Objekte werden nicht erneut erstellt.',
+  input: z.object({ publishJobId: z.uuid() }),
+  permission: 'campaign:publish',
+  effect: 'external',
+  aiExposed: false,
+  async handler(ctx, input) {
+    const [job] = await ctx.tx.select().from(publishJobs).where(eq(publishJobs.id, input.publishJobId));
+    if (!job) throw notFound('Publishing-Auftrag');
+    if (!['error', 'blocked'].includes(job.status)) throw precondition('Nur fehlgeschlagene Aufträge können wiederholt werden.');
+    const pre = await preflightCampaign(ctx.deps, ctx.tx, job.campaignId, [job.platform]);
+    const blockers = pre.platforms.flatMap((p) => p.issues).filter((i) => i.severity === 'blocker' && i.code !== 'nothing_new' && i.code !== 'no_ads');
+    if (blockers.length) throw precondition(`Startprüfung nicht bestanden: ${blockers.map((b) => b.message).join(' · ')}`, { issues: blockers });
+    await ctx.tx.update(publishJobs).set({ status: 'queued', lastError: null, blockers: [], updatedAt: new Date() }).where(eq(publishJobs.id, job.id));
+    await ctx.tx.update(campaignPlatforms).set({ status: 'submitting', statusDetail: 'Wiederholung beauftragt', lastError: null, updatedAt: new Date() }).where(and(eq(campaignPlatforms.campaignId, job.campaignId), eq(campaignPlatforms.platform, job.platform)));
+    await enqueueJob(ctx.tx, 'publishing.run', { tenantId: ctx.tenantId, payload: { publishJobId: job.id }, singletonKey: `publish:${job.id}:retry:${job.attempt}` });
+    return { data: { publishJobId: job.id }, summary: `${NAME[job.platform]}: Wiederholung beauftragt – bereits angelegte Objekte werden nicht dupliziert`, object: { type: 'publish_job', id: job.id, linkPath: `/campaigns/${job.campaignId}/ads` } };
+  },
+});
+
+/** Pausieren/Fortsetzen (C03, P33) – Ausführung im Worker, Status erst nach Plattformbestätigung. */
+export const setCampaignDelivery = defineAction({
+  name: 'campaign.setDelivery',
+  title: 'Kampagne pausieren oder fortsetzen',
+  description: 'Pausiert oder setzt die Auslieferung je Plattform fort. Der neue Status gilt erst nach Bestätigung der Plattform.',
+  input: z.object({ campaignId: z.uuid(), platform: z.enum(PLATFORMS).optional(), state: z.enum(['active', 'paused']) }),
+  permission: 'campaign:publish',
+  effect: 'external',
+  aiExposed: true,
+  async handler(ctx, input) {
+    const rows = await ctx.tx
+      .select()
+      .from(campaignPlatforms)
+      .where(and(eq(campaignPlatforms.campaignId, input.campaignId), isNotNull(campaignPlatforms.externalCampaignId), input.platform ? eq(campaignPlatforms.platform, input.platform) : undefined));
+    const eligible = rows.filter((r) => (input.state === 'paused' ? ['active', 'in_review'].includes(r.status) : r.status === 'paused'));
+    if (!eligible.length) throw precondition(input.state === 'paused' ? 'Keine laufende Plattformkampagne zum Pausieren.' : 'Keine pausierte Plattformkampagne zum Fortsetzen.');
+    for (const r of eligible) {
+      await ctx.tx.update(campaignPlatforms).set({ statusDetail: input.state === 'paused' ? 'Pausierung beauftragt – Bestätigung ausstehend' : 'Fortsetzung beauftragt – Bestätigung ausstehend', updatedAt: new Date() }).where(eq(campaignPlatforms.id, r.id));
+      await enqueueJob(ctx.tx, 'publishing.setDelivery', { tenantId: ctx.tenantId, payload: { campaignPlatformId: r.id, state: input.state }, singletonKey: `delivery:${r.id}:${input.state}:${Date.now()}` });
+    }
+    return {
+      data: { platforms: eligible.map((r) => r.platform) },
+      summary: `${input.state === 'paused' ? 'Pausierung' : 'Fortsetzung'} an ${eligible.map((r) => NAME[r.platform]).join(' und ')} übermittelt – Bestätigung der Plattform ausstehend`,
+      object: { type: 'campaign', id: input.campaignId, linkPath: `/campaigns/${input.campaignId}/ads` },
+    };
+  },
+});
+
+/** Status manuell abgleichen (P30) – Abruf bei der Plattform im Worker. */
+export const syncCampaignStatus = defineAction({
+  name: 'campaign.syncStatus',
+  title: 'Plattformstatus abgleichen',
+  description: 'Fragt den aktuellen Status und die Kennzahlen der veröffentlichten Plattformkampagnen ab.',
+  input: z.object({ campaignId: z.uuid() }),
+  permission: 'campaign:read',
+  effect: 'internal',
+  aiExposed: true,
+  async handler(ctx, input) {
+    const rows = await ctx.tx.select().from(campaignPlatforms).where(and(eq(campaignPlatforms.campaignId, input.campaignId), isNotNull(campaignPlatforms.externalCampaignId)));
+    if (!rows.length) throw precondition('Diese Kampagne wurde noch auf keiner Plattform veröffentlicht.');
+    for (const r of rows) await enqueueJob(ctx.tx, 'publishing.syncCampaign', { tenantId: ctx.tenantId, payload: { campaignId: input.campaignId, platform: r.platform }, singletonKey: `sync:${input.campaignId}:${r.platform}` });
+    return { data: { platforms: rows.map((r) => r.platform) }, summary: 'Abgleich mit den Plattformen angestoßen' };
+  },
+});
+
+// ---------------------------------------------------------------- Abfrage für den Anzeigenmanager
+
+export async function publishingOverview(deps: CoreDeps, tx: Tx, campaignId: string) {
+  const pre = await preflightCampaign(deps, tx, campaignId);
+  const allAds = await tx.select().from(ads).where(eq(ads.campaignId, campaignId)).orderBy(desc(ads.updatedAt));
+  const form = await nativeFormFor(tx, campaignId);
+  const [request] = await tx.select().from(publishRequests).where(eq(publishRequests.campaignId, campaignId)).orderBy(desc(publishRequests.createdAt)).limit(1);
+  const jobs = request ? await tx.select().from(publishJobs).where(eq(publishJobs.publishRequestId, request.id)) : [];
+  const [pending] = await tx.select().from(approvals).where(and(eq(approvals.subjectId, campaignId), eq(approvals.kind, 'publish'), eq(approvals.decision, 'pending'))).orderBy(desc(approvals.createdAt)).limit(1);
+  const platformRows = await tx.select().from(campaignPlatforms).where(eq(campaignPlatforms.campaignId, campaignId));
+  return {
+    preflight: { campaignIssues: pre.campaignIssues, platforms: pre.platforms, tariff: pre.tariff },
+    ads: allAds.map((a) => ({ ...a, issues: validateAd(a) })),
+    nativeForm: form,
+    latestRequest: request ?? null,
+    jobs,
+    pendingApproval: pending && (!pending.expiresAt || pending.expiresAt > new Date()) ? { id: pending.id, snapshot: pending.snapshot, snapshotHash: pending.snapshotHash, createdAt: pending.createdAt, requestedByType: pending.requestedByType } : null,
+    platformRows,
+  };
+}
+
+// ---------------------------------------------------------------- Worker
+
+async function saveStep(deps: CoreDeps, tenantId: string, jobId: string, step: PublishStep) {
+  await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
+    const [job] = await tx.select({ steps: publishJobs.steps }).from(publishJobs).where(eq(publishJobs.id, jobId));
+    const steps = (job?.steps ?? []).filter((s) => s.key !== step.key);
+    steps.push(step);
+    await tx.update(publishJobs).set({ steps, updatedAt: new Date() }).where(eq(publishJobs.id, jobId));
+  });
+}
+
+async function aggregateRequest(tx: Tx, requestId: string) {
+  const jobs = await tx.select({ status: publishJobs.status }).from(publishJobs).where(eq(publishJobs.publishRequestId, requestId));
+  const failed = jobs.filter((j) => ['error', 'blocked', 'rejected'].includes(j.status)).length;
+  const done = jobs.filter((j) => ['submitted', 'in_review', 'active'].includes(j.status)).length;
+  const status = done === jobs.length ? 'completed' : failed === jobs.length ? 'failed' : done + failed === jobs.length ? 'partially_completed' : 'running';
+  await tx.update(publishRequests).set({ status, ...(status !== 'running' ? { finishedAt: new Date() } : {}) }).where(eq(publishRequests.id, requestId));
+}
+
+export async function runPublishJob(deps: CoreDeps, tenantId: string, publishJobId: string) {
+  const loaded = await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
+    const [job] = await tx.select().from(publishJobs).where(eq(publishJobs.id, publishJobId));
+    if (!job) return null;
+    if (['submitted', 'in_review', 'active'].includes(job.status)) return { done: true as const, job };
+    const [c] = await tx.select().from(campaigns).where(eq(campaigns.id, job.campaignId));
+    const [row] = await tx.select().from(campaignPlatforms).where(and(eq(campaignPlatforms.campaignId, job.campaignId), eq(campaignPlatforms.platform, job.platform)));
+    const acc = await accountFor(tx, job.platform);
+    const list = await adsToPublish(tx, job.campaignId, job.platform);
+    const form = await nativeFormFor(tx, job.campaignId);
+    const versionIds = list.flatMap((a) => a.creativeVersionIds);
+    const versions = versionIds.length ? await tx.select({ id: creativeVersions.id, render: creativeVersions.renderAssetId, base: creativeVersions.baseAssetId }).from(creativeVersions).where(inArray(creativeVersions.id, versionIds)) : [];
+    await tx.update(publishJobs).set({ status: 'submitting', attempt: job.attempt + 1, startedAt: job.startedAt ?? new Date(), updatedAt: new Date() }).where(eq(publishJobs.id, job.id));
+    return { done: false as const, job, c: c!, row: row ?? null, acc, list, form, assets: Object.fromEntries(versions.map((v) => [v.id, v.render ?? v.base ?? ''])) };
+  });
+  if (!loaded) return { skipped: 'job_not_found' };
+  if (loaded.done) return { skipped: 'already_submitted' };
+  const { job, c, row, acc, list, form, assets } = loaded;
+
+  const fail = async (code: string, message: string, retryable: boolean, blocked = false) => {
+    await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
+      await tx.update(publishJobs).set({ status: blocked ? 'blocked' : 'error', lastError: { code, message, retryable }, updatedAt: new Date() }).where(eq(publishJobs.id, job.id));
+      await tx
+        .update(campaignPlatforms)
+        .set({ status: 'error', statusDetail: retryable ? 'Fehler – automatische Wiederholung geplant' : 'Fehler – Eingriff erforderlich', lastError: { code, message, at: new Date().toISOString() }, updatedAt: new Date() })
+        .where(and(eq(campaignPlatforms.campaignId, job.campaignId), eq(campaignPlatforms.platform, job.platform)));
+      await aggregateRequest(tx, job.publishRequestId);
+      if (!retryable) {
+        await notify(tx, { tenantId, type: 'publish_status', title: `${NAME[job.platform]}: Veröffentlichung fehlgeschlagen`, body: message, linkPath: `/campaigns/${job.campaignId}/ads`, dedupeKey: `publish-error:${job.id}:${code}` });
+        await tx.insert(campaignTasks).values({ tenantId, campaignId: job.campaignId, title: `${NAME[job.platform]}: Veröffentlichungsfehler beheben – ${message.slice(0, 120)}`, kind: 'system', linkPath: `/campaigns/${job.campaignId}/ads`, systemRef: { type: 'publish_error', id: job.id } });
+      }
+    });
+  };
+
+  if (!acc) {
+    await fail('no_account', `Kein ${NAME[job.platform]}-Werbekonto verbunden.`, false, true);
+    return { failed: 'no_account' };
+  }
+  const publisher = publisherFor(deps, job.platform, acc.conn.mode);
+  if (!publisher) {
+    await fail('not_configured', `Live-Veröffentlichung für ${NAME[job.platform]} ist nicht freigeschaltet.`, false, true);
+    return { failed: 'not_configured' };
+  }
+  const ctxA = adsContext(acc, deps);
+  const specs = buildSteps(job.platform, c, list, form, row?.budgetCents ?? 0, assets);
+  // Bereits bestehende Plattformobjekte (frühere Veröffentlichungen) nicht erneut anlegen
+  const refs: Record<string, string> = { ...(row?.externalIds ?? {}) };
+  const previous = new Map(job.steps.map((s) => [s.key, s]));
+
+  for (const spec of specs) {
+    const prev = previous.get(spec.key);
+    if (prev?.status === 'done' && prev.externalId) {
+      refs[spec.key] = prev.externalId;
+      continue;
+    }
+    if (refs[spec.key] && spec.kind !== 'activate') continue;
+    try {
+      // Nach unklarem Ergebnis (Zeitüberschreitung) zuerst abgleichen, dann ggf. senden (P31)
+      let externalId = prev?.status === 'failed' ? await publisher.findExisting(ctxA, spec) : null;
+      if (!externalId) externalId = (await publisher.executeStep(ctxA, spec, refs)).externalId;
+      refs[spec.key] = externalId;
+      await saveStep(deps, tenantId, job.id, { key: spec.key, status: 'done', externalId, at: new Date().toISOString() });
+    } catch (err) {
+      const e = err instanceof ExternalServiceError ? err : null;
+      const message = err instanceof Error ? err.message : String(err);
+      await saveStep(deps, tenantId, job.id, { key: spec.key, status: 'failed', error: message, at: new Date().toISOString() });
+      const retryable = e ? e.retryable : true;
+      await fail(e?.code ?? 'error', message, retryable);
+      if (retryable) throw err;
+      return { failed: e?.code ?? 'error' };
+    }
+  }
+
+  await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
+    const externalIds: Record<string, string> = {};
+    for (const [k, v] of Object.entries(refs)) if (['campaign', 'adset', 'ad_group', 'lead_form'].includes(k)) externalIds[k] = v;
+    await tx.update(publishJobs).set({ status: 'in_review', finishedAt: new Date(), lastError: null, updatedAt: new Date() }).where(eq(publishJobs.id, job.id));
+    await tx
+      .update(campaignPlatforms)
+      .set({ status: 'in_review', statusDetail: `Übermittelt – Prüfung durch ${NAME[job.platform]}`, externalCampaignId: refs.campaign ?? null, externalIds, lastError: null, updatedAt: new Date() })
+      .where(and(eq(campaignPlatforms.campaignId, job.campaignId), eq(campaignPlatforms.platform, job.platform)));
+    for (const a of list) {
+      const adExternal = refs[`ad:${a.id}:r${a.revision}`];
+      await tx
+        .update(ads)
+        .set({ status: 'in_review', publishedRevision: a.revision, externalIds: { ...a.externalIds, ad: adExternal ?? '', [`r${a.revision}`]: adExternal ?? '' }, campaignPlatformId: row?.id ?? null, updatedAt: new Date() })
+        .where(eq(ads.id, a.id));
+    }
+    if (form && refs.lead_form) {
+      const [ver] = await tx.select().from(formVersions).where(and(eq(formVersions.formId, form.id), eq(formVersions.versionNo, form.revision)));
+      const versionId = ver?.id ?? (await tx.insert(formVersions).values({ tenantId, formId: form.id, versionNo: form.revision, definition: form.draft, note: 'Mit Kampagne veröffentlicht' }).returning({ id: formVersions.id }))[0]!.id;
+      await tx
+        .insert(formPublications)
+        .values({ tenantId, formId: form.id, formVersionId: versionId, target: job.platform === 'meta' ? 'meta_native' : 'google_native', connectionId: acc.conn.id, externalId: refs.lead_form, status: 'ready', compatibility: { ok: true, issues: [] } })
+        .onConflictDoNothing();
+      await tx.update(forms).set({ status: 'ready', latestVersionNo: form.revision }).where(eq(forms.id, form.id));
+    }
+    await aggregateRequest(tx, job.publishRequestId);
+    await enqueueJob(tx, 'publishing.syncCampaign', { tenantId, payload: { campaignId: job.campaignId, platform: job.platform }, runAt: new Date(Date.now() + 5_000), singletonKey: `sync:${job.campaignId}:${job.platform}` });
+  });
+  return { submitted: true, steps: specs.length, mode: acc.conn.mode };
+}
+
+const STATUS_MAP: Record<string, PlatformStatus> = { in_review: 'in_review', active: 'active', paused: 'paused', rejected: 'rejected', error: 'error', unknown: 'unknown' };
+
+/** Status- und Kennzahlenabgleich je Plattformkampagne (P30, A01). */
+export async function syncCampaignPlatform(deps: CoreDeps, tenantId: string, campaignId: string, platform: Platform) {
+  const ctxData = await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
+    const [row] = await tx.select().from(campaignPlatforms).where(and(eq(campaignPlatforms.campaignId, campaignId), eq(campaignPlatforms.platform, platform)));
+    if (!row?.externalCampaignId) return null;
+    const acc = await accountFor(tx, platform);
+    const live = await tx.select().from(ads).where(and(eq(ads.campaignId, campaignId), eq(ads.platform, platform), isNotNull(ads.publishedRevision)));
+    const [c] = await tx.select({ name: campaigns.name }).from(campaigns).where(eq(campaigns.id, campaignId));
+    return { row, acc, live, name: c?.name ?? '' };
+  });
+  if (!ctxData?.acc) return { skipped: 'no_account_or_external_campaign' };
+  const { row, acc, live, name } = ctxData;
+  const publisher = publisherFor(deps, platform, acc.conn.mode);
+  if (!publisher) return { skipped: 'publisher_unavailable' };
+  const ctxA = adsContext(acc, deps);
+  const adExternal = live.map((a) => a.externalIds.ad).filter((x): x is string => Boolean(x));
+  const snap = await publisher.fetchStatus(ctxA, row.externalCampaignId!, adExternal);
+  const to = new Date().toISOString().slice(0, 10);
+  const from = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
+  const metrics = await publisher.fetchMetrics(ctxA, row.externalCampaignId!, from, to);
+  return withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
+    const newStatus = STATUS_MAP[snap.campaignStatus] ?? 'unknown';
+    await tx
+      .update(campaignPlatforms)
+      .set({ status: newStatus, statusDetail: snap.detail, statusConfirmedAt: new Date(snap.checkedAt), lastSyncedAt: new Date(), updatedAt: new Date() })
+      .where(eq(campaignPlatforms.id, row.id));
+    for (const a of live) {
+      const s = snap.ads[a.externalIds.ad ?? ''];
+      if (!s) continue;
+      await tx.update(ads).set({ status: STATUS_MAP[s.status] ?? 'unknown', reviewStatus: s.reviewFeedback ?? null, statusConfirmedAt: new Date(snap.checkedAt), lastSyncedAt: new Date() }).where(eq(ads.id, a.id));
+      if (s.status === 'rejected' && a.status !== 'rejected') {
+        await notify(tx, { tenantId, type: 'ad_rejected', title: `${NAME[platform]}: Anzeige „${a.name}“ abgelehnt`, body: s.reviewFeedback ?? '', linkPath: `/campaigns/${campaignId}/ads?ad=${a.id}`, dedupeKey: `rejected:${a.id}:${a.revision}` });
+      }
+    }
+    if (newStatus !== row.status && (newStatus === 'active' || newStatus === 'rejected')) {
+      await notify(tx, { tenantId, type: 'publish_status', title: `${NAME[platform]}: „${name}“ ${newStatus === 'active' ? 'ist aktiv' : 'wurde abgelehnt'}`, body: snap.detail ?? '', linkPath: `/campaigns/${campaignId}/ads`, dedupeKey: `status:${row.id}:${newStatus}` });
+    }
+    await tx.update(publishJobs).set({ status: newStatus === 'active' ? 'active' : newStatus === 'rejected' ? 'rejected' : 'in_review', updatedAt: new Date() }).where(and(eq(publishJobs.campaignId, campaignId), eq(publishJobs.platform, platform), inArray(publishJobs.status, ['in_review', 'submitted', 'active'])));
+    // Kennzahlen nur aus Plattformdaten; der Testadapter liefert bewusst keine (keine erfundenen Werte)
+    for (const m of metrics) {
+      const ad = live.find((a) => a.externalIds.ad === m.externalAdId);
+      await tx
+        .insert(platformMetricsDaily)
+        .values({ tenantId, campaignId, platform, adId: ad?.id ?? null, date: m.date, impressions: m.impressions, clicks: m.clicks, spendCents: m.spendCents, platformLeads: m.leads, source: acc.conn.mode === 'sandbox' ? 'sandbox' : 'api', syncedAt: new Date() })
+        .onConflictDoUpdate({
+          target: [platformMetricsDaily.tenantId, platformMetricsDaily.campaignId, platformMetricsDaily.platform, platformMetricsDaily.adId, platformMetricsDaily.date],
+          set: { impressions: m.impressions, clicks: m.clicks, spendCents: m.spendCents, platformLeads: m.leads, syncedAt: new Date() },
+        });
+    }
+    // Gesamtstatus der Kampagne aus Plattformständen
+    const rows = await tx.select({ status: campaignPlatforms.status }).from(campaignPlatforms).where(eq(campaignPlatforms.campaignId, campaignId));
+    if (rows.length && rows.every((r) => r.status === 'paused')) await tx.update(campaigns).set({ status: 'paused', updatedAt: new Date() }).where(and(eq(campaigns.id, campaignId), ne(campaigns.status, 'archived')));
+    else if (rows.some((r) => r.status === 'active')) await tx.update(campaigns).set({ status: 'active', updatedAt: new Date() }).where(and(eq(campaigns.id, campaignId), eq(campaigns.status, 'paused')));
+    if (newStatus === 'in_review') {
+      // Folgeabgleich mit eigenem Schlüssel (der laufende Auftrag hält den Standardschlüssel noch)
+      await enqueueJob(tx, 'publishing.syncCampaign', { tenantId, payload: { campaignId, platform }, runAt: new Date(Date.now() + 60_000), singletonKey: `sync-next:${campaignId}:${platform}:${Math.floor(Date.now() / 60_000)}` });
+    }
+    return { status: newStatus, ads: Object.keys(snap.ads).length, metrics: metrics.length };
+  });
+}
+
+async function applyDelivery(deps: CoreDeps, tenantId: string, campaignPlatformId: string, state: 'active' | 'paused') {
+  const data = await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
+    const [row] = await tx.select().from(campaignPlatforms).where(eq(campaignPlatforms.id, campaignPlatformId));
+    if (!row?.externalCampaignId) return null;
+    return { row, acc: await accountFor(tx, row.platform) };
+  });
+  if (!data?.acc) return { skipped: 'no_account' };
+  const publisher = publisherFor(deps, data.row.platform, data.acc.conn.mode);
+  if (!publisher) return { skipped: 'publisher_unavailable' };
+  try {
+    await publisher.setDelivery(adsContext(data.acc, deps), data.row.externalCampaignId!, 'campaign', state);
+  } catch (err) {
+    const e = err instanceof ExternalServiceError ? err : null;
+    await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
+      await tx.update(campaignPlatforms).set({ statusDetail: `${state === 'paused' ? 'Pausieren' : 'Fortsetzen'} fehlgeschlagen: ${err instanceof Error ? err.message : 'Fehler'}`, updatedAt: new Date() }).where(eq(campaignPlatforms.id, campaignPlatformId));
+      await notify(tx, { tenantId, type: 'publish_status', title: `${NAME[data.row.platform]}: ${state === 'paused' ? 'Pausieren' : 'Fortsetzen'} fehlgeschlagen`, body: err instanceof Error ? err.message : '', linkPath: `/campaigns/${data.row.campaignId}/ads` });
+    });
+    if (!e || e.retryable) throw err;
+    return { failed: e.code };
+  }
+  // Bestätigung über den Statusabgleich
+  return syncCampaignPlatform(deps, tenantId, data.row.campaignId, data.row.platform);
+}
+
+/** Geplanter Abgleich: verteilt je Plattformkampagne einen Sync-Auftrag (Systemrolle nur für Fan-out). */
+async function fanOutStatusSync(deps: CoreDeps) {
+  const rows = await deps.db.system
+    .select({ tenantId: campaignPlatforms.tenantId, campaignId: campaignPlatforms.campaignId, platform: campaignPlatforms.platform })
+    .from(campaignPlatforms)
+    .where(and(isNotNull(campaignPlatforms.externalCampaignId), inArray(campaignPlatforms.status, ['submitting', 'in_review', 'active', 'paused', 'unknown'])));
+  for (const r of rows) {
+    await enqueueJob(deps.db.system, 'publishing.syncCampaign', { tenantId: r.tenantId, payload: { campaignId: r.campaignId, platform: r.platform }, singletonKey: `sync:${r.campaignId}:${r.platform}` });
+  }
+  return { scheduled: rows.length };
+}
+
+registerJobHandlers((deps) => ({
+  'publishing.run': async (job) => runPublishJob(deps, String(job.tenantId), String(job.payload.publishJobId)),
+  'publishing.syncCampaign': async (job) => syncCampaignPlatform(deps, String(job.tenantId), String(job.payload.campaignId), job.payload.platform as Platform),
+  'publishing.setDelivery': async (job) => applyDelivery(deps, String(job.tenantId), String(job.payload.campaignPlatformId), job.payload.state as 'active' | 'paused'),
+  'publishing.statusSync': async () => fanOutStatusSync(deps),
+}));
+
+export const publishingActions = [requestPublish, publishCampaign, retryPublishJob, setCampaignDelivery, syncCampaignStatus];

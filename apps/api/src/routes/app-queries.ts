@@ -6,9 +6,11 @@ import { z } from 'zod';
 import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import {
   appointments,
+  campaignPlatforms,
   campaigns,
   creatives,
   creativeVersions,
+  integrationConnections,
   leads,
   platformMetricsDaily,
   recommendations,
@@ -39,6 +41,7 @@ import {
   integrationOverview,
   integrationLog,
   onboardingState,
+  publishingOverview,
   profileStatus,
   resolveTenantPeriod,
   type CoreDeps,
@@ -61,6 +64,7 @@ const READ_PERMISSIONS: Record<string, Permission> = {
   '/api/campaigns': 'campaign:read',
   '/api/campaigns/options': 'campaign:read',
   '/api/campaigns/:id': 'campaign:read',
+  '/api/campaigns/:id/publishing': 'campaign:read',
   '/api/onboarding': 'tenant:read',
   '/api/company': 'profile:read',
   '/api/offers': 'profile:read',
@@ -106,6 +110,13 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
         .where(and(eq(recommendations.status, 'open')))
         .orderBy(desc(recommendations.priority), desc(recommendations.createdAt))
         .limit(5);
+      // Nur über Live-Verbindungen bestätigte Kampagnen gelten als „laufend“ (Testmodus nie als Produktiverfolg)
+      const [live] = await tx
+        .select({ n: sql<number>`count(distinct ${campaignPlatforms.campaignId})::int` })
+        .from(campaignPlatforms)
+        .innerJoin(integrationConnections, eq(integrationConnections.id, campaignPlatforms.connectionId))
+        .where(and(eq(campaignPlatforms.status, 'active'), eq(integrationConnections.mode, 'live')));
+      const liveActive = live?.n ?? 0;
       const weekPeriod = await resolveTenantPeriod(tx, auth.tenantId, '7d');
       const week = await computeKpis(tx, auth.tenantId, weekPeriod);
       // Begrüßung nach tatsächlichem Zustand (S. 13); Priorität: Handlungsbedarf > Erfolg > aktiv > neu
@@ -115,14 +126,15 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
         greeting = { key: 'action', title: 'Dein Wachstum.', accent: 'Deine Entscheidungen.', text: `Deine KI hat ${openRecs.length} ${openRecs.length === 1 ? 'neuen Optimierungsvorschlag' : 'neue Optimierungsvorschläge'} für dich vorbereitet.` };
       else if ((week.leads.current ?? 0) > 0 && (week.leads.change ?? 0) > 0)
         greeting = { key: 'success', title: 'Dein Wachstum', accent: 'nimmt Fahrt auf.', text: `Du hast diese Woche ${week.leads.current} neue Leads generiert.` };
-      else if (by('active') > 0) greeting = { key: 'active', title: 'Bereit für mehr', accent: 'Wachstum?', text: 'Deine Kampagnen laufen. Wir kümmern uns um die Performance.' };
+      else if (liveActive > 0) greeting = { key: 'active', title: 'Bereit für mehr', accent: 'Wachstum?', text: 'Deine Kampagnen laufen. Wir kümmern uns um die Performance.' };
+      else if (by('active') > 0) greeting = { key: 'sandbox', title: 'Dein Wachstum', accent: 'ist vorbereitet.', text: 'Deine Kampagne läuft bisher nur im Testmodus. Für echte Ergebnisse verbinde deine Werbekonten.' };
       else greeting = { key: 'new', title: 'Dein Wachstum', accent: 'beginnt hier.', text: by('draft') > 0 ? 'Dein Kampagnenentwurf wartet. Wir begleiten dich Schritt für Schritt.' : 'Starte deine erste Kampagne. Wir begleiten dich Schritt für Schritt.' };
       return {
         greeting,
         period,
         kpis,
         series,
-        campaigns: { total, active: by('active'), drafts: by('draft'), paused: by('paused') },
+        campaigns: { total, active: by('active'), liveActive, drafts: by('draft'), paused: by('paused') },
         recommendations: openRecs,
       };
     });
@@ -253,6 +265,12 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
       const costBreakdown = await campaignCostBreakdown(tx, id, period);
       return { ...detail, period, kpis, series, activeCreatives, recommendations: recs, goalProgress, costBreakdown };
     });
+  });
+
+  // ------------------------------------------------------------ Anzeigenmanager & Publishing (P09–P34)
+  app.get<{ Params: { id: string } }>('/api/campaigns/:id/publishing', async (req) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    return scoped(deps, req, (tx) => publishingOverview(deps, tx, id));
   });
 
   // ------------------------------------------------------------ Onboarding (O14–O16, O37)

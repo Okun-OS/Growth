@@ -21,6 +21,7 @@ export interface WorkspaceData extends CampaignDetail {
     statusConfirmedAt: string | null;
     lastSyncedAt: string | null;
     lastError: { code: string; message: string; at: string } | null;
+    mode: 'live' | 'sandbox' | null;
   }[];
   tasks: { id: string; title: string; kind: 'manual' | 'system' | 'ai'; status: 'open' | 'done'; linkPath: string | null; systemRef: { type: string; id: string } | null; createdAt: string; completedAt: string | null }[];
   personas: { id: string; name: string }[];

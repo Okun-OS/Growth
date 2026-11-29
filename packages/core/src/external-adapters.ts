@@ -6,6 +6,8 @@
 import {
   CloudflareDomains,
   SandboxAdsPublisher,
+  SandboxAdsWorld,
+  sandboxAdsWorld,
   SandboxCalendar,
   SandboxCrm,
   SandboxDomains,
@@ -22,7 +24,7 @@ import {
   type SandboxAdsScenario,
   type WhatsAppProvider,
 } from '@okun/integrations';
-import type { AppConfig } from './config.js';
+import { resolveFromRoot, type AppConfig } from './config.js';
 
 export interface ExternalAdapters {
   ads: Record<'meta' | 'google', { live?: AdsPublisher; sandbox: AdsPublisher }>;
@@ -37,6 +39,8 @@ export interface ExternalAdapters {
 
 export function createExternalAdapters(config: AppConfig): ExternalAdapters {
   const sandboxScenarios = new Map<string, SandboxAdsScenario>();
+  // Tests: gemeinsamer Prozessspeicher; Entwicklung: dateibasiert (übersteht Neustarts des Workers)
+  const world = config.isTest ? sandboxAdsWorld : new SandboxAdsWorld(resolveFromRoot('var/sandbox/ads-world.json'));
   const scenarioOf = (ctx: AdsConnectionContext) => sandboxScenarios.get(ctx.connectionId) ?? {};
   const payments: PaymentsProvider =
     config.PAYMENTS_PROVIDER === 'stripe' && config.STRIPE_SECRET_KEY && config.STRIPE_WEBHOOK_SECRET && config.STRIPE_PRICE_SUBSCRIPTION && config.STRIPE_PRICE_PERFORMANCE
@@ -52,8 +56,8 @@ export function createExternalAdapters(config: AppConfig): ExternalAdapters {
     ads: {
       // Live-Publisher (Meta Marketing API / Google Ads API) werden erst nach App-Review bzw.
       // API-Zugang aktiviert; bis dahin existiert nur der Testadapter (siehe docs/ZUGAENGE.md).
-      meta: { sandbox: new SandboxAdsPublisher('meta', scenarioOf) },
-      google: { sandbox: new SandboxAdsPublisher('google', scenarioOf) },
+      meta: { sandbox: new SandboxAdsPublisher('meta', scenarioOf, world) },
+      google: { sandbox: new SandboxAdsPublisher('google', scenarioOf, world) },
     },
     payments,
     whatsapp: {

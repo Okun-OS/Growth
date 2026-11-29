@@ -32,7 +32,7 @@ import {
 import { CAMPAIGN_STATUS_LABEL, formatCurrencyCents, formatNumber, listDays, PLATFORM_STATUS_LABEL, type ResolvedPeriod } from '@okun/shared';
 import { apiGet } from '../../app/api';
 import { useActionMutation, usePeriod } from '../../app/hooks';
-import { Badge, Button, Card, ChangePill, EmptyState, ErrorState, Field, Input, Modal, Skeleton, usePopover } from '../../components/ui';
+import { Badge, SandboxBadge, Button, Card, ChangePill, EmptyState, ErrorState, Field, Input, Modal, Skeleton, usePopover } from '../../components/ui';
 import { Sparkline } from '../../components/charts/LineChart';
 import { PeriodSelect } from '../../components/PeriodSelect';
 import { startConversation } from '../ai/startConversation';
@@ -48,7 +48,7 @@ interface CampaignRow {
   name: string;
   shortDescription: string;
   status: 'draft' | 'active' | 'paused' | 'archived';
-  overall: { attention: boolean; partial: boolean };
+  overall: { attention: boolean; partial: boolean; pending?: boolean; sandbox?: boolean };
   platforms: ('meta' | 'google')[];
   platformStatuses: { platform: string; status: string }[];
   leads: number | null;
@@ -251,9 +251,12 @@ function CampaignCard({ c, days }: { c: CampaignRow; days: string[] }) {
             {c.platforms.length ? c.platforms.map((p) => PLATFORM_LABEL[p]).join(' & ') : <span className="muted">Noch keine Plattform</span>}
           </div>
         </div>
-        <Badge tone={c.overall.attention ? 'error' : STATUS_TONE[c.status]} dot>
-          {c.overall.attention ? 'Handlungsbedarf' : c.overall.partial ? 'Teilaktiv' : CAMPAIGN_STATUS_LABEL[c.status]}
-        </Badge>
+        <span className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <Badge tone={c.overall.attention ? 'error' : c.overall.pending ? 'warning' : STATUS_TONE[c.status]} dot>
+            {c.overall.attention ? 'Handlungsbedarf' : c.overall.pending ? 'In Prüfung' : c.overall.partial ? 'Teilaktiv' : CAMPAIGN_STATUS_LABEL[c.status]}
+          </Badge>
+          {c.overall.sandbox ? <SandboxBadge label="Testmodus" title="Über eine Testverbindung veröffentlicht – keine echte Auslieferung" /> : null}
+        </span>
         <CardMenu c={c} />
       </div>
 

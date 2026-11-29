@@ -14,6 +14,7 @@ import {
   campaigns,
   companyProfiles,
   creatives,
+  integrationConnections,
   leads,
   offers,
   personas,
@@ -48,6 +49,8 @@ export interface DraftIssue {
   step: WizardStep;
   severity: 'blocker' | 'warning';
   message: string;
+  /** Betrifft nur diese Plattform (Startprüfung filtert nach den zu veröffentlichenden Plattformen) */
+  platform?: Platform;
 }
 
 const PATHS_BY_PLATFORM: Record<Platform, ConversionPath[]> = {
@@ -104,10 +107,14 @@ export function evaluateDraft(c: CampaignRow, extras: { hasAcceptedStrategy: boo
   }
 
   // E09–E12 Strategie & Creatives
-  if (extras.hasAcceptedStrategy && extras.selectedCreatives > 0) steps.strategy_creatives = 'complete';
+  // Bild-/Video-Creatives sind für Meta-Anzeigen Pflicht; Google-Suchanzeigen kommen ohne Bildmaterial aus.
+  const creativesRequired = c.platforms.includes('meta');
+  const creativesOk = extras.selectedCreatives > 0 || (!creativesRequired && c.platforms.length > 0);
+  if (extras.hasAcceptedStrategy && creativesOk) steps.strategy_creatives = 'complete';
   else if (extras.hasAcceptedStrategy || extras.selectedCreatives > 0) steps.strategy_creatives = 'in_progress';
   if (!extras.hasAcceptedStrategy) issues.push({ step: 'strategy_creatives', severity: 'blocker', message: 'Strategie ist noch nicht übernommen.' });
-  if (extras.selectedCreatives === 0) issues.push({ step: 'strategy_creatives', severity: 'blocker', message: 'Kein freigegebenes Creative ausgewählt.' });
+  if (extras.selectedCreatives === 0 && creativesRequired) issues.push({ step: 'strategy_creatives', severity: 'blocker', message: 'Kein freigegebenes Creative ausgewählt (für Meta-Anzeigen erforderlich).', platform: 'meta' });
+  else if (extras.selectedCreatives === 0 && c.platforms.length) issues.push({ step: 'strategy_creatives', severity: 'warning', message: 'Ohne Creatives sind auf Google nur Suchanzeigen möglich.' });
 
   // E13–E16 Leadprozess
   const cps = c.conversionPaths;
@@ -116,9 +123,9 @@ export function evaluateDraft(c: CampaignRow, extras: { hasAcceptedStrategy: boo
   const urlMissing = c.platforms.filter((p) => cps[p]?.path === 'external_website' && !cps[p]?.url);
   if (c.platforms.length && !missingPath.length && !invalidPath.length && !urlMissing.length && c.leadProcess.consentChecked) steps.lead_process = 'complete';
   else if (Object.keys(cps).length) steps.lead_process = 'in_progress';
-  for (const p of missingPath) issues.push({ step: 'lead_process', severity: 'blocker', message: `Conversion-Weg für ${p === 'meta' ? 'Meta' : 'Google'} fehlt.` });
-  for (const p of invalidPath) issues.push({ step: 'lead_process', severity: 'blocker', message: `Der gewählte Conversion-Weg ist für ${p === 'meta' ? 'Meta' : 'Google'} nicht verfügbar.` });
-  for (const p of urlMissing) issues.push({ step: 'lead_process', severity: 'blocker', message: `Ziel-URL der Website für ${p === 'meta' ? 'Meta' : 'Google'} fehlt.` });
+  for (const p of missingPath) issues.push({ step: 'lead_process', severity: 'blocker', message: `Conversion-Weg für ${p === 'meta' ? 'Meta' : 'Google'} fehlt.`, platform: p });
+  for (const p of invalidPath) issues.push({ step: 'lead_process', severity: 'blocker', message: `Der gewählte Conversion-Weg ist für ${p === 'meta' ? 'Meta' : 'Google'} nicht verfügbar.`, platform: p });
+  for (const p of urlMissing) issues.push({ step: 'lead_process', severity: 'blocker', message: `Ziel-URL der Website für ${p === 'meta' ? 'Meta' : 'Google'} fehlt.`, platform: p });
   if (!c.leadProcess.consentChecked) issues.push({ step: 'lead_process', severity: 'blocker', message: 'Einwilligungen und Datenschutzhinweis sind noch nicht geprüft.' });
 
   const blockers = issues.filter((i) => i.severity === 'blocker');
@@ -140,6 +147,11 @@ async function loadExtras(tx: Tx, c: CampaignRow) {
     offerActive = o?.status === 'active';
   }
   return { hasAcceptedStrategy: Boolean(strategy), selectedCreatives: cre?.n ?? 0, offerActive };
+}
+
+/** Bewertung eines Kampagnenentwurfs inkl. abhängiger Daten (Strategie, Creatives, Angebot). */
+export async function evaluateCampaign(tx: Tx, c: CampaignRow) {
+  return evaluateDraft(c, await loadExtras(tx, c));
 }
 
 async function loadCampaign(tx: Tx, id: string): Promise<CampaignRow> {
@@ -666,7 +678,14 @@ export const toggleTask = defineAction({
 
 export async function getCampaignDetail(tx: Tx, id: string) {
   const c = await loadCampaign(tx, id);
-  const platforms = await tx.select().from(campaignPlatforms).where(eq(campaignPlatforms.campaignId, id)).orderBy(asc(campaignPlatforms.platform));
+  const platforms = (
+    await tx
+      .select({ row: campaignPlatforms, mode: integrationConnections.mode })
+      .from(campaignPlatforms)
+      .leftJoin(integrationConnections, eq(integrationConnections.id, campaignPlatforms.connectionId))
+      .where(eq(campaignPlatforms.campaignId, id))
+      .orderBy(asc(campaignPlatforms.platform))
+  ).map((r) => ({ ...r.row, mode: r.mode }));
   const strategies = await tx.select().from(campaignStrategies).where(eq(campaignStrategies.campaignId, id)).orderBy(desc(campaignStrategies.version)).limit(10);
   const tasks = await tx.select().from(campaignTasks).where(and(eq(campaignTasks.campaignId, id), ne(campaignTasks.status, 'dismissed'))).orderBy(asc(campaignTasks.status), desc(campaignTasks.createdAt));
   const [offer] = c.offerId ? await tx.select().from(offers).where(eq(offers.id, c.offerId)) : [];
@@ -677,17 +696,27 @@ export async function getCampaignDetail(tx: Tx, id: string) {
 }
 
 /** Gesamtstatus inkl. gemischtem Plattformstatus (K11): Teilaktiv/Handlungsbedarf. */
-export function overallStatus(c: CampaignRow, platforms: { platform: string; status: string }[]) {
+export function overallStatus(c: CampaignRow, platforms: { platform: string; status: string; mode?: string | null }[]) {
   const attention = platforms.some((p) => ['error', 'rejected'].includes(p.status));
   const active = platforms.filter((p) => p.status === 'active').length;
   const partial = c.status === 'active' && active > 0 && active < platforms.length;
-  return { status: c.status, attention, partial };
+  // Übermittelt, aber noch von keiner Plattform als aktiv bestätigt (P30) – nicht als „Aktiv“ darstellen
+  const pending = c.status === 'active' && active === 0 && platforms.some((p) => ['submitting', 'in_review', 'unknown'].includes(p.status));
+  // Über Testverbindungen veröffentlicht → nie als echter Live-Status darstellen
+  const sandbox = platforms.some((p) => p.mode === 'sandbox' && p.status !== 'draft');
+  return { status: c.status, attention, partial, pending, sandbox };
 }
 
 export async function listCampaignRows(tx: Tx) {
   const rows = await tx.select().from(campaigns).orderBy(desc(campaigns.createdAt));
   const ids = rows.map((r) => r.id);
-  const plats = ids.length ? await tx.select({ campaignId: campaignPlatforms.campaignId, platform: campaignPlatforms.platform, status: campaignPlatforms.status }).from(campaignPlatforms).where(inArray(campaignPlatforms.campaignId, ids)) : [];
+  const plats = ids.length
+    ? await tx
+        .select({ campaignId: campaignPlatforms.campaignId, platform: campaignPlatforms.platform, status: campaignPlatforms.status, mode: integrationConnections.mode })
+        .from(campaignPlatforms)
+        .leftJoin(integrationConnections, eq(integrationConnections.id, campaignPlatforms.connectionId))
+        .where(inArray(campaignPlatforms.campaignId, ids))
+    : [];
   return rows.map((c) => {
     const p = plats.filter((x) => x.campaignId === c.id);
     return { ...c, platformStatuses: p, overall: overallStatus(c, p) };

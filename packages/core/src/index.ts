@@ -31,3 +31,5 @@ export * from './modules/lead-followups.js';
 export * from './modules/onboarding.js';
 export * from './modules/team.js';
 export * from './modules/integrations.js';
+export * from './modules/ads.js';
+export * from './modules/publishing.js';

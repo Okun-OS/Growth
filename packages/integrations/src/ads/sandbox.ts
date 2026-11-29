@@ -11,6 +11,8 @@
  *   reviewOutcome: 'approve' | 'reject'
  */
 import { randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import type { AdsConnectionContext, AdsPublisher, PlatformMetricRow, PlatformStatusSnapshot, PreflightIssue, PublishStepSpec } from './types.js';
 import { ExternalServiceError } from '../types.js';
 
@@ -31,11 +33,33 @@ interface SandboxObject {
   createdAt: number;
 }
 
-/** Gemeinsamer Plattformzustand (pro Prozess) – macht Duplikate in Tests sichtbar. */
+/**
+ * Gemeinsamer simulierter Plattformzustand – macht Duplikate in Tests sichtbar. Optional dateibasiert
+ * (Entwicklung), damit der Testmodus Neustarts des Workers übersteht. Enthält nur Testobjekte.
+ */
 export class SandboxAdsWorld {
   readonly objects = new Map<string, SandboxObject>();
   readonly failuresTriggered = new Set<string>();
   readonly createCalls: { platform: string; kind: string; label: string }[] = [];
+
+  constructor(private readonly persistPath?: string) {
+    if (!persistPath) return;
+    try {
+      const data = JSON.parse(readFileSync(persistPath, 'utf8')) as { objects?: SandboxObject[]; failures?: string[] };
+      for (const o of data.objects ?? []) this.objects.set(o.id, o);
+      for (const f of data.failures ?? []) this.failuresTriggered.add(f);
+    } catch {
+      /* noch kein Zustand gespeichert */
+    }
+  }
+
+  save() {
+    if (!this.persistPath) return;
+    mkdirSync(dirname(this.persistPath), { recursive: true });
+    const tmp = `${this.persistPath}.tmp`;
+    writeFileSync(tmp, JSON.stringify({ objects: [...this.objects.values()], failures: [...this.failuresTriggered] }));
+    renameSync(tmp, this.persistPath);
+  }
 
   countByLabel(label: string): number {
     return [...this.objects.values()].filter((o) => o.label === label).length;
@@ -45,6 +69,7 @@ export class SandboxAdsWorld {
     this.objects.clear();
     this.failuresTriggered.clear();
     this.createCalls.length = 0;
+    this.save();
   }
 }
 
@@ -76,6 +101,7 @@ export class SandboxAdsPublisher implements AdsPublisher {
     const failKey = `${ctx.connectionId}:${step.kind}`;
     if (s.failStep === step.kind && (s.failMode === 'always' || !this.world.failuresTriggered.has(failKey))) {
       this.world.failuresTriggered.add(failKey);
+      this.world.save();
       const code = s.failCode ?? 'temporarily_unavailable';
       const retryable = !['payment_missing', 'permission_denied', 'policy_violation'].includes(code);
       throw new ExternalServiceError(`sandbox_${this.platform}`, code, `Testmodus-Fehler bei Schritt „${step.kind}“ (${code}).`, retryable);
@@ -85,8 +111,10 @@ export class SandboxAdsPublisher implements AdsPublisher {
     const id = `${this.platform === 'meta' ? 'sbx_meta' : 'sbx_gads'}_${step.kind}_${randomUUID().slice(0, 8)}`;
     this.world.objects.set(id, { id, kind: step.kind, label: step.idempotencyLabel, status: 'in_review', createdAt: Date.now() });
     this.world.createCalls.push({ platform: this.platform, kind: step.kind, label: step.idempotencyLabel });
+    this.world.save();
     if (s.ambiguousTimeoutStep === step.kind && !this.world.failuresTriggered.has(`${failKey}:timeout`)) {
       this.world.failuresTriggered.add(`${failKey}:timeout`);
+      this.world.save();
       throw new ExternalServiceError(`sandbox_${this.platform}`, 'timeout', 'Testmodus: Zeitüberschreitung nach dem Senden – Ergebnis unklar.', true, true);
     }
     return { externalId: id };
@@ -104,6 +132,7 @@ export class SandboxAdsPublisher implements AdsPublisher {
     if (!o) throw new ExternalServiceError(`sandbox_${this.platform}`, 'not_found', 'Testmodus: Objekt existiert nicht.', false);
     if (o.status === 'rejected') throw new ExternalServiceError(`sandbox_${this.platform}`, 'rejected', 'Testmodus: Abgelehnte Objekte können nicht aktiviert werden.', false);
     o.status = state === 'active' ? (o.status === 'in_review' ? 'in_review' : 'active') : 'paused';
+    this.world.save();
   }
 
   async fetchStatus(ctx: AdsConnectionContext, externalCampaignId: string, externalAdIds: string[]): Promise<PlatformStatusSnapshot> {
@@ -114,6 +143,7 @@ export class SandboxAdsPublisher implements AdsPublisher {
       const o = this.world.objects.get(id);
       if (o && o.status === 'in_review') o.status = s.reviewOutcome === 'reject' ? 'rejected' : 'active';
     }
+    this.world.save();
     const ads: PlatformStatusSnapshot['ads'] = {};
     for (const id of externalAdIds) {
       const o = this.world.objects.get(id);

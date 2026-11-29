@@ -2,7 +2,22 @@
  * Zentrale, validierte Konfiguration. Produktionsbetrieb verweigert den Start mit
  * Entwicklungs-Adaptern (lokale Auth, Dev-Outbox, lokaler Speicher, Zahlungs-Sandbox).
  */
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { z } from 'zod';
+
+/** Relative Pfade (z. B. lokaler Speicher) gelten ab Projektwurzel – unabhängig vom Arbeitsverzeichnis des Prozesses. */
+export function resolveFromRoot(p: string, start = process.cwd()): string {
+  if (path.isAbsolute(p)) return p;
+  let dir = start;
+  for (let i = 0; i < 8; i++) {
+    if (existsSync(path.join(dir, 'pnpm-workspace.yaml'))) return path.join(dir, p);
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return path.resolve(start, p);
+}
 
 const optional = z.string().trim().optional().transform((v) => (v && !v.startsWith('<') ? v : undefined));
 
@@ -113,5 +128,5 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   };
 
   const sandboxConnections = c.SANDBOX_CONNECTIONS ? c.SANDBOX_CONNECTIONS === 'enabled' : !isProduction;
-  return { ...c, isProduction, isTest: c.NODE_ENV === 'test', adapterModes, sandboxConnections };
+  return { ...c, STORAGE_LOCAL_DIR: resolveFromRoot(c.STORAGE_LOCAL_DIR), isProduction, isTest: c.NODE_ENV === 'test', adapterModes, sandboxConnections };
 }

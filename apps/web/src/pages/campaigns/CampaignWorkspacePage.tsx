@@ -24,7 +24,7 @@ import {
 import { CAMPAIGN_STATUS_LABEL, PLATFORM_STATUS_LABEL, formatDateTimeDe, type Platform } from '@okun/shared';
 import { apiGet } from '../../app/api';
 import { useActionMutation, usePeriod } from '../../app/hooks';
-import { Badge, Button, ErrorState, Field, Input, Modal, Notice, Panel, Skeleton, Textarea, usePopover } from '../../components/ui';
+import { Badge, Button, ErrorState, Field, Input, Modal, Notice, Panel, SandboxBadge, Skeleton, Textarea, usePopover } from '../../components/ui';
 import { PeriodSelect } from '../../components/PeriodSelect';
 import { startConversation } from '../ai/startConversation';
 import { lastListUrl } from '../../app/nav-memory';
@@ -115,7 +115,9 @@ function WorkspaceHeader({ d, period }: { d: WorkspaceData; period: ReturnType<t
   const attention = d.platforms.some((p) => p.status === 'error' || p.status === 'rejected');
   const activeCount = d.platforms.filter((p) => p.status === 'active').length;
   const partial = c.status === 'active' && activeCount > 0 && activeCount < d.platforms.length;
-  const label = attention ? 'Handlungsbedarf' : partial ? 'Teilaktiv' : CAMPAIGN_STATUS_LABEL[c.status];
+  const sandbox = d.platforms.some((p) => p.mode === 'sandbox' && p.status !== 'draft');
+  const pending = c.status === 'active' && activeCount === 0 && d.platforms.some((p) => ['submitting', 'in_review', 'unknown'].includes(p.status));
+  const label = attention ? 'Handlungsbedarf' : pending ? 'In Prüfung' : partial ? 'Teilaktiv' : CAMPAIGN_STATUS_LABEL[c.status];
   const assignedPlatforms = c.platforms;
   const missingPlatforms = (['meta', 'google'] as const).filter((p) => !assignedPlatforms.includes(p));
 
@@ -131,11 +133,12 @@ function WorkspaceHeader({ d, period }: { d: WorkspaceData; period: ReturnType<t
             <button type="button" className="icon-btn" aria-label="Name und Kurzbeschreibung bearbeiten" onClick={() => setEditing(true)}>
               <Pencil size={18} />
             </button>
-            <button type="button" className="badge-btn" onClick={() => setStatusOpen(true)} aria-label={`Status: ${label}. Statusdetails öffnen`}>
+            <button type="button" className="badge-btn" onClick={() => setStatusOpen(true)} aria-label={`Status: ${label}${sandbox ? ' (Testmodus)' : ''}. Statusdetails öffnen`}>
               <Badge tone={statusTone(d)} dot>
                 {label}
               </Badge>
             </button>
+            {sandbox ? <SandboxBadge label="Testmodus" title="Über eine Testverbindung veröffentlicht – keine echte Auslieferung" /> : null}
           </div>
           {c.shortDescription ? <p className="muted">{c.shortDescription}</p> : null}
           <p className="muted small">Kampagnen-ID {c.id.slice(0, 8)}</p>
@@ -162,6 +165,7 @@ function WorkspaceHeader({ d, period }: { d: WorkspaceData; period: ReturnType<t
             <button key={p} type="button" className="chip" onClick={() => setPlatformOpen(p)} aria-label={`${PLATFORM_NAME[p]}: ${row ? PLATFORM_STATUS_LABEL[row.status] : 'Entwurf'} – Details`}>
               <span className={`chip__dot chip__dot--${row?.status ?? 'draft'}`} aria-hidden />
               {PLATFORM_NAME[p]} Ads · {row ? PLATFORM_STATUS_LABEL[row.status] : 'Entwurf'}
+              {row?.mode === 'sandbox' && row.status !== 'draft' ? ' · Testmodus' : ''}
             </button>
           );
         })}
