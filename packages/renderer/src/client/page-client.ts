@@ -1,0 +1,96 @@
+/**
+ * Browser-Skript veröffentlichter Landingpages: anonyme Funnel-Ereignisse (Aufruf, CTA-Klick), Höhe
+ * eingebetteter OKUN-Formulare, Video erst nach Klick (Datenübertragung an Anbieter), Countdown.
+ * Keine Fremdskripte, keine Cookies; Sitzungs-ID nur in sessionStorage.
+ */
+interface PageConfig {
+  pageId: string;
+  versionId: string;
+  eventUrl: string;
+  testToken?: string | null;
+}
+
+const cfgEl = document.getElementById('okun-page-config');
+init(cfgEl?.textContent ? (JSON.parse(cfgEl.textContent) as PageConfig) : null);
+
+function init(cfg: PageConfig | null) {
+  const device = window.innerWidth < 768 ? 'mobile' : window.innerWidth < 1100 ? 'tablet' : 'desktop';
+  const utmSource = new URLSearchParams(location.search).get('utm_source')?.slice(0, 200);
+  const session = cfg ? sessionId(cfg.pageId) : '';
+  // Ereignisse nur auf veröffentlichten Seiten (nicht in der Vorschau)
+  const send = (type: 'page_view' | 'cta_click', stepKey?: string) => {
+    if (!cfg) return;
+    const body = JSON.stringify({ sessionId: session, type, stepKey, device, utmSource: type === 'page_view' ? utmSource : undefined, versionId: cfg.versionId, testToken: cfg.testToken ?? undefined });
+    fetch(cfg.eventUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true, credentials: 'omit' }).catch(() => undefined);
+  };
+  send('page_view');
+
+  document.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement | null;
+    const cta = t?.closest('[data-cta]') as HTMLElement | null;
+    if (cta) send('cta_click', cta.dataset.cta);
+    const load = t?.closest('[data-video-load]') as HTMLElement | null;
+    if (load) loadVideo(load.closest('[data-video-src]') as HTMLElement | null);
+  });
+
+  // Höhe eingebetteter Formulare (nur eigene Formulare desselben Ursprungs)
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin) return;
+    const d = ev.data as { type?: string; formId?: string; height?: number };
+    if (d?.type !== 'okun-form:height' || typeof d.height !== 'number' || !d.formId) return;
+    document.querySelectorAll<HTMLIFrameElement>('iframe.embed-form').forEach((f) => {
+      if (f.dataset.formId === d.formId && ev.source === f.contentWindow) f.style.height = `${Math.min(Math.max(d.height!, 320), 4000)}px`;
+    });
+  });
+
+  const counters = Array.from(document.querySelectorAll<HTMLElement>('[data-ends]'));
+  if (counters.length) {
+    const tick = () => {
+      for (const c of counters) {
+        const ms = new Date(c.dataset.ends!).getTime() - Date.now();
+        if (ms <= 0) {
+          c.textContent = 'Abgelaufen';
+          continue;
+        }
+        const d = Math.floor(ms / 86400000);
+        const h = Math.floor((ms % 86400000) / 3600000);
+        const m = Math.floor((ms % 3600000) / 60000);
+        const s = Math.floor((ms % 60000) / 1000);
+        c.textContent = `${d > 0 ? `${d} T ` : ''}${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+    };
+    tick();
+    window.setInterval(tick, 1000);
+  }
+}
+
+function loadVideo(box: HTMLElement | null) {
+  if (!box) return;
+  const src = box.dataset.videoSrc ?? '';
+  if (!/^https:\/\/(www\.youtube-nocookie\.com\/embed\/|player\.vimeo\.com\/video\/)[A-Za-z0-9_?=&.-]+$/.test(src)) return;
+  const f = document.createElement('iframe');
+  f.src = `${src}${src.includes('?') ? '&' : '?'}autoplay=1`;
+  f.title = box.dataset.videoTitle || 'Video';
+  f.allow = 'autoplay; fullscreen; picture-in-picture';
+  f.setAttribute('allowfullscreen', '');
+  box.replaceChildren(f);
+}
+
+function sessionId(pageId: string) {
+  const key = `okun-page-session:${pageId}`;
+  try {
+    const v = sessionStorage.getItem(key);
+    if (v && /^[A-Za-z0-9_-]{8,64}$/.test(v)) return v;
+  } catch {
+    /* ohne Speicher */
+  }
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  const id = `p_${Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')}`;
+  try {
+    sessionStorage.setItem(key, id);
+  } catch {
+    /* ohne Speicher */
+  }
+  return id;
+}

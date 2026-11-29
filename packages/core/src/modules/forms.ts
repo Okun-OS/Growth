@@ -19,6 +19,7 @@ import {
   formVersions,
   forms,
   funnelEvents,
+  landingPageVersions,
   leads,
   memberships,
   withTenant,
@@ -544,6 +545,8 @@ export const submissionSchema = z.object({
   utm: z.object({ utm_source: z.string().max(200), utm_medium: z.string().max(200), utm_campaign: z.string().max(200), utm_content: z.string().max(200), utm_term: z.string().max(200) }).partial().default({}),
   clickIds: z.object({ fbclid: z.string().max(500), gclid: z.string().max(500), wbraid: z.string().max(500), gbraid: z.string().max(500) }).partial().default({}),
   adRef: z.string().max(60).optional(),
+  /** Version der Landingpage, in die das Formular eingebettet ist (L25, L34) */
+  pageRef: z.uuid().optional(),
   hp: z.string().max(200).optional(),
   testToken: z.string().max(200).optional(),
   device: z.enum(['mobile', 'tablet', 'desktop', 'unknown']).default('unknown'),
@@ -593,6 +596,7 @@ export async function submitPublicForm(deps: CoreDeps, formId: string, input: Pu
   const now = new Date();
   const result = await withTenant(deps.db.app, { tenantId: row.tenantId, userId: null }, async (tx) => {
     // Anzeigenbezug: `oa`-Parameter der Ziel-URL (Anzeigen-ID) → nur Anzeigen dieser Kampagne
+    const page = input.pageRef ? await embeddingPage(tx, input.pageRef, row.formId) : null;
     let adId: string | null = null;
     if (input.adRef && /^[0-9a-f-]{36}$/i.test(input.adRef)) {
       const [ad] = await tx.select({ id: ads.id }).from(ads).where(and(eq(ads.id, input.adRef.toLowerCase()), eq(ads.campaignId, row.campaignId)));
@@ -600,12 +604,14 @@ export async function submitPublicForm(deps: CoreDeps, formId: string, input: Pu
     }
     const lead = await ingestLead(tx, row.tenantId, {
       platform: 'okun',
-      source: 'okun_form',
-      conversionPath: 'okun_form',
+      source: page ? 'okun_page' : 'okun_form',
+      conversionPath: page ? 'okun_landing_page' : 'okun_form',
       campaignId: row.campaignId,
       adId,
       formId: row.formId,
       formVersionId: row.versionId,
+      pageId: page?.pageId ?? null,
+      pageVersionId: page?.versionId ?? null,
       externalEventId: `form:${row.formId}:${input.sessionId}`,
       submittedAt: now,
       contact: { fullName: contact.full_name, firstName: contact.first_name, lastName: contact.last_name, email: contact.email ?? null, phone: contact.phone ?? null, company: contact.company, jobTitle: contact.job_title, city: contact.city },
@@ -628,6 +634,8 @@ export async function submitPublicForm(deps: CoreDeps, formId: string, input: Pu
         campaignId: row.campaignId,
         formId: row.formId,
         formVersionId: row.versionId,
+        pageId: page?.pageId ?? null,
+        pageVersionId: page?.versionId ?? null,
         eventId: `form_submit:${input.sessionId}`,
         sessionId: input.sessionId,
         eventType: 'form_submit',
@@ -648,6 +656,7 @@ export const formEventSchema = z.object({
   device: z.enum(['mobile', 'tablet', 'desktop', 'unknown']).default('unknown'),
   testToken: z.string().max(200).optional(),
   utmSource: z.string().max(200).optional(),
+  pageRef: z.uuid().optional(),
 });
 
 /** Funnel-Ereignisse ohne personenbezogene Daten (nur Sitzungs-ID, Schritt, Geräteklasse). */
@@ -656,14 +665,17 @@ export async function recordFormEvent(deps: CoreDeps, formId: string, input: z.i
   if (!row) return false;
   if (input.stepKey && !row.definition.steps.some((s) => s.id === input.stepKey)) return false;
   const isTest = isTestToken(deps, row.formId, input.testToken);
-  await withTenant(deps.db.app, { tenantId: row.tenantId, userId: null }, (tx) =>
-    tx
+  await withTenant(deps.db.app, { tenantId: row.tenantId, userId: null }, async (tx) => {
+    const page = input.pageRef ? await embeddingPage(tx, input.pageRef, row.formId) : null;
+    await tx
       .insert(funnelEvents)
       .values({
         tenantId: row.tenantId,
         campaignId: row.campaignId,
         formId: row.formId,
         formVersionId: row.versionId,
+        pageId: page?.pageId ?? null,
+        pageVersionId: page?.versionId ?? null,
         eventId: `${input.type}:${input.sessionId}:${input.stepKey ?? ''}`,
         sessionId: input.sessionId,
         eventType: input.type,
@@ -672,9 +684,16 @@ export async function recordFormEvent(deps: CoreDeps, formId: string, input: z.i
         isTest,
         source: input.type === 'page_view' && input.utmSource ? { utm_source: input.utmSource } : {},
       })
-      .onConflictDoNothing(),
-  );
+      .onConflictDoNothing();
+  });
   return true;
+}
+
+/** Seitenversion nur übernehmen, wenn sie zum Mandanten gehört und dieses Formular tatsächlich einbettet. */
+async function embeddingPage(tx: Tx, pageVersionId: string, formId: string) {
+  const [v] = await tx.select({ versionId: landingPageVersions.id, pageId: landingPageVersions.pageId, document: landingPageVersions.document }).from(landingPageVersions).where(eq(landingPageVersions.id, pageVersionId));
+  if (!v || !v.document.sections.some((s) => s.kind === 'form' && s.props.formId === formId)) return null;
+  return { pageId: v.pageId, versionId: v.versionId };
 }
 
 export const formActions = [createForm, saveForm, publishWebForm, unpublishWebForm, restoreFormVersion, duplicateForm, renameForm, archiveForm, saveFormTemplate, deleteFormTemplate, useFormAsDestination, suggestFormQuestions];

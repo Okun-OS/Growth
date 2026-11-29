@@ -18,7 +18,7 @@ import {
   withTenant,
   type Tx,
 } from '@okun/db';
-import { ROLE_LABEL, type TenantRole } from '@okun/shared';
+import { RESERVED_PAGE_SLUGS, ROLE_LABEL, type TenantRole } from '@okun/shared';
 import type { CoreDeps } from '../deps.js';
 import { AppError, invalid } from '../errors.js';
 import { writeAudit } from '../audit.js';
@@ -59,7 +59,9 @@ export async function createTenant(deps: CoreDeps, userId: string, input: { name
   if (!user.emailVerifiedAt) throw new AppError('precondition_failed', 'Bitte bestätige zuerst deine E-Mail-Adresse.');
 
   // Eindeutigen Slug über die Systemrolle ermitteln (Slugs sind global eindeutig)
-  const base = slugify(name);
+  // Slug ist Teil öffentlicher Seiten-URLs (/p/<slug>/<seite>) – reservierte Pfade und sehr kurze Slugs vermeiden
+  let base = slugify(name);
+  if (RESERVED_PAGE_SLUGS.has(base) || base.length < 3) base = `${base}-unternehmen`.slice(0, 48);
   let slug = base;
   for (let i = 2; i < 200; i++) {
     const [hit] = await deps.db.system.select({ id: tenants.id }).from(tenants).where(eq(tenants.slug, slug));

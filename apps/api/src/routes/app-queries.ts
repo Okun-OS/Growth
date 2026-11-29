@@ -46,6 +46,8 @@ import {
   creativeVersionsOf,
   listWebForms,
   webFormDetail,
+  listPages,
+  pageDetail,
   profileStatus,
   resolveTenantPeriod,
   type CoreDeps,
@@ -73,6 +75,8 @@ const READ_PERMISSIONS: Record<string, Permission> = {
   '/api/creatives/:id/versions': 'campaign:read',
   '/api/campaigns/:id/forms': 'campaign:read',
   '/api/forms/:id': 'campaign:read',
+  '/api/campaigns/:id/pages': 'campaign:read',
+  '/api/pages/:id': 'campaign:read',
   '/api/onboarding': 'tenant:read',
   '/api/company': 'profile:read',
   '/api/offers': 'profile:read',
@@ -303,6 +307,20 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
   app.get<{ Params: { id: string } }>('/api/forms/:id', async (req) => {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
     return scoped(deps, req, (tx) => webFormDetail(deps, tx, id));
+  });
+
+  // ------------------------------------------------------------ KI-Landingpage-Builder (L05–L12, L36)
+  app.get<{ Params: { id: string } }>('/api/campaigns/:id/pages', async (req) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    return scoped(deps, req, async (tx) => {
+      const [c] = await tx.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.id, id));
+      if (!c) throw new AppError('not_found', 'Kampagne nicht gefunden.');
+      return { pages: await listPages(deps, tx, id) };
+    });
+  });
+  app.get<{ Params: { id: string } }>('/api/pages/:id', async (req) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    return scoped(deps, req, (tx) => pageDetail(deps, tx, id));
   });
 
   // ------------------------------------------------------------ Onboarding (O14–O16, O37)

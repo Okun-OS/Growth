@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { and, eq } from 'drizzle-orm';
 import { forms, withTenant, companyProfiles } from '@okun/db';
 import { AppError, formEventSchema, publicFormAsset, publicFormView, recordFormEvent, submissionSchema, submitPublicForm, type CoreDeps } from '@okun/core';
-import { formClientBundle, formCsp, renderFormDocument, renderMessagePage } from '@okun/renderer';
+import { formClientBundle, formCsp, pageClientBundle, renderFormDocument, renderMessagePage } from '@okun/renderer';
 import { roleHas } from '@okun/shared';
 import { requireTenant } from '../server.js';
 
@@ -40,14 +40,17 @@ function assertOrigin(req: FastifyRequest, deps: CoreDeps) {
 
 export async function registerPublicFormRoutes(app: FastifyInstance, deps: CoreDeps) {
   const bundle = await formClientBundle();
+  const pageBundle = await pageClientBundle();
   const scriptSrc = `/p/_assets/${bundle.fileName}`;
 
+  // Browser-Skripte für Formulare und Landingpages (Inhalts-Hash im Namen → unveränderlich cachebar)
   app.get<{ Params: { file: string } }>('/p/_assets/:file', async (req, reply) => {
-    if (req.params.file !== bundle.fileName) return reply.code(404).type('text/plain; charset=utf-8').send('Nicht gefunden');
+    const b = [bundle, pageBundle].find((x) => x.fileName === req.params.file);
+    if (!b) return reply.code(404).type('text/plain; charset=utf-8').send('Nicht gefunden');
     reply.header('Content-Type', 'text/javascript; charset=utf-8');
     reply.header('Cache-Control', 'public, max-age=31536000, immutable');
     reply.header('X-Content-Type-Options', 'nosniff');
-    return reply.send(bundle.code);
+    return reply.send(b.code);
   });
 
   app.get<{ Params: { formId: string }; Querystring: Record<string, string> }>('/p/f/:formId', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, async (req, reply) => {

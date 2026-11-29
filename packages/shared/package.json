@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./forms": "./src/forms.ts"
+    "./forms": "./src/forms.ts",
+    "./pages": "./src/pages.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

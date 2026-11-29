@@ -55,6 +55,8 @@ function start(cfg: Config, root: HTMLElement) {
   const utm = { utm_source: pick('utm_source'), utm_medium: pick('utm_medium'), utm_campaign: pick('utm_campaign'), utm_content: pick('utm_content'), utm_term: pick('utm_term') };
   const clickIds = { fbclid: params.get('fbclid')?.slice(0, 500) || undefined, gclid: params.get('gclid')?.slice(0, 500) || undefined, wbraid: params.get('wbraid')?.slice(0, 500) || undefined, gbraid: params.get('gbraid')?.slice(0, 500) || undefined };
   const adRef = pick('oa');
+  const pg = params.get('pg');
+  const pageRef = pg && /^[0-9a-f-]{36}$/i.test(pg) ? pg : undefined;
   const device = deviceClass();
 
   applyDesign(def, cfg.assetBase);
@@ -72,7 +74,7 @@ function start(cfg: Config, root: HTMLElement) {
 
   function track(type: 'page_view' | 'form_start' | 'step_view' | 'form_error', stepKey?: string) {
     if (!live || !cfg.eventUrl) return;
-    const body = JSON.stringify({ sessionId: session, type, stepKey, device, testToken: cfg.testToken ?? undefined, utmSource: type === 'page_view' ? utm.utm_source : undefined });
+    const body = JSON.stringify({ sessionId: session, type, stepKey, device, testToken: cfg.testToken ?? undefined, utmSource: type === 'page_view' ? utm.utm_source : undefined, pageRef });
     fetch(cfg.eventUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true, credentials: 'omit' }).catch(() => undefined);
   }
 
@@ -84,7 +86,7 @@ function start(cfg: Config, root: HTMLElement) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'omit',
-        body: JSON.stringify({ renderToken: cfg.renderToken, sessionId: session, answers, consent, utm: compact(utm), clickIds: compact(clickIds), adRef, hp: honeypot || undefined, testToken: cfg.testToken ?? undefined, device }),
+        body: JSON.stringify({ renderToken: cfg.renderToken, sessionId: session, answers, consent, utm: compact(utm), clickIds: compact(clickIds), adRef, pageRef, hp: honeypot || undefined, testToken: cfg.testToken ?? undefined, device }),
       });
       const data = (await res.json().catch(() => null)) as { ending?: EndingView; error?: { code: string; message: string; details?: { fields?: Record<string, string> } } } | null;
       if (res.ok && data?.ending) {

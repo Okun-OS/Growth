@@ -8,28 +8,9 @@ import { citext, createdAt, pk, ts, updatedAt } from './_helpers.js';
 import { tenants } from './identity.js';
 import { campaigns } from './campaigns.js';
 
-export type PageSectionKind = 'hero' | 'benefits' | 'process' | 'testimonials' | 'faq' | 'cta' | 'form' | 'text' | 'image' | 'video' | 'footer' | 'booking';
+import type { PageDocument, PageSection, PageSectionKind } from '@okun/shared';
 
-export interface PageSection {
-  id: string;
-  kind: PageSectionKind;
-  hidden?: { desktop?: boolean; mobile?: boolean };
-  props: Record<string, unknown>;
-}
-
-export interface PageDocument {
-  sections: PageSection[];
-  theme: {
-    primaryColor: string;
-    background: 'dark' | 'light';
-    fontFamily: string;
-    radius: number;
-    logoAssetId?: string;
-  };
-  meta: { title: string; description: string; indexable: boolean; language: string };
-  legal: { imprintUrl: string; privacyUrl: string };
-  tracking: { metaPixelId?: string; googleTagId?: string; consentRequired: boolean };
-}
+export type { PageDocument, PageSection, PageSectionKind };
 
 export const landingPages = pgTable(
   'landing_pages',
