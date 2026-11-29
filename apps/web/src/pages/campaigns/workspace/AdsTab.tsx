@@ -16,6 +16,7 @@ import type { WorkspaceData } from './types';
 import { AdEditor } from './ads/AdEditor';
 import { NativeFormEditor } from './ads/NativeFormEditor';
 import { FormsSection } from './FormsSection';
+import { PagesSection } from './PagesSection';
 import { NAME, type AdRow, type PublishingData, type Snapshot } from './ads/types';
 
 const STEP_LABEL: Record<string, string> = {
@@ -118,7 +119,10 @@ export function AdsTab({ d }: { d: WorkspaceData }) {
 
       {nativeUsed ? <NativeFormEditor key={p.nativeForm?.revision ?? 0} campaignId={id} form={p.nativeForm} /> : null}
 
-      <FormsSection d={d} canEdit={canPublish} />
+      <div id="formulare">
+        <FormsSection d={d} canEdit={canPublish} />
+      </div>
+      <PagesSection d={d} canEdit={canPublish} />
 
       <PreflightSection d={d} p={p} canPublish={canPublish} />
 

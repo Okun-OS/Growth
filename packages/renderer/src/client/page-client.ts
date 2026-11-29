@@ -39,7 +39,11 @@ function init(cfg: PageConfig | null) {
     const d = ev.data as { type?: string; formId?: string; height?: number };
     if (d?.type !== 'okun-form:height' || typeof d.height !== 'number' || !d.formId) return;
     document.querySelectorAll<HTMLIFrameElement>('iframe.embed-form').forEach((f) => {
-      if (f.dataset.formId === d.formId && ev.source === f.contentWindow) f.style.height = `${Math.min(Math.max(d.height!, 320), 4000)}px`;
+      if (f.dataset.formId === d.formId && ev.source === f.contentWindow) {
+        // Ab der ersten Höhenmeldung bestimmt das Formular die Höhe (kein Weißraum durch die Mindesthöhe)
+        f.style.minHeight = '0';
+        f.style.height = `${Math.min(Math.max(d.height!, 200), 4000)}px`;
+      }
     });
   });
 

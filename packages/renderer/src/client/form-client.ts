@@ -561,7 +561,8 @@ function watchHeight(formId: string) {
   if (window.parent === window || typeof ResizeObserver === 'undefined') return;
   let last = 0;
   new ResizeObserver(() => {
-    const h = Math.ceil(document.documentElement.scrollHeight);
+    // Inhaltshöhe messen (scrollHeight wäre nie kleiner als die aktuelle iframe-Höhe)
+    const h = Math.ceil(document.body.getBoundingClientRect().height);
     if (h === last) return;
     last = h;
     window.parent.postMessage({ type: 'okun-form:height', formId, height: h }, '*');

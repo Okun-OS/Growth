@@ -1288,6 +1288,153 @@
       "impl": "RLS, signierte Render-Token, Honeypot, Mindestausfüllzeit, Rate-Limits, CSP, Testleads nie abrechenbar",
       "tests": "forms.test.ts, public-forms-api.test.ts",
       "note": "Kein CAPTCHA-Dienst (offener Punkt); API-Pilot mit echten Konten offen"
+    },
+    "L01": {
+      "module": "KI-Landingpage",
+      "status": "teilweise",
+      "impl": "page.generate (core/modules/pages.ts), strukturierte Abschnitte (shared/pages.ts)",
+      "tests": "pages.test.ts",
+      "note": "Entwurf aus Strategie/Angebot/Profil ohne erfundene Belege; echte KI-Texte nur mit verbundenem Sprachmodell (sonst gekennzeichneter Testmodus)"
+    },
+    "L02": {
+      "module": "KI-Landingpage",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/campaigns/pages/PageBuilderPage.tsx, PageCanvas.tsx, SectionEditor.tsx",
+      "tests": "Playwright (shots7)",
+      "note": "Abschnitte hinzufügen/verschieben/ändern, Bilder, CTA, Desktop/Mobil, Formular/Quiz eingebettet"
+    },
+    "L03": {
+      "module": "KI-Landingpage",
+      "status": "teilweise",
+      "impl": "/p/<firma>/<seite> (public-pages.ts), stabile Slugs",
+      "tests": "public-pages-api.test.ts",
+      "note": "Stabile URL, HTTPS über Hosting; eigene Domains und Hosting-Anbieter offen (OFFENE_PUNKTE)"
+    },
+    "L04": {
+      "module": "KI-Landingpage",
+      "status": "teilweise",
+      "impl": "Versionen/Rollback, Nonce-CSP, UTM/Klick-ID/oa-Weitergabe, Impressum/Datenschutz Pflicht",
+      "tests": "pages.test.ts, public-pages-api.test.ts",
+      "note": "Meta Pixel/CAPI und Google-Tag erst nach Consent-Freigabe"
+    },
+    "L05-L08": {
+      "module": "Navigation & Builder",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/campaigns/pages/PageBuilderPage.tsx (Brotkrumen, Kennzahlen, Builder), workspace/PagesSection.tsx",
+      "tests": "Playwright",
+      "note": "Kennzahlen nur gemessen; Termine 'nicht verfügbar' bis Kalenderintegration"
+    },
+    "L09-L10": {
+      "module": "Vorlagen & Branding",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/campaigns/pages/model.ts (Seiten-/Abschnittsvorlagen), PageDesignTab.tsx",
+      "tests": "Playwright",
+      "note": "Markenprofil übernehmen, Kontrastprüfung; eigene Seitenvorlagen speichern folgt"
+    },
+    "L11": {
+      "module": "A/B-Tests",
+      "status": "offen",
+      "impl": "Hinweis im Builder",
+      "tests": "",
+      "note": "Variantenbindung benötigt freigegebenes Consent-Konzept"
+    },
+    "L12": {
+      "module": "Einstellungen",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/campaigns/pages/PageSettingsTab.tsx",
+      "tests": "Playwright",
+      "note": "Name, Adresse (bis zur Veröffentlichung änderbar), SEO/Indexierung, Rechtstexte, Tracking-IDs, Integration"
+    },
+    "L13-L16": {
+      "module": "KI-Erstellung & Seitentypen",
+      "status": "teilweise",
+      "impl": "page.create/page.generate/page.duplicate/page.archive",
+      "tests": "pages.test.ts",
+      "note": "Seitentypen, mehrere Seiten je Kampagne, KI-Empfehlung aus Strategie; Upload-/Sprachkontext über Growth AI"
+    },
+    "L17-L23": {
+      "module": "Visueller Editor",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/campaigns/pages/PageCanvas.tsx (sandboxed iframe), SectionEditor.tsx, model.ts",
+      "tests": "pages.test.ts (Renderer), Playwright",
+      "note": "Responsive Vorschau, geschützter Vorschau-Link, Abschnitte (Ziehen + Tasten), Elemente, Abschnittsvorlagen; Zuschnitt/Fokuspunkt folgen"
+    },
+    "L24": {
+      "module": "KI-Bearbeitung",
+      "status": "offen",
+      "impl": "",
+      "tests": "",
+      "note": "Abschnittsweises Umformulieren folgt; ganzer Entwurf über page.generate mit Sicherung"
+    },
+    "L25-L26": {
+      "module": "Formular & Kalender",
+      "status": "teilweise",
+      "impl": "Formular-Abschnitt (Einbettung veröffentlichter Webformulare), Lead mit Seite/Version",
+      "tests": "pages.test.ts",
+      "note": "Terminbuchung nur mit verbundenem Kalender (noch keine Live-Kalenderadapter)"
+    },
+    "L27-L30": {
+      "module": "Speichern & Veröffentlichen",
+      "status": "umgesetzt",
+      "impl": "useDraftEditor.ts, page.save/publish/restoreVersion/rollback, validatePage",
+      "tests": "pages.test.ts",
+      "note": "Autosave, Undo/Redo, Konflikterkennung, Startprüfung mit Blockern, Veröffentlichung getrennt von Ads"
+    },
+    "L31-L32": {
+      "module": "Hosting & Domain",
+      "status": "teilweise",
+      "impl": "Stabile Adresse, Rollback, Offline-Nahme, Rate-Limits, CSP",
+      "tests": "pages.test.ts, public-pages-api.test.ts",
+      "note": "Eigene Domains/DNS-Verifizierung, CDN und Backups hängen an der Hosting-Entscheidung"
+    },
+    "L33-L34": {
+      "module": "Tracking & Integration",
+      "status": "teilweise",
+      "impl": "Funnel-Ereignisse ohne Cookies, Weitergabe oa/UTM/Klick-IDs an eingebettete Formulare, Lead Center/CRM",
+      "tests": "pages.test.ts",
+      "note": "Pixel/CAPI/Google-Tag nach Consent-Freigabe"
+    },
+    "L35": {
+      "module": "A/B-Tests",
+      "status": "offen",
+      "impl": "",
+      "tests": "",
+      "note": "siehe L11"
+    },
+    "L36": {
+      "module": "Performance",
+      "status": "teilweise",
+      "impl": "apps/web/src/pages/campaigns/pages/PagePerformance.tsx, pageStats",
+      "tests": "pages.test.ts",
+      "note": "Aufrufe, Klicks, Leads, qualifiziert, Conversion-Rate; Vergleich nach Quelle/Gerät folgt"
+    },
+    "L37": {
+      "module": "Proaktive Optimierung",
+      "status": "offen",
+      "impl": "",
+      "tests": "",
+      "note": "Folgt mit Optimization Engine"
+    },
+    "L38": {
+      "module": "Anzeigenzuordnung",
+      "status": "umgesetzt",
+      "impl": "page.useAsDestination, trackedDestination (oa/UTM)",
+      "tests": "lead-webhooks.test.ts (Zuordnungsparameter)",
+      "note": "Live-Anzeigen nur nach Freigabe im Anzeigenmanager"
+    },
+    "L39": {
+      "module": "Growth AI",
+      "status": "umgesetzt",
+      "impl": "page.* Aktionen (aiExposed), Veröffentlichung nur durch Menschen",
+      "tests": "pages.test.ts",
+      "note": ""
+    },
+    "L40": {
+      "module": "Sicherheit",
+      "status": "umgesetzt",
+      "impl": "Validierte Komponenten, maskierter Renderer, sandboxed Leinwand, Nonce-CSP, RLS, Referenzen nur bestätigt",
+      "tests": "pages.test.ts, public-pages-api.test.ts",
+      "note": "Kein Ausführen von KI-Code"
     }
   }
 }

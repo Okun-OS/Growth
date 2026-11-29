@@ -3367,3 +3367,205 @@ button.kpi {
     flex-wrap: nowrap;
   }
 }
+
+/* ------------------------------------------------------------------ KI-Landingpage-Builder (L05–L40) */
+.pb-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1400px) {
+  .pb-layout {
+    grid-template-columns: 260px minmax(0, 1fr) 320px;
+  }
+}
+@media (max-width: 1180px) {
+  .pb-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.pb-left {
+  min-width: 0;
+}
+.pb-types {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pb-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.pb-canvas {
+  display: flex;
+  justify-content: center;
+  border-radius: var(--radius-lg);
+  background: var(--surface-3);
+  padding: 10px;
+}
+.pb-canvas iframe {
+  display: block;
+  width: 100%;
+  height: min(78vh, 900px);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: #fff;
+}
+.pb-canvas--mobile iframe {
+  width: 390px;
+  max-width: 100%;
+  border-radius: 28px;
+  border: 10px solid #111216;
+}
+.pb-tools {
+  position: sticky;
+  top: 88px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
+  min-width: 0;
+}
+.pb-tooltabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.pb-tooltab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 4px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-soft);
+  background: var(--surface-2);
+  color: var(--text);
+  font: 600 12px/1.2 inherit;
+  cursor: pointer;
+}
+.pb-tooltab[aria-selected='true'] {
+  background: linear-gradient(180deg, #ff8f2e, var(--brand) 60%);
+  color: var(--brand-contrast);
+  border-color: var(--brand-light);
+  box-shadow: var(--glow);
+}
+.pb-tools__title {
+  font-size: 16px;
+  font-weight: 700;
+}
+.pb-elements {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pb-elements--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pb-element {
+  min-height: 56px;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font: 600 13px/1.25 inherit;
+  cursor: pointer;
+}
+.pb-element:hover {
+  border-color: var(--brand);
+  box-shadow: var(--glow);
+}
+.pb-outline {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pb-outline__item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-soft);
+  background: var(--surface-2);
+}
+.pb-outline__item[draggable='true'] {
+  cursor: grab;
+}
+.pb-outline__main {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.pb-item {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-soft);
+  background: var(--surface-2);
+}
+.pb-item__body {
+  flex: 1;
+  min-width: 0;
+}
+.pb-item__tools {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pb-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+}
+.pb-savebar {
+  flex-wrap: wrap;
+}
+.pb-savebar__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  flex: 1 1 auto;
+  justify-content: center;
+}
+.pb-savebar__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pb-savebar__link:hover {
+  color: var(--brand-light);
+}
+@media (max-width: 900px) {
+  .pb-savebar__links {
+    display: none;
+  }
+}

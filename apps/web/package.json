@@ -16,7 +16,8 @@
     "lucide-react": "^1.84.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router": "^7.9.0"
+    "react-router": "^7.9.0",
+    "@okun/renderer": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",

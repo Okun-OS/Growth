@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 213 · 🟡 teilweise: 90 · 🧪 Testadapter: 18 · ⬜ offen: 210 · ⛔ blockiert: 13 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 235 · 🟡 teilweise: 104 · 🧪 Testadapter: 18 · ⬜ offen: 174 · ⛔ blockiert: 13 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -19,7 +19,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Kampagnenplattform, Anzeigenmanager & Publishing (S. 34–35, 64–70) | 40 | ✅ umgesetzt: 13 · 🧪 Testadapter: 6 · ⬜ offen: 10 · ⛔ blockiert: 2 · 📄 dokumentiert: 1 · 🟡 teilweise: 8 |
 | Creative Studio (S. 36, 41–47) | 40 | ✅ umgesetzt: 16 · 🧪 Testadapter: 1 · 🟡 teilweise: 17 · ⬜ offen: 6 |
 | Leadformular- & Quiz-Builder (S. 37, 48–54) | 36 | ✅ umgesetzt: 24 · 🟡 teilweise: 10 · ⬜ offen: 2 |
-| KI-Landingpage-Builder (S. 38, 55–61) | 40 | ⬜ offen: 40 |
+| KI-Landingpage-Builder (S. 38, 55–61) | 40 | 🟡 teilweise: 14 · ✅ umgesetzt: 22 · ⬜ offen: 4 |
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ⬜ offen: 12 |
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 21 · ⬜ offen: 8 · 🟡 teilweise: 10 · 🧪 Testadapter: 1 |
@@ -284,46 +284,46 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 | ID | Funktion | Seite(n) | Modul | Status | Umsetzung | Tests | Hinweis |
 |---|---|---|---|---|---|---|---|
-| L01 | Generierung | 38 |  | ⬜ offen |  |  |  |
-| L02 | Visueller Editor | 38 |  | ⬜ offen |  |  |  |
-| L03 | Hosting und URL | 38 |  | ⬜ offen |  |  |  |
-| L04 | Tracking und Betrieb | 38 |  | ⬜ offen |  |  |  |
-| L05 | Zurück-Navigation | 56 |  | ⬜ offen |  |  |  |
-| L06 | Kennzahlen | 56 |  | ⬜ offen |  |  |  |
-| L07 | Performance | 56 |  | ⬜ offen |  |  |  |
-| L08 | Builder | 56 |  | ⬜ offen |  |  |  |
-| L09 | Vorlagen | 56 |  | ⬜ offen |  |  |  |
-| L10 | Design & Branding | 56 |  | ⬜ offen |  |  |  |
-| L11 | A/B-Tests | 56 |  | ⬜ offen |  |  |  |
-| L12 | Einstellungen | 56 |  | ⬜ offen |  |  |  |
-| L13 | KI-Erstellung | 57 |  | ⬜ offen |  |  |  |
-| L14 | Text, Sprache, Uploads | 57 |  | ⬜ offen |  |  |  |
-| L15 | KI-Empfehlung | 57 |  | ⬜ offen |  |  |  |
-| L16 | Seitentyp & Seitenliste | 57 |  | ⬜ offen |  |  |  |
-| L17 | Desktop/Mobil & Vorschau | 58 |  | ⬜ offen |  |  |  |
-| L18 | Abschnitte verwalten | 58 |  | ⬜ offen |  |  |  |
-| L19 | Text & Inhalt | 58 |  | ⬜ offen |  |  |  |
-| L20 | Bilder & Video | 58 |  | ⬜ offen |  |  |  |
-| L21 | Layout & Design | 58 |  | ⬜ offen |  |  |  |
-| L22 | Elemente & Interaktion | 58 |  | ⬜ offen |  |  |  |
-| L23 | Abschnittsvorlagen | 58 |  | ⬜ offen |  |  |  |
-| L24 | KI-Bearbeitung | 58 |  | ⬜ offen |  |  |  |
-| L25 | Formular & Quiz | 59 |  | ⬜ offen |  |  |  |
-| L26 | Kalender & Abschluss | 59 |  | ⬜ offen |  |  |  |
-| L27 | Autosave & Undo/Redo | 59 |  | ⬜ offen |  |  |  |
-| L28 | Speichern & Wechsel | 59 |  | ⬜ offen |  |  |  |
-| L29 | Startprüfung | 59 |  | ⬜ offen |  |  |  |
-| L30 | Online veröffentlichen | 59 |  | ⬜ offen |  |  |  |
-| L31 | Stabile URL & eigene Domain | 60 |  | ⬜ offen |  |  |  |
-| L32 | Hosting & Betrieb | 60 |  | ⬜ offen |  |  |  |
-| L33 | Ziel & Tracking | 60 |  | ⬜ offen |  |  |  |
-| L34 | Integration | 60 |  | ⬜ offen |  |  |  |
-| L35 | A/B-Tests | 61 |  | ⬜ offen |  |  |  |
-| L36 | Performance & Funnel | 61 |  | ⬜ offen |  |  |  |
-| L37 | Proaktive KI-Optimierung | 61 |  | ⬜ offen |  |  |  |
-| L38 | Anzeigenzuordnung | 61 |  | ⬜ offen |  |  |  |
-| L39 | Growth AI Aktionszugriff | 61 |  | ⬜ offen |  |  |  |
-| L40 | Sicherheit & Abnahme | 61 |  | ⬜ offen |  |  |  |
+| L01 | Generierung | 38 | KI-Landingpage | 🟡 teilweise | page.generate (core/modules/pages.ts), strukturierte Abschnitte (shared/pages.ts) | pages.test.ts | Entwurf aus Strategie/Angebot/Profil ohne erfundene Belege; echte KI-Texte nur mit verbundenem Sprachmodell (sonst gekennzeichneter Testmodus) |
+| L02 | Visueller Editor | 38 | KI-Landingpage | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageBuilderPage.tsx, PageCanvas.tsx, SectionEditor.tsx | Playwright (shots7) | Abschnitte hinzufügen/verschieben/ändern, Bilder, CTA, Desktop/Mobil, Formular/Quiz eingebettet |
+| L03 | Hosting und URL | 38 | KI-Landingpage | 🟡 teilweise | /p/<firma>/<seite> (public-pages.ts), stabile Slugs | public-pages-api.test.ts | Stabile URL, HTTPS über Hosting; eigene Domains und Hosting-Anbieter offen (OFFENE_PUNKTE) |
+| L04 | Tracking und Betrieb | 38 | KI-Landingpage | 🟡 teilweise | Versionen/Rollback, Nonce-CSP, UTM/Klick-ID/oa-Weitergabe, Impressum/Datenschutz Pflicht | pages.test.ts, public-pages-api.test.ts | Meta Pixel/CAPI und Google-Tag erst nach Consent-Freigabe |
+| L05 | Zurück-Navigation | 56 | Navigation & Builder | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageBuilderPage.tsx (Brotkrumen, Kennzahlen, Builder), workspace/PagesSection.tsx | Playwright | Kennzahlen nur gemessen; Termine 'nicht verfügbar' bis Kalenderintegration |
+| L06 | Kennzahlen | 56 | Navigation & Builder | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageBuilderPage.tsx (Brotkrumen, Kennzahlen, Builder), workspace/PagesSection.tsx | Playwright | Kennzahlen nur gemessen; Termine 'nicht verfügbar' bis Kalenderintegration |
+| L07 | Performance | 56 | Navigation & Builder | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageBuilderPage.tsx (Brotkrumen, Kennzahlen, Builder), workspace/PagesSection.tsx | Playwright | Kennzahlen nur gemessen; Termine 'nicht verfügbar' bis Kalenderintegration |
+| L08 | Builder | 56 | Navigation & Builder | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageBuilderPage.tsx (Brotkrumen, Kennzahlen, Builder), workspace/PagesSection.tsx | Playwright | Kennzahlen nur gemessen; Termine 'nicht verfügbar' bis Kalenderintegration |
+| L09 | Vorlagen | 56 | Vorlagen & Branding | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/model.ts (Seiten-/Abschnittsvorlagen), PageDesignTab.tsx | Playwright | Markenprofil übernehmen, Kontrastprüfung; eigene Seitenvorlagen speichern folgt |
+| L10 | Design & Branding | 56 | Vorlagen & Branding | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/model.ts (Seiten-/Abschnittsvorlagen), PageDesignTab.tsx | Playwright | Markenprofil übernehmen, Kontrastprüfung; eigene Seitenvorlagen speichern folgt |
+| L11 | A/B-Tests | 56 | A/B-Tests | ⬜ offen | Hinweis im Builder |  | Variantenbindung benötigt freigegebenes Consent-Konzept |
+| L12 | Einstellungen | 56 | Einstellungen | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageSettingsTab.tsx | Playwright | Name, Adresse (bis zur Veröffentlichung änderbar), SEO/Indexierung, Rechtstexte, Tracking-IDs, Integration |
+| L13 | KI-Erstellung | 57 | KI-Erstellung & Seitentypen | 🟡 teilweise | page.create/page.generate/page.duplicate/page.archive | pages.test.ts | Seitentypen, mehrere Seiten je Kampagne, KI-Empfehlung aus Strategie; Upload-/Sprachkontext über Growth AI |
+| L14 | Text, Sprache, Uploads | 57 | KI-Erstellung & Seitentypen | 🟡 teilweise | page.create/page.generate/page.duplicate/page.archive | pages.test.ts | Seitentypen, mehrere Seiten je Kampagne, KI-Empfehlung aus Strategie; Upload-/Sprachkontext über Growth AI |
+| L15 | KI-Empfehlung | 57 | KI-Erstellung & Seitentypen | 🟡 teilweise | page.create/page.generate/page.duplicate/page.archive | pages.test.ts | Seitentypen, mehrere Seiten je Kampagne, KI-Empfehlung aus Strategie; Upload-/Sprachkontext über Growth AI |
+| L16 | Seitentyp & Seitenliste | 57 | KI-Erstellung & Seitentypen | 🟡 teilweise | page.create/page.generate/page.duplicate/page.archive | pages.test.ts | Seitentypen, mehrere Seiten je Kampagne, KI-Empfehlung aus Strategie; Upload-/Sprachkontext über Growth AI |
+| L17 | Desktop/Mobil & Vorschau | 58 | Visueller Editor | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageCanvas.tsx (sandboxed iframe), SectionEditor.tsx, model.ts | pages.test.ts (Renderer), Playwright | Responsive Vorschau, geschützter Vorschau-Link, Abschnitte (Ziehen + Tasten), Elemente, Abschnittsvorlagen; Zuschnitt/Fokuspunkt folgen |
+| L18 | Abschnitte verwalten | 58 | Visueller Editor | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageCanvas.tsx (sandboxed iframe), SectionEditor.tsx, model.ts | pages.test.ts (Renderer), Playwright | Responsive Vorschau, geschützter Vorschau-Link, Abschnitte (Ziehen + Tasten), Elemente, Abschnittsvorlagen; Zuschnitt/Fokuspunkt folgen |
+| L19 | Text & Inhalt | 58 | Visueller Editor | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageCanvas.tsx (sandboxed iframe), SectionEditor.tsx, model.ts | pages.test.ts (Renderer), Playwright | Responsive Vorschau, geschützter Vorschau-Link, Abschnitte (Ziehen + Tasten), Elemente, Abschnittsvorlagen; Zuschnitt/Fokuspunkt folgen |
+| L20 | Bilder & Video | 58 | Visueller Editor | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageCanvas.tsx (sandboxed iframe), SectionEditor.tsx, model.ts | pages.test.ts (Renderer), Playwright | Responsive Vorschau, geschützter Vorschau-Link, Abschnitte (Ziehen + Tasten), Elemente, Abschnittsvorlagen; Zuschnitt/Fokuspunkt folgen |
+| L21 | Layout & Design | 58 | Visueller Editor | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageCanvas.tsx (sandboxed iframe), SectionEditor.tsx, model.ts | pages.test.ts (Renderer), Playwright | Responsive Vorschau, geschützter Vorschau-Link, Abschnitte (Ziehen + Tasten), Elemente, Abschnittsvorlagen; Zuschnitt/Fokuspunkt folgen |
+| L22 | Elemente & Interaktion | 58 | Visueller Editor | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageCanvas.tsx (sandboxed iframe), SectionEditor.tsx, model.ts | pages.test.ts (Renderer), Playwright | Responsive Vorschau, geschützter Vorschau-Link, Abschnitte (Ziehen + Tasten), Elemente, Abschnittsvorlagen; Zuschnitt/Fokuspunkt folgen |
+| L23 | Abschnittsvorlagen | 58 | Visueller Editor | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageCanvas.tsx (sandboxed iframe), SectionEditor.tsx, model.ts | pages.test.ts (Renderer), Playwright | Responsive Vorschau, geschützter Vorschau-Link, Abschnitte (Ziehen + Tasten), Elemente, Abschnittsvorlagen; Zuschnitt/Fokuspunkt folgen |
+| L24 | KI-Bearbeitung | 58 | KI-Bearbeitung | ⬜ offen |  |  | Abschnittsweises Umformulieren folgt; ganzer Entwurf über page.generate mit Sicherung |
+| L25 | Formular & Quiz | 59 | Formular & Kalender | 🟡 teilweise | Formular-Abschnitt (Einbettung veröffentlichter Webformulare), Lead mit Seite/Version | pages.test.ts | Terminbuchung nur mit verbundenem Kalender (noch keine Live-Kalenderadapter) |
+| L26 | Kalender & Abschluss | 59 | Formular & Kalender | 🟡 teilweise | Formular-Abschnitt (Einbettung veröffentlichter Webformulare), Lead mit Seite/Version | pages.test.ts | Terminbuchung nur mit verbundenem Kalender (noch keine Live-Kalenderadapter) |
+| L27 | Autosave & Undo/Redo | 59 | Speichern & Veröffentlichen | ✅ umgesetzt | useDraftEditor.ts, page.save/publish/restoreVersion/rollback, validatePage | pages.test.ts | Autosave, Undo/Redo, Konflikterkennung, Startprüfung mit Blockern, Veröffentlichung getrennt von Ads |
+| L28 | Speichern & Wechsel | 59 | Speichern & Veröffentlichen | ✅ umgesetzt | useDraftEditor.ts, page.save/publish/restoreVersion/rollback, validatePage | pages.test.ts | Autosave, Undo/Redo, Konflikterkennung, Startprüfung mit Blockern, Veröffentlichung getrennt von Ads |
+| L29 | Startprüfung | 59 | Speichern & Veröffentlichen | ✅ umgesetzt | useDraftEditor.ts, page.save/publish/restoreVersion/rollback, validatePage | pages.test.ts | Autosave, Undo/Redo, Konflikterkennung, Startprüfung mit Blockern, Veröffentlichung getrennt von Ads |
+| L30 | Online veröffentlichen | 59 | Speichern & Veröffentlichen | ✅ umgesetzt | useDraftEditor.ts, page.save/publish/restoreVersion/rollback, validatePage | pages.test.ts | Autosave, Undo/Redo, Konflikterkennung, Startprüfung mit Blockern, Veröffentlichung getrennt von Ads |
+| L31 | Stabile URL & eigene Domain | 60 | Hosting & Domain | 🟡 teilweise | Stabile Adresse, Rollback, Offline-Nahme, Rate-Limits, CSP | pages.test.ts, public-pages-api.test.ts | Eigene Domains/DNS-Verifizierung, CDN und Backups hängen an der Hosting-Entscheidung |
+| L32 | Hosting & Betrieb | 60 | Hosting & Domain | 🟡 teilweise | Stabile Adresse, Rollback, Offline-Nahme, Rate-Limits, CSP | pages.test.ts, public-pages-api.test.ts | Eigene Domains/DNS-Verifizierung, CDN und Backups hängen an der Hosting-Entscheidung |
+| L33 | Ziel & Tracking | 60 | Tracking & Integration | 🟡 teilweise | Funnel-Ereignisse ohne Cookies, Weitergabe oa/UTM/Klick-IDs an eingebettete Formulare, Lead Center/CRM | pages.test.ts | Pixel/CAPI/Google-Tag nach Consent-Freigabe |
+| L34 | Integration | 60 | Tracking & Integration | 🟡 teilweise | Funnel-Ereignisse ohne Cookies, Weitergabe oa/UTM/Klick-IDs an eingebettete Formulare, Lead Center/CRM | pages.test.ts | Pixel/CAPI/Google-Tag nach Consent-Freigabe |
+| L35 | A/B-Tests | 61 | A/B-Tests | ⬜ offen |  |  | siehe L11 |
+| L36 | Performance & Funnel | 61 | Performance | 🟡 teilweise | apps/web/src/pages/campaigns/pages/PagePerformance.tsx, pageStats | pages.test.ts | Aufrufe, Klicks, Leads, qualifiziert, Conversion-Rate; Vergleich nach Quelle/Gerät folgt |
+| L37 | Proaktive KI-Optimierung | 61 | Proaktive Optimierung | ⬜ offen |  |  | Folgt mit Optimization Engine |
+| L38 | Anzeigenzuordnung | 61 | Anzeigenzuordnung | ✅ umgesetzt | page.useAsDestination, trackedDestination (oa/UTM) | lead-webhooks.test.ts (Zuordnungsparameter) | Live-Anzeigen nur nach Freigabe im Anzeigenmanager |
+| L39 | Growth AI Aktionszugriff | 61 | Growth AI | ✅ umgesetzt | page.* Aktionen (aiExposed), Veröffentlichung nur durch Menschen | pages.test.ts |  |
+| L40 | Sicherheit & Abnahme | 61 | Sicherheit | ✅ umgesetzt | Validierte Komponenten, maskierter Renderer, sandboxed Leinwand, Nonce-CSP, RLS, Referenzen nur bestätigt | pages.test.ts, public-pages-api.test.ts | Kein Ausführen von KI-Code |
 
 ## Growth Autopilot, Tracking & Optimierung (S. 39, 62–63)
 
