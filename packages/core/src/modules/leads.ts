@@ -36,6 +36,11 @@ import { decideBilling, normalizeEmail, normalizePhone } from './billing-rules.j
 import { notify } from './notifications.js';
 import { writeAudit } from '../audit.js';
 
+/** Kennung in utm_campaign, die OKUN Growth an Ziel-URLs verwalteter Anzeigen anhängt. */
+export function trackingCampaignTag(campaignId: string) {
+  return `okun-${campaignId.slice(0, 8).toLowerCase()}`;
+}
+
 export interface LeadIngestInput {
   platform: LeadPlatform;
   source: LeadSource;
@@ -58,6 +63,8 @@ export interface LeadIngestInput {
   isTest?: boolean;
   spamSignals?: string[];
   score?: { points: number; threshold: number; details: { criterion: string; points: number }[] } | null;
+  /** Ergebnis der Formularlogik (Endseite „qualifiziert“/„nicht qualifiziert“) */
+  qualification?: 'qualified' | 'not_qualified' | null;
 }
 
 export interface LeadIngestResult {
@@ -188,13 +195,16 @@ export async function ingestLead(tx: Tx, tenantId: string, input: LeadIngestInpu
     }
   }
   // Anzeigen-ID nur übernehmen, wenn sie zu dieser Kampagne gehört (keine fremden Zuordnungen)
+  let adPublished = false;
   if (adId) {
-    const [ad] = campaignId ? await tx.select({ id: ads.id }).from(ads).where(and(eq(ads.id, adId), eq(ads.campaignId, campaignId))) : [];
+    const [ad] = campaignId ? await tx.select({ id: ads.id, publishedRevision: ads.publishedRevision }).from(ads).where(and(eq(ads.id, adId), eq(ads.campaignId, campaignId))) : [];
     if (!ad) adId = null;
+    else adPublished = ad.publishedRevision !== null;
   }
 
   // 5) Qualifizierung (getrennt von Abrechnung)
-  const qualification = input.score ? (input.score.points >= input.score.threshold ? 'qualified' : 'not_qualified') : 'unknown';
+  // Regelbasierte Endseite (Formularlogik) hat Vorrang vor der reinen Punkteschwelle
+  const qualification = input.qualification ?? (input.score ? (input.score.points >= input.score.threshold ? 'qualified' : 'not_qualified') : 'unknown');
 
   const [lead] = await tx
     .insert(leads)
@@ -261,12 +271,16 @@ export async function ingestLead(tx: Tx, tenantId: string, input: LeadIngestInpu
       source: input.source,
       campaignId,
       campaignManaged,
+      // Nachweis der Anzeigenherkunft: native Plattformformulare, veröffentlichte Anzeige (oa-Parameter bzw.
+      // Plattform-Anzeigen-ID), Klick-ID der Plattform oder die OKUN-Kampagnenkennung in utm_campaign.
+      // Eine frei setzbare utm_source allein genügt nicht (offene Regel: docs/OFFENE_PUNKTE.md).
       attributionEvidence:
         input.source === 'meta_form' ||
         input.source === 'google_form' ||
-        Boolean(adId || input.externalAdId) ||
+        adPublished ||
+        Boolean(input.externalAdId) ||
         Object.values(input.clickIds ?? {}).some(Boolean) ||
-        Boolean(input.utm?.utm_source),
+        Boolean(campaignId && input.utm?.utm_campaign?.toLowerCase().startsWith(trackingCampaignTag(campaignId))),
       isTest: input.isTest ?? false,
       duplicateOfLeadId: duplicateOf,
       contact: { firstName: c.firstName || names.first, lastName: c.lastName || names.last, email: input.contact.email ?? null, phone: input.contact.phone ?? null },

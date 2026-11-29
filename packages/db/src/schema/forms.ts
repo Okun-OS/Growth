@@ -6,61 +6,11 @@ import { createdAt, pk, ts, updatedAt } from './_helpers.js';
 import { tenants } from './identity.js';
 import { campaigns } from './campaigns.js';
 
-export type QuestionType = 'single_choice' | 'multi_choice' | 'short_text' | 'long_text' | 'number' | 'date' | 'contact';
-export type ContactField = 'first_name' | 'last_name' | 'full_name' | 'email' | 'phone' | 'company' | 'job_title' | 'city' | 'zip';
+import type { FormDefinition, FormQuestion, FormStep, FormRule, FormOption, FormQuestionType, FormContactField } from '@okun/shared';
 
-export interface FormOption {
-  id: string;
-  label: string;
-  points: number;
-  imageAssetId?: string;
-}
-
-export interface FormQuestion {
-  id: string;
-  type: QuestionType;
-  label: string;
-  description?: string;
-  required: boolean;
-  options: FormOption[];
-  contactField?: ContactField;
-  /** Schlüssel, unter dem die Antwort in Lead/Setter übernommen wird (WA15: nicht doppelt fragen) */
-  key: string;
-}
-
-export interface FormStep {
-  id: string;
-  kind: 'intro' | 'questions' | 'contact' | 'end';
-  title: string;
-  description?: string;
-  imageAssetId?: string;
-  questions: FormQuestion[];
-  ctaLabel?: string;
-}
-
-export interface FormRule {
-  id: string;
-  /** Wenn Antwort auf questionId eine der optionIds enthält … */
-  when: { questionId: string; optionIds: string[] };
-  /** … dann zu Schritt springen bzw. Endseite wählen */
-  then: { action: 'goto_step' | 'end'; targetStepId?: string; endKey?: 'qualified' | 'not_qualified' | 'default' };
-}
-
-export interface FormDefinition {
-  steps: FormStep[];
-  rules: FormRule[];
-  scoring: { qualifiedThreshold: number; maxScore: number };
-  endings: { key: 'qualified' | 'not_qualified' | 'default'; title: string; text: string; ctaLabel?: string; ctaUrl?: string; bookingEnabled?: boolean }[];
-  design: { primaryColor: string; logoAssetId?: string; backgroundAssetId?: string; fontFamily: string; theme: 'dark' | 'light' };
-  settings: {
-    language: string;
-    privacyUrl: string;
-    consentText: string;
-    whatsappOptInText: string;
-    whatsappOptInEnabled: boolean;
-    ownerUserId?: string;
-  };
-}
+export type { FormDefinition, FormQuestion, FormStep, FormRule, FormOption };
+export type QuestionType = FormQuestionType;
+export type ContactField = FormContactField;
 
 export const forms = pgTable(
   'forms',
@@ -70,6 +20,8 @@ export const forms = pgTable(
     campaignId: uuid('campaign_id').notNull().references(() => campaigns.id),
     name: text('name').notNull(),
     type: text('type').$type<'contact' | 'quiz' | 'appointment'>().notNull(),
+    /** native: Meta-Sofortformular/Google-Lead-Formular (Anzeigenmanager); web: OKUN-Webformular (Builder) */
+    channel: text('channel').$type<'native' | 'web'>().notNull().default('web'),
     status: text('status').$type<'draft' | 'publishing' | 'ready' | 'error' | 'archived'>().notNull().default('draft'),
     draft: jsonb('draft').$type<FormDefinition>().notNull(),
     revision: integer('revision').notNull().default(1),
@@ -79,7 +31,7 @@ export const forms = pgTable(
     updatedAt: updatedAt(),
     archivedAt: ts('archived_at'),
   },
-  (t) => [index('forms_campaign_idx').on(t.tenantId, t.campaignId)],
+  (t) => [index('forms_campaign_idx').on(t.tenantId, t.campaignId, t.channel)],
 );
 
 export const formVersions = pgTable(

@@ -327,18 +327,18 @@ export const saveNativeForm = defineAction({
       design: { primaryColor: '#ff7900', fontFamily: 'Inter', theme: 'light' },
       settings: { language: 'de', privacyUrl: input.privacyUrl, consentText: '', whatsappOptInText: '', whatsappOptInEnabled: false },
     };
-    const [existing] = await ctx.tx.select().from(forms).where(and(eq(forms.campaignId, c.id), eq(forms.type, 'contact'), ne(forms.status, 'archived'))).limit(1);
+    const [existing] = await ctx.tx.select().from(forms).where(and(eq(forms.campaignId, c.id), eq(forms.channel, 'native'), ne(forms.status, 'archived'))).limit(1);
     if (existing) {
       await ctx.tx.update(forms).set({ draft: definition, revision: existing.revision + 1, updatedAt: new Date() }).where(eq(forms.id, existing.id));
       return { data: { formId: existing.id }, summary: 'Leadformular gespeichert', object: { type: 'form', id: existing.id, linkPath: `/campaigns/${c.id}/ads` } };
     }
-    const [f] = await ctx.tx.insert(forms).values({ tenantId: ctx.tenantId, campaignId: c.id, name: input.headline, type: 'contact', status: 'draft', draft: definition, createdBy: ctx.actor.userId }).returning({ id: forms.id });
+    const [f] = await ctx.tx.insert(forms).values({ tenantId: ctx.tenantId, campaignId: c.id, name: input.headline, type: 'contact', channel: 'native', status: 'draft', draft: definition, createdBy: ctx.actor.userId }).returning({ id: forms.id });
     return { data: { formId: f!.id }, summary: 'Leadformular angelegt', object: { type: 'form', id: f!.id, linkPath: `/campaigns/${c.id}/ads` } };
   },
 });
 
 export async function nativeFormFor(tx: Tx, campaignId: string) {
-  const [f] = await tx.select().from(forms).where(and(eq(forms.campaignId, campaignId), eq(forms.type, 'contact'), ne(forms.status, 'archived'))).limit(1);
+  const [f] = await tx.select().from(forms).where(and(eq(forms.campaignId, campaignId), eq(forms.channel, 'native'), ne(forms.status, 'archived'))).limit(1);
   return f ?? null;
 }
 

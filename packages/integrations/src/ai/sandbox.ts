@@ -240,8 +240,8 @@ const SANDBOX_JSON: Record<string, (input: Record<string, unknown>) => unknown> 
   },
   form_questions: () => ({
     questions: [
-      { label: 'Wie viele Mitarbeiter beschäftigt dein Unternehmen?', type: 'single_choice', options: ['1–5', '6–20', '21–50', '51–200', '200+'], points: [0, 10, 20, 25, 25] },
-      { label: 'Wann möchtest du starten?', type: 'single_choice', options: ['Sofort', 'In 1–3 Monaten', 'In 3–6 Monaten', 'Noch unklar'], points: [25, 15, 5, 0] },
+      { label: 'Wie viele Mitarbeiter beschäftigt dein Unternehmen?', type: 'single_choice', options: ['1–5', '6–20', '21–50', '51–200', '200+'], points: [0, 10, 20, 25, 25], reason: 'Testmodus-Beispiel: Unternehmensgröße als Hinweis auf Bedarf – Punkte bitte an dein Angebot anpassen.' },
+      { label: 'Wann möchtest du starten?', type: 'single_choice', options: ['Sofort', 'In 1–3 Monaten', 'In 3–6 Monaten', 'Noch unklar'], points: [25, 15, 5, 0], reason: 'Testmodus-Beispiel: zeitnaher Start spricht für konkreten Bedarf.' },
     ],
     note: 'Testmodus-Vorschlag ohne Sprachmodell.',
   }),
