@@ -46,6 +46,12 @@ function SocialLogin() {
   );
 }
 
+/** Nur interne Ziele zulassen (kein Open Redirect über ?next=). */
+export function safeNext(next: string | null): string {
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return '/';
+  return next;
+}
+
 export function LoginPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -62,7 +68,7 @@ export function LoginPage() {
     try {
       await apiPost('/api/auth/login', { email, password });
       await refresh();
-      navigate(params.get('next') ?? '/', { replace: true });
+      navigate(safeNext(params.get('next')), { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {

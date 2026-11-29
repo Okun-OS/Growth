@@ -8,8 +8,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Brain, CalendarCheck, Coins, Handshake, ImagePlus, Megaphone, Sparkles, Users, Zap, BarChart3, ArrowRight, Info } from 'lucide-react';
 import { formatCurrencyCents, formatNumber, type ResolvedPeriod } from '@okun/shared';
 import { apiGet } from '../../app/api';
-import { usePeriod } from '../../app/hooks';
-import { Button, Card, ChangePill, ErrorState, Modal, Panel, Skeleton, Badge } from '../../components/ui';
+import { useActionMutation, usePeriod } from '../../app/hooks';
+import type { OnboardingData } from '../onboarding/OnboardingPage';
+import { Button, Card, ChangePill, ErrorState, Modal, Panel, ProgressBar, Skeleton, Badge } from '../../components/ui';
 import { LineChart, Sparkline } from '../../components/charts/LineChart';
 import { GrowthAiInput } from '../../components/GrowthAiInput';
 import { PeriodSelect } from '../../components/PeriodSelect';
@@ -93,6 +94,8 @@ export default function OverviewPage() {
       <div style={{ margin: '4px 0 22px' }}>
         <GrowthAiInput draftKey="overview" busy={sending} onSend={(text, att, tr) => void askAi(text, undefined, att, tr)} />
       </div>
+
+      <OnboardingCard />
 
       <nav className="quick-actions" aria-label="Schnellaktionen" style={{ marginBottom: 32 }}>
         <button type="button" className="quick-action" onClick={() => navigate('/campaigns/new')}>
@@ -230,6 +233,36 @@ export default function OverviewPage() {
       <CreativePicker open={creativePicker} onClose={() => setCreativePicker(false)} />
       {d ? <RecommendationPanel rec={d.recommendations.find((r) => r.id === recOpen) ?? null} onClose={() => setRecOpen(null)} /> : null}
     </div>
+  );
+}
+
+/** O16/O37: Einrichtungsstand mit nächstem sinnvollen Schritt, solange das Onboarding nicht abgeschlossen ist. */
+function OnboardingCard() {
+  const navigate = useNavigate();
+  const q = useQuery({ queryKey: ['onboarding'], queryFn: () => apiGet<OnboardingData>('/api/onboarding') });
+  const dismiss = useActionMutation<{ action: 'dismiss' }>('onboarding.finish', { invalidate: [['onboarding']], successToast: false });
+  const d = q.data;
+  if (!d || d.completedAt || d.dismissedAt) return null;
+  return (
+    <Card style={{ marginBottom: 22 }}>
+      <div className="row row--between" style={{ flexWrap: 'wrap', gap: 12 }}>
+        <div style={{ flex: '1 1 320px' }}>
+          <h2 className="card__title">Einrichtung: {d.percent} % der Pflichtschritte erledigt</h2>
+          <div style={{ margin: '8px 0' }}>
+            <ProgressBar value={d.percent} label="Einrichtungsfortschritt" />
+          </div>
+          {d.next ? <p className="small">Nächster Schritt: {d.next.label}</p> : null}
+        </div>
+        <div className="row">
+          <Button size="sm" variant="ghost" loading={dismiss.isPending} onClick={() => dismiss.mutate({ action: 'dismiss' })}>
+            Ausblenden
+          </Button>
+          <Button size="sm" variant="primary" onClick={() => navigate('/onboarding')}>
+            Einrichtung fortsetzen
+          </Button>
+        </div>
+      </div>
+    </Card>
   );
 }
 

@@ -17,6 +17,7 @@ import {
   type Tx,
 } from '@okun/db';
 import {
+  AppError,
   billingOverview,
   campaignOptions,
   campaignSeries,
@@ -32,11 +33,17 @@ import {
   listMembers,
   listOffers,
   listPersonas,
+  listInvitations,
+  notificationSettings,
+  getBrandProfile,
+  integrationOverview,
+  integrationLog,
+  onboardingState,
   profileStatus,
   resolveTenantPeriod,
   type CoreDeps,
 } from '@okun/core';
-import { CONVERSION_PATHS, LEAD_PLATFORMS, LEAD_SOURCES, PERIOD_PRESETS, PIPELINE_STAGES, QUALIFICATION_STATUSES } from '@okun/shared';
+import { CONVERSION_PATHS, LEAD_PLATFORMS, LEAD_SOURCES, PERIOD_PRESETS, PIPELINE_STAGES, QUALIFICATION_STATUSES, roleHas, type Permission } from '@okun/shared';
 import { requireTenant, type TenantAuth } from '../server.js';
 
 const periodQuery = z.object({
@@ -45,8 +52,37 @@ const periodQuery = z.object({
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
+/**
+ * Leserechte je Route (Rollenmatrix). Fehlt eine Regel, wird der Zugriff verweigert (fail closed) –
+ * neue Lese-Endpunkte müssen ihre Berechtigung hier ausdrücklich angeben.
+ */
+const READ_PERMISSIONS: Record<string, Permission> = {
+  '/api/dashboard': 'tenant:read',
+  '/api/campaigns': 'campaign:read',
+  '/api/campaigns/options': 'campaign:read',
+  '/api/campaigns/:id': 'campaign:read',
+  '/api/onboarding': 'tenant:read',
+  '/api/company': 'profile:read',
+  '/api/offers': 'profile:read',
+  '/api/personas': 'profile:read',
+  '/api/team': 'tenant:read',
+  '/api/team/invitations': 'tenant:manage',
+  '/api/me/notification-settings': 'tenant:read',
+  '/api/brand': 'profile:read',
+  '/api/leads': 'lead:read',
+  '/api/leads/:id': 'lead:read',
+  '/api/leads/summary': 'lead:read',
+  '/api/billing': 'billing:read',
+  '/api/integrations': 'integration:read',
+  '/api/integrations/logs': 'integration:read',
+  '/api/billing/records': 'billing:read',
+};
+
 function scoped<T>(deps: CoreDeps, req: FastifyRequest, fn: (tx: Tx, auth: TenantAuth) => Promise<T>): Promise<T> {
   const auth = requireTenant(req);
+  const permission = READ_PERMISSIONS[req.routeOptions.url ?? ''];
+  if (!permission) throw new AppError('forbidden', 'Für diesen Bereich ist keine Leseberechtigung definiert.');
+  if (!roleHas(auth.role, permission)) throw new AppError('forbidden', 'Dafür fehlen dir die Berechtigungen.');
   return withTenant(deps.db.app, { tenantId: auth.tenantId, userId: auth.userId }, (tx) => fn(tx, auth));
 }
 
@@ -219,6 +255,9 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
     });
   });
 
+  // ------------------------------------------------------------ Onboarding (O14–O16, O37)
+  app.get('/api/onboarding', async (req) => scoped(deps, req, (tx, auth) => onboardingState(tx, auth.tenantId)));
+
   // ------------------------------------------------------------ Unternehmen (U)
   app.get('/api/company', async (req) =>
     scoped(deps, req, async (tx, auth) => {
@@ -229,6 +268,16 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
   app.get('/api/offers', async (req) => scoped(deps, req, (tx) => listOffers(tx)));
   app.get('/api/personas', async (req) => scoped(deps, req, (tx) => listPersonas(tx)));
   app.get('/api/team', async (req) => scoped(deps, req, (tx) => listMembers(tx)));
+  app.get('/api/team/invitations', async (req) => scoped(deps, req, (tx) => listInvitations(tx)));
+  app.get('/api/me/notification-settings', async (req) => scoped(deps, req, (tx, auth) => notificationSettings(tx, auth.userId)));
+  app.get('/api/brand', async (req) => scoped(deps, req, (tx, auth) => getBrandProfile(tx, auth.tenantId)));
+
+  // ------------------------------------------------------------ Integrationscenter (I01–I40)
+  app.get('/api/integrations', async (req) => scoped(deps, req, (tx) => integrationOverview(tx, deps.config)));
+  app.get('/api/integrations/logs', async (req) => {
+    const q = z.object({ connectionId: z.string().uuid().optional() }).parse(req.query);
+    return scoped(deps, req, (tx) => integrationLog(tx, q.connectionId));
+  });
 
   // ------------------------------------------------------------ Leads (LC)
   app.get('/api/leads', async (req) => {
@@ -261,7 +310,12 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
 
   app.get<{ Params: { id: string } }>('/api/leads/:id', async (req) => {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-    return scoped(deps, req, (tx) => getLeadDetail(tx, id));
+    return scoped(deps, req, async (tx, auth) => {
+      const detail = await getLeadDetail(tx, id);
+      // Preis- und Tarifdetails nur mit Abrechnungsrecht; der Status bleibt für die Leadarbeit sichtbar (LC40)
+      if (roleHas(auth.role, 'billing:read')) return detail;
+      return { ...detail, billing: detail.billing ? { status: detail.billing.status, exclusionReason: detail.billing.exclusionReason, validation: [], priceCents: null, tariffAtEntry: null, rulesVersion: null, enteredAt: detail.billing.enteredAt, reportedAt: null } : null, disputes: [] };
+    });
   });
 
   app.get('/api/leads/summary', async (req) => {

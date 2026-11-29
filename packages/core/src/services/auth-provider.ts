@@ -14,6 +14,8 @@ export interface PasswordCheck {
   ok: boolean;
   providerUserId?: string | null;
   emailVerified?: boolean;
+  /** Nur Supabase: kurzlebiges Zugriffstoken für eine anschließende Passwortänderung (nie gespeichert) */
+  accessToken?: string;
 }
 
 export interface AuthProvider {
@@ -81,7 +83,7 @@ export class SupabaseAuthProvider implements AuthProvider {
   async checkPassword(_tx: Tx, email: string, password: string): Promise<PasswordCheck> {
     const session = await this.client.signInWithPassword(email, password);
     if (!session) return { ok: false };
-    return { ok: true, providerUserId: session.user.id, emailVerified: Boolean(session.user.email_confirmed_at) };
+    return { ok: true, providerUserId: session.user.id, emailVerified: Boolean(session.user.email_confirmed_at), accessToken: session.access_token };
   }
 
   async setPassword(_tx: Tx, _userId: string, password: string, context?: { accessToken?: string }) {

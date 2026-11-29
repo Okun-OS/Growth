@@ -6,7 +6,12 @@ import { z } from 'zod';
 import {
   AppError,
   acceptInvitation,
+  activeSessionCount,
+  changePassword,
   confirmMfaSetup,
+  disableMfa,
+  revokeOtherSessions,
+  updateDisplayName,
   createTenant,
   login,
   logout,
@@ -115,6 +120,38 @@ export async function registerAuthRoutes(app: FastifyInstance, deps: CoreDeps) {
     const result = await acceptInvitation(deps, auth.session.userId, auth.session.email, token);
     await switchTenant(deps, { ...auth.session, memberships: [...auth.session.memberships, { tenantId: result.tenantId, tenantName: '', role: 'viewer', tenantStatus: 'active' }] }, result.tenantId);
     return result;
+  });
+
+  // ------------------------------------------------------------ Mein Profil & Sicherheit (D06, O08)
+  app.get('/api/me/security', async (req) => {
+    const auth = requireSession(req);
+    return { mfaEnabled: auth.session.mfaEnabled, activeSessions: await activeSessionCount(deps, auth.session.userId), authProvider: deps.auth.id };
+  });
+
+  app.post('/api/me/profile', async (req) => {
+    const auth = requireSession(req);
+    const { displayName } = z.object({ displayName: z.string().min(2).max(120) }).parse(req.body);
+    await updateDisplayName(deps, auth.session.userId, displayName);
+    return { ok: true };
+  });
+
+  app.post('/api/auth/password/change', strictAuthLimit, async (req) => {
+    const auth = requireSession(req);
+    const body = z.object({ currentPassword: z.string().min(1).max(200), newPassword: z.string().min(1).max(200) }).parse(req.body);
+    await changePassword(deps, auth.session, body.currentPassword, body.newPassword);
+    return { ok: true };
+  });
+
+  app.post('/api/auth/mfa/disable', strictAuthLimit, async (req) => {
+    const auth = requireSession(req);
+    const { code } = z.object({ code: z.string().min(6).max(20) }).parse(req.body);
+    await disableMfa(deps, auth.session, code);
+    return { ok: true };
+  });
+
+  app.post('/api/auth/sessions/revoke-others', async (req) => {
+    const auth = requireSession(req);
+    return { revoked: await revokeOtherSessions(deps, auth.session) };
   });
 
   app.post('/api/me/theme', async (req) => {

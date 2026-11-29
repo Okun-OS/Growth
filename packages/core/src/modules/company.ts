@@ -85,7 +85,11 @@ export const updateCompanyProfile = defineAction({
     // KI-Änderungen gelten als unbestätigt, bis der Nutzer bestätigt (O23)
     const changedKeys = Object.keys(fields);
     let confirmed = current.confirmedFields.filter((f) => !changedKeys.includes(f) || ctx.actor.type !== 'ai');
-    if (confirmFields && ctx.actor.type !== 'ai') confirmed = [...new Set([...confirmed, ...confirmFields])];
+    // Eigene Eingaben des Nutzers gelten als bestätigt; KI-Vorschläge bleiben unbestätigt, bis der Nutzer sie bestätigt.
+    if (ctx.actor.type !== 'ai') {
+      const own = changedKeys.filter((k) => (PROFILE_FIELDS as readonly string[]).includes(k));
+      confirmed = [...new Set([...confirmed, ...own, ...(confirmFields ?? [])])];
+    }
     const [updated] = await ctx.tx
       .update(companyProfiles)
       .set({

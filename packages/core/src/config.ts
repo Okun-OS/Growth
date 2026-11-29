@@ -62,12 +62,17 @@ const envSchema = z.object({
   STORAGE_LOCAL_DIR: z.string().default('var/storage'),
   SUPABASE_STORAGE_BUCKET: z.string().default('okun-private'),
 
+  /** Testverbindungen (Sandbox-Adapter) im Integrationscenter zulassen. In Produktion standardmäßig aus. */
+  SANDBOX_CONNECTIONS: z.enum(['enabled', 'disabled']).optional(),
+
   SENTRY_DSN: optional,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {
   isProduction: boolean;
+  /** Testverbindungen erlaubt (klar gekennzeichnet; nie als Produktiverfolg) */
+  sandboxConnections: boolean;
   isTest: boolean;
   /** Liste der aktiven Adapter für transparente Kennzeichnung in UI und Superadmin */
   adapterModes: Record<string, 'live' | 'sandbox' | 'not_configured'>;
@@ -107,5 +112,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     cloudflare: mode(Boolean(c.CLOUDFLARE_API_TOKEN)),
   };
 
-  return { ...c, isProduction, isTest: c.NODE_ENV === 'test', adapterModes };
+  const sandboxConnections = c.SANDBOX_CONNECTIONS ? c.SANDBOX_CONNECTIONS === 'enabled' : !isProduction;
+  return { ...c, isProduction, isTest: c.NODE_ENV === 'test', adapterModes, sandboxConnections };
 }

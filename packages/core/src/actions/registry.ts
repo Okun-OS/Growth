@@ -10,9 +10,12 @@ import { leadActions } from '../modules/leads.js';
 import { billingActions } from '../modules/billing.js';
 import { extraActions } from './extra.js';
 import { insightActions } from '../modules/insights.js';
+import { onboardingActions } from '../modules/onboarding.js';
+import { teamActions } from '../modules/team.js';
+import { integrationActions } from '../modules/integrations.js';
 
 export function buildRegistry(): ActionRegistry {
   const registry = new ActionRegistry();
-  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...extraActions());
+  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...extraActions());
   return registry;
 }

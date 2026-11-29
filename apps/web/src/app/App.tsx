@@ -28,6 +28,10 @@ const CampaignCreatePage = lazy(() => import('../pages/campaigns/CampaignCreateP
 const CampaignSetupPage = lazy(() => import('../pages/campaigns/CampaignSetupPage'));
 const CampaignWorkspacePage = lazy(() => import('../pages/campaigns/CampaignWorkspacePage'));
 const LeadsPage = lazy(() => import('../pages/leads/LeadsPage'));
+const OnboardingPage = lazy(() => import('../pages/onboarding/OnboardingPage'));
+const SettingsPage = lazy(() => import('../pages/settings/SettingsPage'));
+const BillingConfirmPage = lazy(() => import('../pages/settings/BillingConfirmPage'));
+const InviteAcceptPage = lazy(() => import('../pages/auth/InviteAcceptPage'));
 const DevMailPage = lazy(() => import('../pages/DevMailPage'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
 
@@ -113,6 +117,7 @@ const router = createBrowserRouter([
       { path: '/verify-pending', element: <RequireSession><VerifyPendingPage /></RequireSession> },
       { path: '/onboarding/workspace', element: <RequireSession><WorkspacePage /></RequireSession> },
       { path: '/dev/mail', element: <DevMailPage /> },
+      { path: '/auth/invite', element: <InviteAcceptPage /> },
       {
         element: <RequireApp />,
         children: [
@@ -124,6 +129,10 @@ const router = createBrowserRouter([
           { path: '/campaigns/:id/setup', element: <CampaignSetupPage /> },
           { path: '/campaigns/:id/:tab?', element: <CampaignWorkspacePage /> },
           { path: '/leads/:section?', element: <LeadsPage /> },
+          { path: '/onboarding', element: <OnboardingPage /> },
+          { path: '/settings', element: <SettingsPage /> },
+          { path: '/settings/:section/*', element: <SettingsPage /> },
+          { path: '/billing/confirm', element: <BillingConfirmPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

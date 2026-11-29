@@ -139,24 +139,26 @@ export const confirmTariff = defineAction({
   },
 });
 
-export const updateBillingSettings = defineAction({
-  name: 'billing.updateRules',
-  title: 'Abrechnungsparameter festlegen',
-  description: 'Interne, noch freizugebende Parameter (Pflichtfelder, Dubletten- und Reklamationsfrist).',
-  input: z.object({
-    requiredContactFields: z.array(z.array(z.enum(['email', 'phone'])).min(1)).min(1).max(3).optional(),
-    requireName: z.boolean().optional(),
-    duplicateWindowDays: z.number().int().min(1).max(3650).nullable().optional(),
-    disputeWindowDays: z.number().int().min(1).max(365).nullable().optional(),
-  }),
-  permission: 'billing:manage',
-  effect: 'internal',
-  aiExposed: false,
-  async handler(ctx, input) {
-    await ctx.tx.update(billingSettings).set({ ...input, updatedBy: ctx.actor.userId, updatedAt: new Date() }).where(eq(billingSettings.tenantId, ctx.tenantId));
-    return { data: input, summary: 'Abrechnungsparameter gespeichert (gelten für neue Eintragungen; bestehende Nachweise bleiben unverändert)' };
-  },
+export const billingRulesInput = z.object({
+  requiredContactFields: z.array(z.array(z.enum(['email', 'phone'])).min(1)).min(1).max(3).optional(),
+  requireName: z.boolean().optional(),
+  duplicateWindowDays: z.number().int().min(1).max(3650).nullable().optional(),
+  disputeWindowDays: z.number().int().min(1).max(365).nullable().optional(),
+  rulesVersion: z.string().trim().min(3).max(60).optional(),
 });
+
+/**
+ * Abrechnungsparameter (Pflichtfelder, Dubletten- und Reklamationsfrist) sind kommerzielle Regeln von OKUN
+ * und werden ausschließlich durch berechtigte OKUN-Mitarbeitende (Superadmin) festgelegt – nie durch den
+ * Kunden selbst. Änderungen gelten nur für neue Eintragungen; bestehende Nachweise bleiben unverändert.
+ */
+export async function setTenantBillingRules(deps: CoreDeps, staffUserId: string, tenantId: string, input: z.infer<typeof billingRulesInput>) {
+  const parsed = billingRulesInput.parse(input);
+  await deps.db.system.transaction(async (tx) => {
+    await tx.update(billingSettings).set({ ...parsed, updatedAt: new Date() }).where(eq(billingSettings.tenantId, tenantId));
+    await writeAudit(tx, { tenantId, actorType: 'staff', actorId: staffUserId, action: 'billing.rules_changed', targetType: 'billing_settings', targetId: tenantId, changes: parsed });
+  });
+}
 
 // ---------------------------------------------------------------- Abfragen
 
@@ -321,5 +323,5 @@ export async function sandboxMonthlyInvoices(deps: CoreDeps, tenantId: string, p
   });
 }
 
-export const billingActions = [startTariffSelection, confirmTariff, updateBillingSettings];
+export const billingActions = [startTariffSelection, confirmTariff];
 export type { Tariff };

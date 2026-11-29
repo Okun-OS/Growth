@@ -27,3 +27,7 @@ export * from './actions/extra.js';
 export * from './modules/assistant.js';
 export * from './modules/insights.js';
 export * from './modules/assets.js';
+export * from './modules/lead-followups.js';
+export * from './modules/onboarding.js';
+export * from './modules/team.js';
+export * from './modules/integrations.js';

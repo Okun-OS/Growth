@@ -3,7 +3,7 @@
  * Läuft über die Systemrolle, da vor der Anmeldung kein Mandantenkontext existiert.
  * Antworten sind bewusst generisch, um Nutzer-Enumeration zu verhindern.
  */
-import { and, eq, gt, isNull, inArray } from 'drizzle-orm';
+import { and, eq, gt, isNull, inArray, ne } from 'drizzle-orm';
 import {
   authIdentities,
   authTokens,
@@ -297,6 +297,9 @@ export async function resetPassword(deps: CoreDeps, token: string, newPassword: 
 // ---------------------------------------------------------------- MFA (TOTP)
 
 export async function startMfaSetup(deps: CoreDeps, session: SessionInfo): Promise<{ secret: string; uri: string }> {
+  // Eine bestätigte MFA darf nicht durch erneutes Einrichten ohne gültigen Code ausgehebelt werden.
+  const [existing] = await deps.db.system.select({ confirmedAt: mfaTotp.confirmedAt }).from(mfaTotp).where(eq(mfaTotp.userId, session.userId));
+  if (existing?.confirmedAt) throw new AppError('precondition_failed', 'Die Zwei-Faktor-Anmeldung ist bereits aktiv. Deaktiviere sie zuerst mit einem gültigen Code.');
   const secret = generateTotpSecret();
   await deps.db.system
     .insert(mfaTotp)
@@ -347,3 +350,47 @@ export async function activeSessionCount(deps: CoreDeps, userId: string): Promis
 }
 
 export { inArray, sha256Hex };
+
+// ---------------------------------------------------------------- Konto (Mein Profil, O08)
+
+export async function updateDisplayName(deps: CoreDeps, userId: string, displayName: string): Promise<void> {
+  const name = displayName.trim();
+  if (name.length < 2 || name.length > 120) throw invalid('Bitte gib einen Namen mit 2–120 Zeichen an.');
+  await deps.db.system.update(users).set({ displayName: name, updatedAt: new Date() }).where(eq(users.id, userId));
+}
+
+/** Passwort ändern: aktuelles Passwort prüfen, Regeln anwenden, andere Sitzungen abmelden, Hinweis-E-Mail. */
+export async function changePassword(deps: CoreDeps, session: SessionInfo, currentPassword: string, newPassword: string): Promise<void> {
+  await deps.db.system.transaction(async (tx) => {
+    const check = await deps.auth.checkPassword(tx, session.email, currentPassword);
+    if (!check.ok) throw new AppError('validation', 'Das aktuelle Passwort ist nicht korrekt.', { field: 'currentPassword' });
+    const problems = passwordProblems(newPassword, session.email);
+    if (problems.length) throw invalid('Das neue Passwort erfüllt die Anforderungen nicht.', { field: 'password', problems });
+    await deps.auth.setPassword(tx, session.userId, newPassword, { accessToken: check.accessToken });
+    await tx.update(sessions).set({ revokedAt: new Date() }).where(and(eq(sessions.userId, session.userId), isNull(sessions.revokedAt), ne(sessions.id, session.sessionId)));
+    await writeAudit(tx, { tenantId: null, actorType: 'user', actorId: session.userId, action: 'auth.password_changed', targetType: 'user', targetId: session.userId });
+  });
+  await sendEmail(deps, { to: session.email, template: 'password_changed', data: {} });
+}
+
+/** MFA nur mit gültigem Code (TOTP oder Wiederherstellungscode) deaktivieren. */
+export async function disableMfa(deps: CoreDeps, session: SessionInfo, code: string): Promise<void> {
+  const [row] = await deps.db.system.select().from(mfaTotp).where(eq(mfaTotp.userId, session.userId));
+  if (!row?.confirmedAt) throw new AppError('precondition_failed', 'Die Zwei-Faktor-Anmeldung ist nicht aktiv.');
+  const ok = verifyTotp(deps.crypto.decrypt(row.secretEncrypted), code) || row.recoveryCodeHashes.includes(deps.crypto.hashToken(code));
+  if (!ok) throw new AppError('validation', 'Der Code ist ungültig.', { field: 'code' });
+  await deps.db.system.transaction(async (tx) => {
+    await tx.delete(mfaTotp).where(eq(mfaTotp.userId, session.userId));
+    await writeAudit(tx, { tenantId: null, actorType: 'user', actorId: session.userId, action: 'auth.mfa_disabled', targetType: 'user', targetId: session.userId });
+  });
+}
+
+/** Alle anderen Sitzungen dieses Nutzers beenden (z. B. nach Geräteverlust). */
+export async function revokeOtherSessions(deps: CoreDeps, session: SessionInfo): Promise<number> {
+  const rows = await deps.db.system
+    .update(sessions)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(sessions.userId, session.userId), isNull(sessions.revokedAt), ne(sessions.id, session.sessionId)))
+    .returning({ id: sessions.id });
+  return rows.length;
+}
