@@ -293,6 +293,10 @@ export async function decideDispute(deps: CoreDeps, staffId: string, disputeId: 
         decidedBy: staffId,
       });
       await tx.update(billingLeadRecords).set({ status: 'credited', exclusionReason: d.reason, updatedAt: new Date(), providerUsageId: creditId ?? rec.providerUsageId }).where(eq(billingLeadRecords.id, rec.id));
+    } else if (accept && rec.status === 'in_review') {
+      // Noch nicht berechneter, geprüfter Datensatz: Ausschluss als eigene Buchung (kein Betrag)
+      await tx.insert(billingLeadAdjustments).values({ tenantId: d.tenantId, recordId: rec.id, fromStatus: 'in_review', toStatus: 'excluded', reason, exclusionReason: d.reason === 'bot' ? 'spam' : d.reason, amountCents: 0, disputeId: d.id, decidedByType: 'staff', decidedBy: staffId });
+      await tx.update(billingLeadRecords).set({ status: 'excluded', exclusionReason: d.reason === 'bot' ? 'spam' : d.reason, updatedAt: new Date() }).where(eq(billingLeadRecords.id, rec.id));
     }
     await writeAudit(tx, { tenantId: d.tenantId, actorType: 'staff', actorId: staffId, action: accept ? 'billing.dispute_accepted' : 'billing.dispute_rejected', targetType: 'lead_dispute', targetId: d.id, changes: { reason } });
     await notify(tx, { tenantId: d.tenantId, type: 'billing', title: accept ? 'Reklamation anerkannt – Gutschrift erstellt' : 'Reklamation abgelehnt', body: reason, linkPath: '/settings/billing?tab=leads' });

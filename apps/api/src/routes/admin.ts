@@ -1,0 +1,135 @@
+/**
+ * Superadmin-API (SA01–SA40) unter /api/admin. Eigenes Sitzungscookie (nur für /api/admin, SameSite=Strict),
+ * MFA verpflichtend, Rollenprüfung je Funktion im Core, CSRF-Header/Herkunftsprüfung wie die Kunden-API.
+ */
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import {
+  AppError,
+  adminAiCosts,
+  adminAudit,
+  adminBillingRecords,
+  adminDecideDispute,
+  adminDisputes,
+  adminFlags,
+  adminIntegrations,
+  adminJobs,
+  adminOverview,
+  adminSetBillingRules,
+  adminTenantDetail,
+  adminTenants,
+  adminTickets,
+  aiLimitInput,
+  auditFilter,
+  createTicket,
+  disputeDecisionInput,
+  flagInput,
+  platformStatus,
+  recordFilter,
+  resolveStaffSession,
+  retryJob,
+  requireStaffRole,
+  setAiLimit,
+  setFeatureFlag,
+  setGlobalStop,
+  setTenantStatus,
+  staffConfirmMfa,
+  staffLogin,
+  staffLogout,
+  staffStartMfa,
+  staffVerifyMfa,
+  tenantFilter,
+  tenantStatusInput,
+  ticketInput,
+  ticketUpdateInput,
+  updateTicket,
+  STAFF_READ_ROLES,
+  type CoreDeps,
+  type StaffSession,
+} from '@okun/core';
+
+export const STAFF_COOKIE = 'okun_staff';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    staff: StaffSession | null;
+  }
+}
+
+function setStaffCookie(reply: FastifyReply, deps: CoreDeps, token: string) {
+  reply.setCookie(STAFF_COOKIE, token, { httpOnly: true, sameSite: 'strict', secure: deps.config.isProduction, path: '/api/admin', maxAge: 8 * 3600 });
+}
+
+const publicView = (s: StaffSession) => ({ displayName: s.displayName, email: s.email, roles: s.roles, mfaConfigured: s.mfaConfigured, mfaVerified: s.mfaVerified });
+
+export async function registerAdminRoutes(app: FastifyInstance, deps: CoreDeps) {
+  app.decorateRequest('staff', null);
+  app.addHook('onRequest', async (req: FastifyRequest) => {
+    if (!req.url.startsWith('/api/admin/')) return;
+    req.staff = await resolveStaffSession(deps, req.cookies[STAFF_COOKIE]);
+  });
+
+  // ------------------------------------------------------------ Anmeldung (SA37)
+  app.post('/api/admin/auth/login', { config: { rateLimit: { max: 10, timeWindow: '5 minutes' } } }, async (req, reply) => {
+    const body = z.object({ email: z.string().max(254), password: z.string().max(200) }).parse(req.body);
+    const { token, session } = await staffLogin(deps, body);
+    setStaffCookie(reply, deps, token);
+    return { staff: publicView(session) };
+  });
+  app.post('/api/admin/auth/logout', async (req, reply) => {
+    const token = req.cookies[STAFF_COOKIE];
+    if (token) await staffLogout(deps, token);
+    reply.clearCookie(STAFF_COOKIE, { path: '/api/admin' });
+    return { ok: true };
+  });
+  app.get('/api/admin/auth/me', async (req) => {
+    if (!req.staff) throw new AppError('unauthenticated', 'Bitte melde dich im Superadmin an.');
+    return { staff: publicView(req.staff) };
+  });
+  app.post('/api/admin/auth/mfa/start', async (req) => {
+    if (!req.staff) throw new AppError('unauthenticated', 'Bitte melde dich an.');
+    return staffStartMfa(deps, req.staff);
+  });
+  app.post('/api/admin/auth/mfa/confirm', { config: { rateLimit: { max: 10, timeWindow: '5 minutes' } } }, async (req) => {
+    if (!req.staff) throw new AppError('unauthenticated', 'Bitte melde dich an.');
+    const { code } = z.object({ code: z.string().regex(/^\d{6}$/) }).parse(req.body);
+    await staffConfirmMfa(deps, req.staff, code);
+    return { ok: true };
+  });
+  app.post('/api/admin/auth/mfa/verify', { config: { rateLimit: { max: 10, timeWindow: '5 minutes' } } }, async (req) => {
+    if (!req.staff) throw new AppError('unauthenticated', 'Bitte melde dich an.');
+    const { code } = z.object({ code: z.string().regex(/^\d{6}$/) }).parse(req.body);
+    await staffVerifyMfa(deps, req.staff, code);
+    return { ok: true };
+  });
+
+  // ------------------------------------------------------------ Übersicht & Kunden
+  app.get('/api/admin/overview', async (req) => adminOverview(deps, req.staff));
+  app.get('/api/admin/tenants', async (req) => adminTenants(deps, req.staff, tenantFilter.parse(req.query)));
+  app.get<{ Params: { id: string } }>('/api/admin/tenants/:id', async (req) => adminTenantDetail(deps, req.staff, z.string().uuid().parse(req.params.id)));
+  app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/status', async (req) => setTenantStatus(deps, req.staff, tenantStatusInput.parse({ ...(req.body as object), tenantId: req.params.id })));
+  app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/billing-rules', async (req) => adminSetBillingRules(deps, req.staff, z.string().uuid().parse(req.params.id), req.body));
+  app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/ai-limit', async (req) => setAiLimit(deps, req.staff, aiLimitInput.parse({ ...(req.body as object), tenantId: req.params.id })));
+
+  // ------------------------------------------------------------ Abrechnung
+  app.get('/api/admin/billing/records', async (req) => adminBillingRecords(deps, req.staff, recordFilter.parse(req.query)));
+  app.get('/api/admin/billing/disputes', async (req) => adminDisputes(deps, req.staff, z.object({ status: z.enum(['open', 'decided']).default('open') }).parse(req.query).status));
+  app.post<{ Params: { id: string } }>('/api/admin/billing/disputes/:id/decide', async (req) => adminDecideDispute(deps, req.staff, disputeDecisionInput.parse({ ...(req.body as object), disputeId: req.params.id })));
+
+  // ------------------------------------------------------------ KI & Kosten, System, Flags, Support, Audit
+  app.get('/api/admin/ai', async (req) => adminAiCosts(deps, req.staff));
+  app.get('/api/admin/system/status', async (req) => {
+    requireStaffRole(req.staff, STAFF_READ_ROLES);
+    return platformStatus(deps);
+  });
+  app.get('/api/admin/system/jobs', async (req) => adminJobs(deps, req.staff, z.object({ status: z.enum(['failed', 'dead', 'queued']).default('dead') }).parse(req.query).status));
+  app.post<{ Params: { id: string } }>('/api/admin/system/jobs/:id/retry', async (req) => retryJob(deps, req.staff, z.coerce.number().int().positive().parse(req.params.id)));
+  app.post('/api/admin/system/global-stop', async (req) => setGlobalStop(deps, req.staff, z.object({ stopped: z.boolean(), reason: z.string().max(500) }).parse(req.body)));
+  app.get('/api/admin/system/integrations', async (req) => adminIntegrations(deps, req.staff));
+  app.get('/api/admin/flags', async (req) => adminFlags(deps, req.staff));
+  app.post('/api/admin/flags', async (req) => setFeatureFlag(deps, req.staff, flagInput.parse(req.body)));
+  app.get('/api/admin/support/tickets', async (req) => adminTickets(deps, req.staff, z.object({ status: z.enum(['open', 'all']).default('open') }).parse(req.query).status));
+  app.post('/api/admin/support/tickets', async (req) => createTicket(deps, req.staff, ticketInput.parse(req.body)));
+  app.post<{ Params: { id: string } }>('/api/admin/support/tickets/:id', async (req) => updateTicket(deps, req.staff, ticketUpdateInput.parse({ ...(req.body as object), ticketId: req.params.id })));
+  app.get('/api/admin/audit', async (req) => adminAudit(deps, req.staff, auditFilter.parse(req.query)));
+}

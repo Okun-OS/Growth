@@ -15,6 +15,7 @@ import { registerAuthRoutes } from './routes/auth.js';
 import { registerActionRoutes } from './routes/actions.js';
 import { registerDevRoutes } from './routes/dev.js';
 import { registerAppRoutes } from './routes/index.js';
+import { registerAdminRoutes } from './routes/admin.js';
 
 export const SESSION_COOKIE = 'okun_session';
 
@@ -115,6 +116,7 @@ export async function buildServer(deps: CoreDeps): Promise<FastifyInstance> {
   await registerAuthRoutes(app, deps);
   await registerActionRoutes(app, deps);
   await registerAppRoutes(app, deps);
+  await registerAdminRoutes(app, deps);
   if (!deps.config.isProduction) await registerDevRoutes(app, deps);
 
   return app;
@@ -141,6 +143,8 @@ export function requireTenant(req: FastifyRequest): TenantAuth {
   const auth = requireSession(req);
   if (!auth.session.emailVerified) throw new AppError('precondition_failed', 'Bitte bestätige zuerst deine E-Mail-Adresse.', { reason: 'email_unverified' });
   if (!auth.tenantId || !auth.role) throw new AppError('precondition_failed', 'Bitte lege zuerst dein Unternehmen an.', { reason: 'no_tenant' });
+  const membership = auth.session.memberships.find((m) => m.tenantId === auth.tenantId);
+  if (membership && membership.tenantStatus !== 'active') throw new AppError('forbidden', 'Dieses Unternehmenskonto ist derzeit gesperrt. Bitte wende dich an den OKUN-Support.', { reason: 'tenant_suspended' });
   return { session: auth.session, tenantId: auth.tenantId, role: auth.role, userId: auth.session.userId };
 }
 

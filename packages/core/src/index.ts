@@ -37,3 +37,5 @@ export * from './modules/creatives.js';
 export * from './modules/forms.js';
 export * from './modules/lead-webhooks.js';
 export * from './modules/pages.js';
+export * from './staff/staff-auth.js';
+export * from './modules/admin.js';

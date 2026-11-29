@@ -7,7 +7,7 @@
  *  - singletonKey verhindert doppelte gleichzeitige Jobs (z. B. Publishing je Plattform).
  */
 import { and, eq, inArray, lte, sql } from 'drizzle-orm';
-import { jobs, jobSchedules, type Db, type DbOrTx } from '@okun/db';
+import { featureFlags, jobs, jobSchedules, tenants, type Db, type DbOrTx } from '@okun/db';
 
 export interface EnqueueOptions {
   tenantId?: string | null;
@@ -114,6 +114,17 @@ export class JobWorker {
   }
 
   async process(job: JobRecord): Promise<void> {
+    // Gesperrte Kunden (SA14): automatische Folgeprozesse pausieren, ohne Versuche zu verbrauchen
+    if (job.tenantId) {
+      const [t] = await this.db.select({ status: tenants.status }).from(tenants).where(eq(tenants.id, job.tenantId));
+      if (t && t.status !== 'active') {
+        await this.db
+          .update(jobs)
+          .set({ status: 'queued', attempts: Math.max(0, job.attempts - 1), runAt: new Date(Date.now() + 3600_000), lockedBy: null, lockedUntil: null, lastError: 'Kunde gesperrt – pausiert' })
+          .where(eq(jobs.id, job.id));
+        return;
+      }
+    }
     const handler = this.handlers[job.queue];
     if (!handler) {
       await this.db.update(jobs).set({ status: 'dead', lastError: `Kein Handler für Queue ${job.queue}`, finishedAt: new Date() }).where(eq(jobs.id, job.id));
@@ -151,7 +162,21 @@ export class JobWorker {
   }
 
   /** Einen Durchlauf ausführen (für Tests und den Poll-Loop). Liefert die Anzahl verarbeiteter Jobs. */
+  private stopCache: { at: number; on: boolean } | null = null;
+
+  /** Globaler Notfall-Stopp (SA40) – Flag `global_job_stop`, alle 10 s neu gelesen. */
+  async globalStopActive(): Promise<boolean> {
+    if (this.stopCache && Date.now() - this.stopCache.at < 10_000) return this.stopCache.on;
+    const [f] = await this.db.select({ on: featureFlags.defaultEnabled }).from(featureFlags).where(eq(featureFlags.key, 'global_job_stop'));
+    this.stopCache = { at: Date.now(), on: Boolean(f?.on) };
+    return this.stopCache.on;
+  }
+
   async runOnce(): Promise<number> {
+    if (await this.globalStopActive()) {
+      this.log('warn', 'Globaler Stopp aktiv – keine Hintergrundjobs werden ausgeführt');
+      return 0;
+    }
     await this.recoverStale();
     await enqueueDueSchedules(this.db);
     const claimed = await this.claim();

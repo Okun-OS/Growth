@@ -23,7 +23,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test --trace off",
     "build": "pnpm -r build",
-    "matrix": "node tools/function-matrix/generate.mjs"
+    "matrix": "node tools/function-matrix/generate.mjs",
+    "staff:create": "node --env-file=.env --import tsx packages/core/src/cli/create-staff.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

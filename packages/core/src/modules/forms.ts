@@ -22,6 +22,7 @@ import {
   landingPageVersions,
   leads,
   memberships,
+  tenants,
   withTenant,
   type FormDefinition,
   type LeadAnswer,
@@ -472,7 +473,8 @@ async function publishedForm(deps: CoreDeps, formId: string) {
     .from(formPublications)
     .innerJoin(forms, eq(forms.id, formPublications.formId))
     .innerJoin(formVersions, eq(formVersions.id, formPublications.formVersionId))
-    .where(and(eq(formPublications.formId, formId), eq(formPublications.target, 'okun_web'), eq(formPublications.status, 'ready'), eq(forms.channel, 'web'), isNull(forms.archivedAt)))
+    .innerJoin(tenants, eq(tenants.id, forms.tenantId))
+    .where(and(eq(formPublications.formId, formId), eq(formPublications.target, 'okun_web'), eq(formPublications.status, 'ready'), eq(forms.channel, 'web'), isNull(forms.archivedAt), eq(tenants.status, 'active')))
     .orderBy(desc(formVersions.versionNo))
     .limit(1);
   return row ?? null;
