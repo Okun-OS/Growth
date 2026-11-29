@@ -1,45 +1,1153 @@
 {
   "updated": "2026-11-29",
   "items": {
-    "D01-D04": { "module": "Web-Shell", "status": "umgesetzt", "impl": "apps/web/src/components/shell/AppShell.tsx", "tests": "Playwright-Durchlauf (scripts/e2e)", "note": "Drei Hauptbereiche, keine Sidebar; Rückfrage bei ungespeicherten Änderungen; erneuter Klick scrollt nach oben" },
-    "D05": { "module": "Benachrichtigungen", "status": "umgesetzt", "impl": "core/modules/notifications.ts, web NotificationBell", "tests": "—", "note": "Filter Alle/Ungelesen/Freigaben, gelesen markieren, E-Mail nach Präferenz über Worker" },
-    "D06": { "module": "Profilmenü", "status": "teilweise", "impl": "web ProfileMenu", "tests": "Playwright-Screenshot", "note": "Menü, Mandantenwechsel, Erscheinungsbild umgesetzt; einzelne Zielseiten folgen" },
-    "D07-D20": { "module": "Dashboard", "status": "offen", "impl": "Backend-KPIs vorhanden (core/modules/kpis.ts)", "tests": "core-chain.test.ts (KPI-Regeln)", "note": "Oberfläche in Arbeit" },
-    "K01-K09": { "module": "Kampagnenübersicht", "status": "offen", "impl": "Backend: listCampaignRows, KPIs", "tests": "—", "note": "Oberfläche in Arbeit" },
-    "K10": { "module": "Kampagnen", "status": "teilweise", "impl": "campaign.duplicate/archive/restore/deleteDraft", "tests": "core-chain.test.ts", "note": "Pausieren/Fortsetzen über Publishing Engine folgt" },
-    "K11-K15": { "module": "Kampagnenübersicht", "status": "offen", "impl": "overallStatus(), Entwurfsfortsetzung", "tests": "—", "note": "Oberfläche in Arbeit" },
-    "C01-C28": { "module": "Kampagnen-Workspace", "status": "offen", "impl": "getCampaignDetail, campaignSeries", "tests": "—", "note": "Oberfläche in Arbeit" },
-    "C29-C30": { "module": "Kampagnen-Aufgaben", "status": "teilweise", "impl": "campaignTask.create/toggle (Systemaufgaben nur per Entscheidung)", "tests": "—", "note": "UI folgt" },
-    "E01": { "module": "Kampagnenerstellung", "status": "teilweise", "impl": "creationMode, gemeinsamer Entwurf", "tests": "core-chain.test.ts", "note": "UI folgt" },
-    "E02-E08": { "module": "Kampagnenerstellung", "status": "teilweise", "impl": "campaign.createDraft/updateDraft mit gemeinsamem Patch-Schema", "tests": "core-chain.test.ts", "note": "Backend vollständig, Assistent-UI folgt; Werbekontenprüfung (E06) mit Integrationscenter" },
-    "E09-E10": { "module": "Strategie", "status": "teilweise", "impl": "campaign.generateStrategy (validierte KI-Ausgabe), saveStrategy, acceptStrategy", "tests": "core-chain.test.ts", "note": "Ohne KI-Zugang Testmodus-Entwurf (gekennzeichnet)" },
-    "E11-E12": { "module": "Creatives", "status": "offen", "impl": "Datenmodell vorhanden", "tests": "—", "note": "Creative Studio folgt" },
-    "E13-E15": { "module": "Leadprozess", "status": "teilweise", "impl": "conversionPaths mit Plattformregeln, leadProcess", "tests": "core-chain.test.ts", "note": "UI folgt" },
-    "E16": { "module": "Automatisierung", "status": "teilweise", "impl": "campaign.setAutomation – Autopilot nur mit bestätigten Regeln", "tests": "—", "note": "UI folgt" },
-    "E17-E20": { "module": "Prüfen & veröffentlichen", "status": "teilweise", "impl": "evaluateDraft (Startprüfung)", "tests": "core-chain.test.ts", "note": "Publishing Engine folgt" },
-    "E21-E24": { "module": "Growth AI & Entwurf", "status": "teilweise", "impl": "gemeinsame Aktionen, Revisionskonflikt, Aktionsprotokoll", "tests": "core-chain.test.ts, foundation.test.ts", "note": "Chat-Workspace folgt" },
-    "LC23": { "module": "Lead Center", "status": "teilweise", "impl": "lead.createManual, lead.import (Dublettenprüfung, nicht abrechenbar)", "tests": "core-chain.test.ts", "note": "UI folgt" },
-    "LC24-LC29": { "module": "Lead Center", "status": "teilweise", "impl": "lead.setStage/assign/setFavorite/setContactStop/addNote/setQualification", "tests": "—", "note": "UI folgt" },
-    "LC33-LC34": { "module": "Lead-Eingang", "status": "umgesetzt", "impl": "core/modules/leads.ts ingestLead()", "tests": "core-chain.test.ts", "note": "Ereignis-Idempotenz, Kontakt/Anfrage getrennt" },
-    "LC39": { "module": "Datenschutz & Kontaktregeln", "status": "teilweise", "impl": "Einwilligungen, Sperrliste, Kontaktstopp", "tests": "—", "note": "Lösch-/Exportprozess folgt" },
-    "LC40": { "module": "Abrechnung", "status": "umgesetzt", "impl": "billing_lead_records, decideBilling()", "tests": "core-chain.test.ts", "note": "Abrechnung getrennt vom Lead-Score" },
-    "B01-B06": { "module": "Abrechnung", "status": "umgesetzt", "impl": "core/modules/billing-rules.ts, billing.ts, DB-Constraints", "tests": "core-chain.test.ts", "note": "Pflichtfelder, Dubletten- und Reklamationsfrist parametrisiert (Freigabe offen)" },
-    "B07-B10": { "module": "Abrechnung", "status": "teilweise", "impl": "billingOverview, listBillingRecords, lead.dispute, decideDispute", "tests": "—", "note": "UI folgt; Tarifwechsel/Steuer offen" },
-    "B11": { "module": "Zahlungen", "status": "simuliert", "impl": "StripePayments + SandboxPayments", "tests": "core-chain.test.ts (Sandbox)", "note": "Stripe-Zugang fehlt; nicht live getestet" },
-    "O01": { "module": "Registrierung", "status": "umgesetzt", "impl": "registerUser, RegisterPage", "tests": "foundation.test.ts, auth-api.test.ts", "note": "Kein Enumerations-Leak" },
-    "O02-O03": { "module": "Social Login", "status": "blockiert", "impl": "SupabaseAuthClient.authorizeUrl/exchangeCode", "tests": "—", "note": "Supabase-Projekt und OAuth-Clients fehlen" },
-    "O04-O05": { "module": "Verifizierung/Reset", "status": "umgesetzt", "impl": "verifyEmail, resetPassword (Sitzungen widerrufen)", "tests": "foundation.test.ts", "note": "Lokal über Dev-Outbox; produktiv Supabase + Resend" },
-    "O06": { "module": "Rechtstexte", "status": "teilweise", "impl": "legal_acceptances mit Version/Zeitpunkt", "tests": "—", "note": "AGB/Datenschutztexte müssen von OKUN geliefert werden" },
-    "O07": { "module": "Workspace", "status": "umgesetzt", "impl": "createTenant, WorkspacePage", "tests": "foundation.test.ts", "note": "" },
-    "O08": { "module": "Anmeldesicherheit", "status": "teilweise", "impl": "Server-Sitzungen, TOTP-MFA", "tests": "—", "note": "MFA-Einrichtungs-UI folgt" },
-    "O09-O13": { "module": "Tarifwahl", "status": "teilweise", "impl": "billing.startTariffSelection/confirmTariff", "tests": "core-chain.test.ts", "note": "UI folgt; Zahlungen im Testadapter" },
-    "U13-U20": { "module": "Unternehmensprofil", "status": "teilweise", "impl": "company.updateProfile, offer.*, persona.* mit Versionierung", "tests": "—", "note": "UI folgt" },
-    "AI01-AI03": { "module": "KI-Gateway", "status": "teilweise", "impl": "core/ai/gateway.ts, Modellregister (Seed)", "tests": "core-chain.test.ts", "note": "Modell-IDs in offiziellen SDK-Typen bestätigt, nicht live getestet" },
-    "AI04": { "module": "Zugänge", "status": "blockiert", "impl": "—", "tests": "—", "note": "OpenAI/Anthropic/Vertex-Zugänge fehlen" },
-    "API07-API08": { "module": "E-Mail", "status": "simuliert", "impl": "ResendTransport, Dev-Outbox", "tests": "foundation.test.ts (Outbox)", "note": "Resend-Zugang fehlt" },
-    "API12": { "module": "Datenhaltung", "status": "teilweise", "impl": "PostgreSQL mit RLS, Supabase-kompatibel", "tests": "foundation.test.ts", "note": "Supabase-Projekt fehlt (lokal PostgreSQL 16)" },
-    "API14": { "module": "Jobs", "status": "umgesetzt", "impl": "core/jobs.ts, apps/worker", "tests": "foundation.test.ts", "note": "Sentry-Anbindung offen" },
-    "API19-API20": { "module": "Zugänge", "status": "dokumentiert", "impl": "docs/ZUGAENGE.md, .env.example", "tests": "—", "note": "" },
-    "T01-T03": { "module": "Freigabeplan", "status": "blockiert", "impl": "—", "tests": "—", "note": "Erfordert Meta-/Google-Testkonten und App-Review" }
+    "D01-D04": {
+      "module": "Web-Shell",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/components/shell/AppShell.tsx",
+      "tests": "Playwright-Durchläufe (Screenshots)",
+      "note": "Drei Hauptbereiche, keine Sidebar; Rückfrage bei ungespeicherten Änderungen"
+    },
+    "D05": {
+      "module": "Benachrichtigungen",
+      "status": "umgesetzt",
+      "impl": "core/modules/notifications.ts, web NotificationBell",
+      "tests": "—",
+      "note": "Filter, gelesen markieren, E-Mail nach Präferenz über Worker"
+    },
+    "D06": {
+      "module": "Profilmenü",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/components/shell/ProfileMenu.tsx, apps/web/src/pages/settings/*",
+      "tests": "settings-api.test.ts",
+      "note": "Alle Zielseiten vorhanden; Hilfe ohne Ticketsystem (folgt mit Superadmin)"
+    },
+    "D07": {
+      "module": "Growth AI Eingabe",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/components/GrowthAiInput.tsx",
+      "tests": "Playwright",
+      "note": "Text, Upload, Diktat"
+    },
+    "D07.1": {
+      "module": "Audio aufnehmen",
+      "status": "umgesetzt",
+      "impl": "GrowthAiInput (MediaRecorder)",
+      "tests": "—",
+      "note": "Audio wird nicht gespeichert"
+    },
+    "D07.2": {
+      "module": "Transkription",
+      "status": "blockiert",
+      "impl": "integrations/ai/openai.ts (gpt-transcribe)",
+      "tests": "—",
+      "note": "Adapter vorhanden; ohne OpenAI-Zugang bewusst nicht verfügbar (kein erfundener Text)"
+    },
+    "D07.3-D07.4": {
+      "module": "Transkription prüfen & Fehler",
+      "status": "umgesetzt",
+      "impl": "GrowthAiInput",
+      "tests": "—",
+      "note": "Transkript editierbar vor Versand; Fehler verständlich"
+    },
+    "D08-D08.4": {
+      "module": "Growth AI Workspace",
+      "status": "teilweise",
+      "impl": "core/modules/assistant.ts, apps/web/src/pages/ai/*",
+      "tests": "core-chain.test.ts",
+      "note": "Echte Aktionen über Aktionsregister, Freigaberegeln; ohne LLM-Zugang nur Testmodus mit einfachen Absichten"
+    },
+    "D09-D10": {
+      "module": "Schnellaktionen",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/overview/OverviewPage.tsx",
+      "tests": "Playwright",
+      "note": "Neue Kampagne, Creatives (Kampagnenauswahl)"
+    },
+    "D11-D12": {
+      "module": "Schnellaktionen KI",
+      "status": "teilweise",
+      "impl": "assistant + insights.performanceAnalysis/appointmentFunnel",
+      "tests": "—",
+      "note": "Analyse aus echten Daten; Formulierung durch LLM erst mit Zugang"
+    },
+    "D13-D18": {
+      "module": "Kennzahlen & Diagramm",
+      "status": "umgesetzt",
+      "impl": "core/modules/kpis.ts, OverviewPage, LineChart",
+      "tests": "core-chain.test.ts (KPI-Regeln)",
+      "note": "Fehlende Daten nie als 0; CPL aus Summen; Tabellenansicht"
+    },
+    "D19-D20": {
+      "module": "Empfehlungen",
+      "status": "teilweise",
+      "impl": "Anzeige + Panel",
+      "tests": "—",
+      "note": "Optimization Engine (Erzeugung von Empfehlungen) offen – bis dahin begründeter Leerzustand"
+    },
+    "K01-K15": {
+      "module": "Kampagnenübersicht",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/campaigns/CampaignsPage.tsx, core listCampaignRows",
+      "tests": "Playwright, publishing.test.ts",
+      "note": "Status inkl. In Prüfung/Teilaktiv/Handlungsbedarf/Testmodus; Pausieren über Anzeigenmanager"
+    },
+    "C01-C07": {
+      "module": "Workspace-Kopf",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/campaigns/CampaignWorkspacePage.tsx",
+      "tests": "Playwright",
+      "note": "Status nur aus Plattformbestätigung, Testmodus gekennzeichnet"
+    },
+    "C08": {
+      "module": "Plattform hinzufügen",
+      "status": "teilweise",
+      "impl": "CampaignWorkspacePage AddPlatformModal",
+      "tests": "—",
+      "note": "Für Entwürfe; bei gestarteten Kampagnen nur Hinweis (Änderungsvorschlag folgt)"
+    },
+    "C09-C13": {
+      "module": "Workspace-Tabs",
+      "status": "umgesetzt",
+      "impl": "workspace/*Tab.tsx",
+      "tests": "Playwright",
+      "note": "Performance, Strategie, Creatives, Anzeigen, Leads"
+    },
+    "C14": {
+      "module": "Automatisierung",
+      "status": "teilweise",
+      "impl": "workspace/AutomationTab.tsx, campaign.setAutomation",
+      "tests": "—",
+      "note": "Regeln/Grenzen gespeichert; Ausführung durch Optimization Engine offen"
+    },
+    "C15-C16": {
+      "module": "Einstellungen/Bearbeiten",
+      "status": "teilweise",
+      "impl": "workspace/SettingsTab.tsx",
+      "tests": "—",
+      "note": "Interne Felder; Budgetänderung gestarteter Kampagnen als Änderungsvorschlag offen"
+    },
+    "C17-C26": {
+      "module": "Performance-Bereich",
+      "status": "umgesetzt",
+      "impl": "PerformanceTab.tsx, campaignCostBreakdown",
+      "tests": "Playwright",
+      "note": "C22: zwei Diagramme mit gemeinsamer Zeitachse statt Doppelachse (siehe OFFENE_PUNKTE)"
+    },
+    "C27-C28": {
+      "module": "Empfehlungen",
+      "status": "teilweise",
+      "impl": "PerformanceTab RecommendationsCard",
+      "tests": "—",
+      "note": "Anzeige/Begründung; Freigabepanel D20 mit Engine"
+    },
+    "C29-C30": {
+      "module": "Aufgaben",
+      "status": "umgesetzt",
+      "impl": "campaignTask.create/toggle, TasksCard",
+      "tests": "—",
+      "note": "Systemaufgaben nur per Entscheidung"
+    },
+    "E01-E08": {
+      "module": "Kampagnenerstellung",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/campaigns/CampaignSetupPage.tsx, campaign.createDraft/updateDraft",
+      "tests": "core-chain.test.ts, Playwright",
+      "note": "Autosave mit Revision, Konfliktanzeige, Speichern beim Verlassen"
+    },
+    "E09-E12": {
+      "module": "Strategie & Creatives",
+      "status": "umgesetzt",
+      "impl": "generateStrategy/acceptStrategy, Creative Studio",
+      "tests": "core-chain.test.ts, creatives.test.ts",
+      "note": "Ohne LLM-Zugang gekennzeichnete Testmodus-Entwürfe"
+    },
+    "E13-E16": {
+      "module": "Leadprozess & Automatisierung",
+      "status": "umgesetzt",
+      "impl": "CampaignSetupPage LeadProcessStep",
+      "tests": "—",
+      "note": "CRM-Auswahl je Kampagne folgt; Setter nur mit Opt-in"
+    },
+    "E17-E18": {
+      "module": "Prüfen & Freigabe",
+      "status": "umgesetzt",
+      "impl": "publishing.ts preflightCampaign/requestPublish",
+      "tests": "publishing.test.ts",
+      "note": "Startprüfung je Plattform, Freigabe an Fassung gebunden"
+    },
+    "E19-E20": {
+      "module": "Veröffentlichen & Status",
+      "status": "simuliert",
+      "impl": "publishing.ts runPublishJob/syncCampaignPlatform",
+      "tests": "publishing.test.ts",
+      "note": "Engine vollständig; Meta/Google nur über Testadapter (Live-Zugänge fehlen)"
+    },
+    "E21-E24": {
+      "module": "Growth AI & gemeinsamer Entwurf",
+      "status": "teilweise",
+      "impl": "assistant.ts, gemeinsames Patch-Schema",
+      "tests": "core-chain.test.ts",
+      "note": "Revisionskonflikte erkannt; Gesprächsqualität erst mit LLM-Zugang"
+    },
+    "P01": {
+      "module": "Gemeinsamer Entwurf",
+      "status": "umgesetzt",
+      "impl": "campaigns/ads/campaignPlatforms",
+      "tests": "publishing.test.ts",
+      "note": ""
+    },
+    "P02-P03": {
+      "module": "Publishing Engine",
+      "status": "simuliert",
+      "impl": "core/modules/publishing.ts",
+      "tests": "publishing.test.ts",
+      "note": "Idempotente Schritte, Teilfehler, Retry ohne Duplikate; extern nur Testadapter"
+    },
+    "P04": {
+      "module": "YouTube/Demand Gen/PMax",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": "Nur Suchanzeigen und Meta-Einzelbild in diesem Stand"
+    },
+    "P05": {
+      "module": "Eigene Werbekonten",
+      "status": "blockiert",
+      "impl": "integrations.ts (Testverbindung)",
+      "tests": "settings-api.test.ts",
+      "note": "OAuth/App-Review ausstehend (ZUGAENGE.md)"
+    },
+    "P06": {
+      "module": "Verwaltete Konten",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": "Zielmodell, Partnerfreigaben nötig"
+    },
+    "P07": {
+      "module": "Zahlungsabwicklung",
+      "status": "simuliert",
+      "impl": "payments/stripe.ts, sandbox",
+      "tests": "core-chain.test.ts",
+      "note": "Stripe-Adapter vorhanden; ohne Zugang Testmodus"
+    },
+    "P08": {
+      "module": "Offene Voraussetzungen",
+      "status": "dokumentiert",
+      "impl": "docs/OFFENE_PUNKTE.md",
+      "tests": "—",
+      "note": ""
+    },
+    "P09": {
+      "module": "Zurück-Navigation",
+      "status": "umgesetzt",
+      "impl": "CampaignWorkspacePage",
+      "tests": "—",
+      "note": ""
+    },
+    "P10": {
+      "module": "Kennzahlen Anzeigen",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": "Folgt mit Metrik-Synchronisierung (Testadapter liefert bewusst keine Werte)"
+    },
+    "P11-P12": {
+      "module": "Einrichten & Anzeigen verwalten",
+      "status": "umgesetzt",
+      "impl": "AdsTab, ads.ts",
+      "tests": "publishing.test.ts",
+      "note": ""
+    },
+    "P13": {
+      "module": "A/B-Tests",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "P14": {
+      "module": "Automatisierung",
+      "status": "teilweise",
+      "impl": "AutomationTab",
+      "tests": "—",
+      "note": ""
+    },
+    "P15-P16": {
+      "module": "Performance/Optimierung",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": "Optimization Engine"
+    },
+    "P17": {
+      "module": "Einstellungen",
+      "status": "teilweise",
+      "impl": "SettingsTab, Integrationscenter",
+      "tests": "—",
+      "note": ""
+    },
+    "P18": {
+      "module": "Growth AI Assistent",
+      "status": "teilweise",
+      "impl": "ad.* Aktionen (aiExposed)",
+      "tests": "—",
+      "note": "LLM-Zugang nötig"
+    },
+    "P19-P20": {
+      "module": "Strategie & Creatives",
+      "status": "umgesetzt",
+      "impl": "ad.deriveFromStrategy, Motivauswahl",
+      "tests": "creatives.test.ts",
+      "note": ""
+    },
+    "P21": {
+      "module": "Texte & Formate",
+      "status": "teilweise",
+      "impl": "validateAd",
+      "tests": "publishing.test.ts",
+      "note": "Meta Einzelbild, Google RSA"
+    },
+    "P22-P23": {
+      "module": "Conversion-Weg, Budget",
+      "status": "umgesetzt",
+      "impl": "natives Leadformular, Budget je Plattform",
+      "tests": "publishing.test.ts",
+      "note": ""
+    },
+    "P24": {
+      "module": "Plattformvorschau",
+      "status": "umgesetzt",
+      "impl": "AdEditor AdPreview",
+      "tests": "—",
+      "note": "Als Simulation gekennzeichnet"
+    },
+    "P25": {
+      "module": "Startprüfung",
+      "status": "umgesetzt",
+      "impl": "preflightCampaign",
+      "tests": "publishing.test.ts",
+      "note": ""
+    },
+    "P26": {
+      "module": "Werbekonto verbinden",
+      "status": "blockiert",
+      "impl": "Integrationscenter",
+      "tests": "—",
+      "note": "Nur Testverbindung bis Zugänge vorliegen"
+    },
+    "P27-P28": {
+      "module": "Kosten & Freigabeübersicht",
+      "status": "umgesetzt",
+      "impl": "PreflightSection",
+      "tests": "publishing.test.ts",
+      "note": "Softwaregebühr getrennt vom Werbebudget"
+    },
+    "P29-P31": {
+      "module": "Veröffentlichen, Status, Retry",
+      "status": "simuliert",
+      "impl": "publishing.ts",
+      "tests": "publishing.test.ts",
+      "note": "Teilfehler, Timeout-Abgleich, Retry getestet; extern Testadapter"
+    },
+    "P32-P34": {
+      "module": "Anzeigenverwaltung",
+      "status": "teilweise",
+      "impl": "AdsTab",
+      "tests": "publishing.test.ts",
+      "note": "Duplizieren, Archivieren, Versionen, Pausieren je Plattform; Metriken/Filter und externe Änderungserkennung offen"
+    },
+    "P35-P38": {
+      "module": "Tracking, Tests, Empfehlungen",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "P39": {
+      "module": "Autopilot-Regeln",
+      "status": "teilweise",
+      "impl": "campaign.setAutomation",
+      "tests": "—",
+      "note": "Ausführung offen"
+    },
+    "P40": {
+      "module": "Sicherheit & KI-Zugriff",
+      "status": "umgesetzt",
+      "impl": "Aktionsregister, Freigaben, Audit",
+      "tests": "publishing.test.ts, foundation.test.ts",
+      "note": "Growth AI kann nicht veröffentlichen"
+    },
+    "S01": {
+      "module": "Creative Brief",
+      "status": "umgesetzt",
+      "impl": "creatives.ts generateCreatives",
+      "tests": "creatives.test.ts",
+      "note": "Aus Strategie/Angebot/Marke vorbelegt"
+    },
+    "S02": {
+      "module": "Generierung",
+      "status": "simuliert",
+      "impl": "creatives.ts + ai/openai.ts Images",
+      "tests": "creatives.test.ts",
+      "note": "Ohne OpenAI-Zugang gekennzeichnete Testbilder"
+    },
+    "S03-S04": {
+      "module": "Editor & Qualität",
+      "status": "teilweise",
+      "impl": "CreativeEditor, creativeChecks",
+      "tests": "creatives.test.ts",
+      "note": "Ebenen, Versionen, Prüfhinweise; Rechtschreibprüfung, Freistellen/Zuschnitt offen"
+    },
+    "S05-S08": {
+      "module": "Navigation & Bibliothek",
+      "status": "umgesetzt",
+      "impl": "CreativesTab",
+      "tests": "Playwright",
+      "note": ""
+    },
+    "S09": {
+      "module": "Varianten & Tests",
+      "status": "teilweise",
+      "impl": "VariantsView",
+      "tests": "creatives.test.ts",
+      "note": "Plattformtests offen"
+    },
+    "S10": {
+      "module": "Brand & Assets",
+      "status": "umgesetzt",
+      "impl": "BrandView, BrandSettings",
+      "tests": "—",
+      "note": ""
+    },
+    "S11": {
+      "module": "Performance",
+      "status": "teilweise",
+      "impl": "Leerzustand ohne Messdaten",
+      "tests": "—",
+      "note": "Keine geschätzten Werte"
+    },
+    "S12": {
+      "module": "KI-Vorschläge",
+      "status": "umgesetzt",
+      "impl": "Konzepte je Werbeansatz",
+      "tests": "creatives.test.ts",
+      "note": "LLM-Qualität erst mit Zugang"
+    },
+    "S13": {
+      "module": "Eigene Idee & Sprache",
+      "status": "teilweise",
+      "impl": "Freitext-Prompt",
+      "tests": "—",
+      "note": "Spracheingabe im Studio offen"
+    },
+    "S14": {
+      "module": "Upload",
+      "status": "umgesetzt",
+      "impl": "creative.createFromUpload, Asset-Prüfung",
+      "tests": "—",
+      "note": "Zweckauswahl Hintergrund/Vorlage offen"
+    },
+    "S15": {
+      "module": "Creative-Typ",
+      "status": "teilweise",
+      "impl": "Bild",
+      "tests": "—",
+      "note": "Video/Karussell offen"
+    },
+    "S16-S17": {
+      "module": "Format & Anzahl",
+      "status": "umgesetzt",
+      "impl": "GeneratePanel",
+      "tests": "creatives.test.ts",
+      "note": ""
+    },
+    "S18": {
+      "module": "Erweiterte Einstellungen",
+      "status": "teilweise",
+      "impl": "Qualität, Stil",
+      "tests": "—",
+      "note": ""
+    },
+    "S19": {
+      "module": "Generieren (asynchron)",
+      "status": "umgesetzt",
+      "impl": "Worker creative.generate",
+      "tests": "creatives.test.ts",
+      "note": "Kostenlimit, Teilergebnisse, Abbruch, Retry ohne Doppelabbuchung"
+    },
+    "S20-S23": {
+      "module": "Galerie",
+      "status": "teilweise",
+      "impl": "Gallery, CardMenu",
+      "tests": "Playwright",
+      "note": "Sortierung nach Messwerten und Export offen"
+    },
+    "S24": {
+      "module": "Text",
+      "status": "umgesetzt",
+      "impl": "CreativeEditor",
+      "tests": "Playwright",
+      "note": ""
+    },
+    "S25-S26": {
+      "module": "Bild & Elemente",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": "Freistellen, Formen"
+    },
+    "S27": {
+      "module": "Branding",
+      "status": "teilweise",
+      "impl": "Logo/Farben aus Markenprofil",
+      "tests": "—",
+      "note": "Kontrastprüfung offen"
+    },
+    "S28": {
+      "module": "KI-Tools",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "S29-S30": {
+      "module": "Typografie & Ebenen",
+      "status": "teilweise",
+      "impl": "CreativeEditor",
+      "tests": "—",
+      "note": "Sperren/Undo offen"
+    },
+    "S31-S32": {
+      "module": "Speichern & Schließen",
+      "status": "umgesetzt",
+      "impl": "creative.saveVersion, PNG-Rendering",
+      "tests": "creatives.test.ts",
+      "note": "Live-Anzeigen bleiben unverändert"
+    },
+    "S33": {
+      "module": "Formate & Export",
+      "status": "teilweise",
+      "impl": "creative.duplicate (Formatvariante), Download",
+      "tests": "creatives.test.ts",
+      "note": ""
+    },
+    "S34-S35": {
+      "module": "Tests & Performance",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "S36": {
+      "module": "Anzeigenübergabe",
+      "status": "umgesetzt",
+      "impl": "creative.assignToAds",
+      "tests": "creatives.test.ts",
+      "note": ""
+    },
+    "S37": {
+      "module": "Brand & Assets",
+      "status": "teilweise",
+      "impl": "BrandSettings",
+      "tests": "—",
+      "note": ""
+    },
+    "S38": {
+      "module": "Lernschleife",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "S39": {
+      "module": "Creative-Agent",
+      "status": "teilweise",
+      "impl": "Aktionen aiExposed",
+      "tests": "creatives.test.ts",
+      "note": "Freigabe nur durch Menschen"
+    },
+    "S40": {
+      "module": "Sicherheit & Fehler",
+      "status": "umgesetzt",
+      "impl": "RLS, Rollen, Kostenlimit, Audit",
+      "tests": "creatives.test.ts",
+      "note": ""
+    },
+    "LC01-LC07": {
+      "module": "Kennzahlen & Pipeline",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/leads/LeadsPage.tsx, /api/leads/summary",
+      "tests": "settings-api.test.ts",
+      "note": "Anfragen und Kontakte getrennt"
+    },
+    "LC08-LC10": {
+      "module": "Qualifizierung, Setter, Termine",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "LC11": {
+      "module": "CRM & Integrationen",
+      "status": "teilweise",
+      "impl": "Link Integrationscenter",
+      "tests": "—",
+      "note": ""
+    },
+    "LC12-LC13": {
+      "module": "Automatisierung, Einstellungen",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "LC14-LC15": {
+      "module": "Lead Assistant & Analyse",
+      "status": "teilweise",
+      "impl": "assistant, insights.appointmentFunnel",
+      "tests": "—",
+      "note": "LLM-Zugang nötig"
+    },
+    "LC16-LC24": {
+      "module": "Pipeline, Liste, Filter, Detail",
+      "status": "umgesetzt",
+      "impl": "components/leads/LeadList.tsx",
+      "tests": "Playwright, core-chain.test.ts",
+      "note": "Drag-and-drop, Sammelaktionen mit Einzelprotokoll"
+    },
+    "LC25": {
+      "module": "Schnellmenü",
+      "status": "teilweise",
+      "impl": "RowMenu",
+      "tests": "—",
+      "note": "Export offen"
+    },
+    "LC26-LC27": {
+      "module": "Profil & Aktivitäten",
+      "status": "umgesetzt",
+      "impl": "LeadDetailPanel",
+      "tests": "—",
+      "note": ""
+    },
+    "LC28": {
+      "module": "Notizen & Dateien",
+      "status": "teilweise",
+      "impl": "Notizen",
+      "tests": "—",
+      "note": "Anhänge offen"
+    },
+    "LC29": {
+      "module": "Qualifizierung & Score",
+      "status": "umgesetzt",
+      "impl": "LeadDetailPanel",
+      "tests": "core-chain.test.ts",
+      "note": "Getrennt von Abrechnung"
+    },
+    "LC30-LC31": {
+      "module": "Termine & WhatsApp-Verlauf",
+      "status": "teilweise",
+      "impl": "Anzeige",
+      "tests": "—",
+      "note": "Buchung/Setter-Verlauf mit Setter-Modul"
+    },
+    "LC32": {
+      "module": "Nachricht & Übergabe",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "LC33": {
+      "module": "Automatischer Lead-Eingang",
+      "status": "teilweise",
+      "impl": "ingestLead",
+      "tests": "core-chain.test.ts",
+      "note": "Webhooks Meta/Google und OKUN-Formulare in Arbeit"
+    },
+    "LC34": {
+      "module": "Dubletten & Identität",
+      "status": "umgesetzt",
+      "impl": "ingestLead",
+      "tests": "core-chain.test.ts",
+      "note": ""
+    },
+    "LC35": {
+      "module": "CRM-Synchronisierung",
+      "status": "simuliert",
+      "impl": "lead-followups.ts",
+      "tests": "lead-followups.test.ts",
+      "note": "Engine mit externen Referenzen; nur Test-CRM"
+    },
+    "LC36-LC37": {
+      "module": "Feedback & Optimierung",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "LC38-LC39": {
+      "module": "KI-Zugriff & Kontaktregeln",
+      "status": "teilweise",
+      "impl": "Aktionen, Kontaktstopp, Opt-in-Prüfung",
+      "tests": "lead-followups.test.ts",
+      "note": ""
+    },
+    "LC40": {
+      "module": "Abrechenbare Leads",
+      "status": "umgesetzt",
+      "impl": "billing-rules.ts",
+      "tests": "core-chain.test.ts",
+      "note": ""
+    },
+    "B01-B06": {
+      "module": "Abrechnung",
+      "status": "umgesetzt",
+      "impl": "billing.ts, billing-rules.ts",
+      "tests": "core-chain.test.ts",
+      "note": "Lead-Definition S. 99–101; Regeln parametriert"
+    },
+    "B07-B09": {
+      "module": "Übersicht, Liste, Reklamation",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/settings/BillingSettings.tsx, lead.dispute",
+      "tests": "core-chain.test.ts",
+      "note": "Entscheidung über Reklamation durch OKUN (Superadmin-Oberfläche offen)"
+    },
+    "B10": {
+      "module": "Tarifwechsel & Rechnungen",
+      "status": "teilweise",
+      "impl": "Rechnungsübersicht",
+      "tests": "—",
+      "note": "Tarifwechselbedingungen offen (kommerziell)"
+    },
+    "B11": {
+      "module": "Zahlungsmethoden",
+      "status": "simuliert",
+      "impl": "payments/sandbox, stripe",
+      "tests": "core-chain.test.ts",
+      "note": ""
+    },
+    "B12": {
+      "module": "Growth AI & Optimierung",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "O01": {
+      "module": "Registrierung",
+      "status": "umgesetzt",
+      "impl": "auth.ts",
+      "tests": "auth-api.test.ts",
+      "note": ""
+    },
+    "O02-O03": {
+      "module": "Social Login",
+      "status": "blockiert",
+      "impl": "SupabaseAuthClient.authorizeUrl",
+      "tests": "—",
+      "note": "OAuth-Zugänge fehlen"
+    },
+    "O04-O05": {
+      "module": "Verifizierung/Reset",
+      "status": "umgesetzt",
+      "impl": "auth.ts",
+      "tests": "auth-api.test.ts",
+      "note": ""
+    },
+    "O06": {
+      "module": "Rechtstexte",
+      "status": "teilweise",
+      "impl": "legalAcceptances",
+      "tests": "—",
+      "note": "Texte durch OKUN bereitzustellen"
+    },
+    "O07-O08": {
+      "module": "Workspace & Sicherheit",
+      "status": "umgesetzt",
+      "impl": "tenants.ts, AccountSettings, team.ts",
+      "tests": "settings-api.test.ts",
+      "note": "MFA, Passwortänderung, Sitzungen, Einladungen"
+    },
+    "O09-O11": {
+      "module": "Tarifwahl & Vertragsübersicht",
+      "status": "umgesetzt",
+      "impl": "BillingSettings TariffModal",
+      "tests": "core-chain.test.ts",
+      "note": "Steuer/Laufzeit als offene Punkte gekennzeichnet"
+    },
+    "O12-O13": {
+      "module": "Zahlung & Bestätigung",
+      "status": "simuliert",
+      "impl": "billing.confirmTariff, BillingConfirmPage",
+      "tests": "core-chain.test.ts",
+      "note": "Testmodus-Zahlungsseite"
+    },
+    "O14-O16": {
+      "module": "Modus, Fortschritt, Dashboard",
+      "status": "umgesetzt",
+      "impl": "onboarding.ts, OnboardingPage",
+      "tests": "settings-api.test.ts",
+      "note": "Fortschritt aus echten Daten"
+    },
+    "O17-O18": {
+      "module": "KI-Erstgespräch & Transkription",
+      "status": "teilweise",
+      "impl": "assistant, GrowthAiInput",
+      "tests": "—",
+      "note": "LLM/Transkription mit Zugang"
+    },
+    "O19-O20": {
+      "module": "Website-Import & Dokumente",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": "Uploads vorhanden, Wissensextraktion offen"
+    },
+    "O21-O23": {
+      "module": "Angebote, Marke, Wissensfreigabe",
+      "status": "umgesetzt",
+      "impl": "CompanySettings, BrandSettings, company.ts",
+      "tests": "—",
+      "note": "KI-Vorschläge bis zur Bestätigung unbestätigt"
+    },
+    "O24-O25": {
+      "module": "KI-Aktionen & Empfehlungen",
+      "status": "teilweise",
+      "impl": "Aktionsregister",
+      "tests": "—",
+      "note": ""
+    },
+    "O26": {
+      "module": "Werbekonten verbinden",
+      "status": "blockiert",
+      "impl": "Integrationscenter",
+      "tests": "settings-api.test.ts",
+      "note": "Testverbindung möglich"
+    },
+    "O27": {
+      "module": "CRM & Kalender",
+      "status": "teilweise",
+      "impl": "Test-CRM",
+      "tests": "lead-followups.test.ts",
+      "note": "Kalender offen"
+    },
+    "O28": {
+      "module": "WhatsApp-Setter",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "O29-O33": {
+      "module": "Kampagne, Assets, Budget, Startprüfung",
+      "status": "umgesetzt",
+      "impl": "Kampagnen, Studio, Publishing",
+      "tests": "publishing.test.ts",
+      "note": "Formular-/Landingpage-Builder folgen"
+    },
+    "O34-O35": {
+      "module": "Veröffentlichen & Status",
+      "status": "simuliert",
+      "impl": "publishing.ts",
+      "tests": "publishing.test.ts",
+      "note": ""
+    },
+    "O36-O37": {
+      "module": "Erste Ergebnisse & Abschluss",
+      "status": "umgesetzt",
+      "impl": "OverviewPage, onboarding.finish",
+      "tests": "—",
+      "note": ""
+    },
+    "O38": {
+      "module": "Fehler & Wiederholung",
+      "status": "teilweise",
+      "impl": "Retry/Idempotenz",
+      "tests": "publishing.test.ts",
+      "note": ""
+    },
+    "O39-O40": {
+      "module": "Begleitung & Analyse",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "U01-U04": {
+      "module": "Unternehmensprofil",
+      "status": "umgesetzt",
+      "impl": "CompanySettings, BrandSettings",
+      "tests": "—",
+      "note": ""
+    },
+    "U05-U06": {
+      "module": "Wissensbasis & KI-Profile",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "U07": {
+      "module": "Integrationen",
+      "status": "umgesetzt",
+      "impl": "IntegrationsSettings",
+      "tests": "settings-api.test.ts",
+      "note": ""
+    },
+    "U08": {
+      "module": "Profilstatus",
+      "status": "umgesetzt",
+      "impl": "profileStatus",
+      "tests": "—",
+      "note": ""
+    },
+    "U09-U12": {
+      "module": "KI-Assistent, Website, Dokumente, Sprache",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "U13-U21": {
+      "module": "Stammdaten, Angebote, Zielgruppen",
+      "status": "umgesetzt",
+      "impl": "company.ts, CompanySettings",
+      "tests": "—",
+      "note": "Versionierung, Bestätigung"
+    },
+    "U22": {
+      "module": "Qualifizierungsvorgaben",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "U23-U25": {
+      "module": "Logos, Farben, Regeln",
+      "status": "umgesetzt",
+      "impl": "brand.update, BrandSettings",
+      "tests": "—",
+      "note": ""
+    },
+    "U26-U36": {
+      "module": "Wissen & KI-Profile",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "U37": {
+      "module": "Versionsverwaltung",
+      "status": "teilweise",
+      "impl": "Profil-/Angebotsversionen",
+      "tests": "—",
+      "note": ""
+    },
+    "U38-U40": {
+      "module": "KI-Zugriff & Sicherheit",
+      "status": "teilweise",
+      "impl": "Aktionsregister",
+      "tests": "—",
+      "note": ""
+    },
+    "I01": {
+      "module": "Integrationen",
+      "status": "umgesetzt",
+      "impl": "IntegrationsSettings",
+      "tests": "settings-api.test.ts",
+      "note": ""
+    },
+    "I02-I05": {
+      "module": "Sync, API, Rechte, Einstellungen",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "I06-I11": {
+      "module": "Kennzahlen, Protokoll, Bibliothek, Details",
+      "status": "umgesetzt",
+      "impl": "integrations.ts, IntegrationsSettings",
+      "tests": "settings-api.test.ts",
+      "note": "Nur produktiv konfigurierte Adapter als live verfügbar"
+    },
+    "I12": {
+      "module": "System verbinden",
+      "status": "blockiert",
+      "impl": "startLiveConnect",
+      "tests": "settings-api.test.ts",
+      "note": "Live-OAuth erst mit Zugängen; Testverbindung verfügbar"
+    },
+    "I13": {
+      "module": "Mehrere Konten",
+      "status": "teilweise",
+      "impl": "integrationResources",
+      "tests": "—",
+      "note": ""
+    },
+    "I14": {
+      "module": "Verbindung verwalten",
+      "status": "umgesetzt",
+      "impl": "integration.test/disconnect",
+      "tests": "—",
+      "note": "Trennen stoppt externe Anzeigen nicht (Hinweis)"
+    },
+    "I15": {
+      "module": "Growth AI Setup",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "I16": {
+      "module": "Einrichtungsfortschritt",
+      "status": "umgesetzt",
+      "impl": "onboardingState",
+      "tests": "settings-api.test.ts",
+      "note": ""
+    },
+    "I17-I19": {
+      "module": "Meta, Google, WhatsApp",
+      "status": "blockiert",
+      "impl": "Testadapter",
+      "tests": "publishing.test.ts",
+      "note": "Live-Zugänge fehlen"
+    },
+    "I20": {
+      "module": "CRM",
+      "status": "simuliert",
+      "impl": "lead-followups.ts",
+      "tests": "lead-followups.test.ts",
+      "note": ""
+    },
+    "I21-I23": {
+      "module": "Kalender, Tracking, Automatisierung",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "I24-I25": {
+      "module": "Feldzuordnung, Richtung",
+      "status": "teilweise",
+      "impl": "fieldMappings (Standardzuordnung)",
+      "tests": "lead-followups.test.ts",
+      "note": "Oberfläche offen"
+    },
+    "I26-I30": {
+      "module": "Import, Feedback, Sync",
+      "status": "teilweise",
+      "impl": "Worker-Jobs",
+      "tests": "—",
+      "note": ""
+    },
+    "I31": {
+      "module": "Wiederholung & Abgleich",
+      "status": "umgesetzt",
+      "impl": "Job-Queue, externe Referenzen",
+      "tests": "lead-followups.test.ts, publishing.test.ts",
+      "note": ""
+    },
+    "I32": {
+      "module": "Benachrichtigungen",
+      "status": "teilweise",
+      "impl": "notify()",
+      "tests": "—",
+      "note": ""
+    },
+    "I33-I34": {
+      "module": "API-Zugang & Webhooks",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "I35": {
+      "module": "Aktivitätsprotokoll",
+      "status": "umgesetzt",
+      "impl": "integrationLogs",
+      "tests": "—",
+      "note": ""
+    },
+    "I36": {
+      "module": "Growth AI Optimierung",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "I37-I38": {
+      "module": "Rollen & Geheimnisse",
+      "status": "umgesetzt",
+      "impl": "Leserechte fail-closed, AES-GCM",
+      "tests": "settings-api.test.ts",
+      "note": ""
+    },
+    "I39": {
+      "module": "Adapter-Architektur",
+      "status": "umgesetzt",
+      "impl": "packages/integrations",
+      "tests": "alle Tests",
+      "note": ""
+    },
+    "I40": {
+      "module": "Abnahme & Trennung",
+      "status": "teilweise",
+      "impl": "—",
+      "tests": "settings-api.test.ts",
+      "note": ""
+    },
+    "AI01-AI03": {
+      "module": "KI-Gateway",
+      "status": "teilweise",
+      "impl": "core/ai/gateway.ts",
+      "tests": "creatives.test.ts",
+      "note": "Routing, Kostenlimit, Protokoll; Live mit Zugängen"
+    },
+    "AI04": {
+      "module": "Zugänge",
+      "status": "blockiert",
+      "impl": "—",
+      "tests": "—",
+      "note": "OpenAI/Anthropic-Schlüssel"
+    },
+    "API07-API08": {
+      "module": "E-Mail",
+      "status": "simuliert",
+      "impl": "email/send.ts",
+      "tests": "auth-api.test.ts",
+      "note": "Resend-Adapter; Dev-Outbox"
+    },
+    "API12": {
+      "module": "Datenhaltung",
+      "status": "teilweise",
+      "impl": "Postgres/RLS",
+      "tests": "foundation.test.ts",
+      "note": ""
+    },
+    "API14": {
+      "module": "Jobs",
+      "status": "umgesetzt",
+      "impl": "core/jobs.ts",
+      "tests": "foundation.test.ts",
+      "note": ""
+    },
+    "API19-API20": {
+      "module": "Zugänge",
+      "status": "dokumentiert",
+      "impl": "docs/ZUGAENGE.md",
+      "tests": "—",
+      "note": ""
+    },
+    "T01-T03": {
+      "module": "Freigabeplan",
+      "status": "blockiert",
+      "impl": "—",
+      "tests": "—",
+      "note": "Produktive Plattformtests stehen aus"
+    }
   }
 }
