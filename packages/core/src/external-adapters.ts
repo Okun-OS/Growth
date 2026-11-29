@@ -5,6 +5,7 @@
  */
 import {
   CloudflareDomains,
+  MetaGraphLeadRetrieval,
   SandboxAdsPublisher,
   SandboxAdsWorld,
   sandboxAdsWorld,
@@ -20,6 +21,7 @@ import {
   type CalendarProvider,
   type CrmProvider,
   type DomainProvider,
+  type MetaLeadRetrieval,
   type PaymentsProvider,
   type SandboxAdsScenario,
   type WhatsAppProvider,
@@ -28,6 +30,8 @@ import { resolveFromRoot, type AppConfig } from './config.js';
 
 export interface ExternalAdapters {
   ads: Record<'meta' | 'google', { live?: AdsPublisher; sandbox: AdsPublisher }>;
+  /** Abruf nativer Meta-Leads nach Webhook (nur live; Testmodus erzeugt Leads über die Simulation) */
+  metaLeads?: MetaLeadRetrieval;
   payments: PaymentsProvider;
   whatsapp: { live?: WhatsAppProvider; sandbox: SandboxWhatsApp };
   calendar: { live: Partial<Record<'google_calendar' | 'microsoft_calendar' | 'calcom', CalendarProvider>>; sandbox: SandboxCalendar };
@@ -59,6 +63,7 @@ export function createExternalAdapters(config: AppConfig): ExternalAdapters {
       meta: { sandbox: new SandboxAdsPublisher('meta', scenarioOf, world) },
       google: { sandbox: new SandboxAdsPublisher('google', scenarioOf, world) },
     },
+    ...(config.META_APP_ID && config.META_APP_SECRET && config.META_GRAPH_VERSION ? { metaLeads: new MetaGraphLeadRetrieval(config.META_GRAPH_VERSION) } : {}),
     payments,
     whatsapp: {
       ...(config.META_APP_ID && config.META_GRAPH_VERSION ? { live: new WhatsAppCloudApi(config.META_GRAPH_VERSION) } : {}),

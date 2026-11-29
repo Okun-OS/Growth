@@ -8,6 +8,7 @@ import { registerQueryRoutes } from './app-queries.js';
 import { registerAiRoutes } from './ai.js';
 import { registerSandboxRoutes } from './sandbox.js';
 import { registerPublicFormRoutes } from './public-forms.js';
+import { registerWebhookRoutes } from './webhooks.js';
 
 export async function registerAppRoutes(app: FastifyInstance, deps: CoreDeps) {
   await registerNotificationRoutes(app, deps);
@@ -15,4 +16,5 @@ export async function registerAppRoutes(app: FastifyInstance, deps: CoreDeps) {
   await registerAiRoutes(app, deps);
   await registerSandboxRoutes(app, deps);
   await registerPublicFormRoutes(app, deps);
+  await registerWebhookRoutes(app, deps);
 }

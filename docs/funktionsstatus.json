@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-29",
+  "updated": "2026-11-30",
   "items": {
     "D01-D04": {
       "module": "Web-Shell",
@@ -662,9 +662,9 @@
     "LC33": {
       "module": "Automatischer Lead-Eingang",
       "status": "teilweise",
-      "impl": "ingestLead",
-      "tests": "core-chain.test.ts",
-      "note": "Webhooks Meta/Google und OKUN-Formulare in Arbeit"
+      "impl": "ingestLead, lead-webhooks.ts, submitPublicForm",
+      "tests": "core-chain.test.ts, lead-webhooks.test.ts, forms.test.ts",
+      "note": "OKUN-Formulare live; Meta/Google-Webhooks implementiert, mit echten Konten noch nicht getestet"
     },
     "LC34": {
       "module": "Dubletten & Identität",
@@ -1148,6 +1148,146 @@
       "impl": "—",
       "tests": "—",
       "note": "Produktive Plattformtests stehen aus"
+    },
+    "F01": {
+      "module": "Leadformular & Quiz",
+      "status": "umgesetzt",
+      "impl": "CampaignSetupPage (Conversion-Weg je Plattform), form.useAsDestination",
+      "tests": "forms.test.ts",
+      "note": "Meta-/Google-nativ, externe URL, OKUN-Webformular; Landingpage folgt mit L-Modul"
+    },
+    "F02": {
+      "module": "Leadformular & Quiz",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/campaigns/forms/BuilderTab.tsx, packages/shared/src/forms.ts",
+      "tests": "forms.test.ts, Playwright",
+      "note": "Titel, Einstieg, Bild, Kontaktfelder, Fragen, Optionen, Reihenfolge, Pflichtfelder, Datenschutzlink, Abschluss, CTA"
+    },
+    "F03": {
+      "module": "Leadformular & Quiz",
+      "status": "umgesetzt",
+      "impl": "shared/forms.ts (Pfade, Scoring), LogicTab.tsx, FormPreview.tsx",
+      "tests": "forms.test.ts",
+      "note": "Mehrstufig, Verzweigungen, Punkte, Vorschau mobil/desktop, Testeinreichung, Versionen"
+    },
+    "F04": {
+      "module": "Leadformular & Quiz",
+      "status": "teilweise",
+      "impl": "lead-webhooks.ts, forms.ts (submitPublicForm), ingestLead",
+      "tests": "lead-webhooks.test.ts, forms.test.ts",
+      "note": "Webhooks Meta/Google, Dubletten, Zuordnung Kanal/Anzeige/Version, Einwilligung + separates WhatsApp-Opt-in; Live-Abruf bei Meta ungetestet (App Review offen)"
+    },
+    "F05-F07": {
+      "module": "Conversion-Strategie",
+      "status": "teilweise",
+      "impl": "Strategie (conversionRecommendation), CampaignSetupPage",
+      "tests": "core-chain.test.ts",
+      "note": "Empfehlung je Plattform mit Gründen/Risiken aus der Strategie; Lernen aus realen Ergebnissen (F07) folgt mit Optimization Engine"
+    },
+    "F08-F09": {
+      "module": "Formular-Workspace",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/campaigns/forms/FormBuilderPage.tsx",
+      "tests": "Playwright (shots6)",
+      "note": "Brotkrumen, Rückkehr, Autosave beim Verlassen; Kennzahlen nur gemessen (30 Tage, ohne Tests)"
+    },
+    "F10-F14": {
+      "module": "Formular-Workspace",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/campaigns/forms/BuilderTab, TemplatesTab, LogicTab, DesignTab, FormSettingsTab",
+      "tests": "forms.test.ts, Playwright",
+      "note": "Builder, Vorlagen (Start + eigene), Logik & Scoring, Design & Branding, Einstellungen"
+    },
+    "F15": {
+      "module": "Formular mit Growth AI",
+      "status": "teilweise",
+      "impl": "BuilderTab startAi → Growth AI (Kontext forms), Aktionen form.*",
+      "tests": "forms.test.ts (KI-Aktionen)",
+      "note": "Echte Entwürfe nur mit verbundenem Sprachmodell; ohne Schlüssel Testmodus"
+    },
+    "F16-F20": {
+      "module": "Fragen & Ablauf",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/campaigns/forms/BuilderTab.tsx, model.ts",
+      "tests": "forms.test.ts",
+      "note": "Formulartypen, Schritte verwalten, Einstieg, Frageneditor, Antwortoptionen; abhängige Regeln werden beim Löschen angepasst (mit Rückfrage)"
+    },
+    "F21": {
+      "module": "Fragen mit KI",
+      "status": "teilweise",
+      "impl": "form.suggestQuestions",
+      "tests": "forms.test.ts",
+      "note": "Vorschläge mit begründeten Punkten, sensible Fragen gefiltert; ohne Sprachmodell gekennzeichnete Testmodus-Beispiele"
+    },
+    "F22-F24": {
+      "module": "Logik & Scoring",
+      "status": "umgesetzt",
+      "impl": "shared/forms.ts (validateFormDefinition, formPath, resolveEnding), LogicTab.tsx",
+      "tests": "forms.test.ts",
+      "note": "Wenn/Dann, keine Schleifen, kein Überspringen der Kontaktdaten, Schwelle, alternative Endseiten; Bewertung serverseitig"
+    },
+    "F25-F26": {
+      "module": "Branding & Vorschau",
+      "status": "umgesetzt",
+      "impl": "packages/renderer (Formularseite), DesignTab.tsx, FormPreview.tsx",
+      "tests": "public-forms-api.test.ts, Playwright",
+      "note": "Responsiv, barrierearm, kontraststarke Button-Schrift, Vorschau mit identischem Renderer"
+    },
+    "F27": {
+      "module": "Autosave & Versionen",
+      "status": "umgesetzt",
+      "impl": "FormBuilderPage.tsx (Verlauf, Revisionsschutz), form.restoreVersion/duplicate/rename/archive",
+      "tests": "forms.test.ts, Playwright",
+      "note": "Undo/Redo, Konflikterkennung, ungenutzte Entwürfe löschbar"
+    },
+    "F28": {
+      "module": "Kompatibilitätsprüfung",
+      "status": "teilweise",
+      "impl": "validateFormDefinition, validateAd/Preflight",
+      "tests": "forms.test.ts, publishing.test.ts",
+      "note": "Webformular vollständig; native Plattformgrenzen über den nativen Formulareditor (max. 3 Fragen)"
+    },
+    "F29-F30": {
+      "module": "Veröffentlichung",
+      "status": "teilweise",
+      "impl": "form.publishWeb, /p/f/:id (public-forms.ts), Publishing Engine (native)",
+      "tests": "forms.test.ts, public-forms-api.test.ts, publishing.test.ts",
+      "note": "OKUN-Webformular live; native Meta/Google-Formulare nur im Testmodus (Live-Adapter blockiert)"
+    },
+    "F31": {
+      "module": "Lead-Eingang",
+      "status": "teilweise",
+      "impl": "lead-webhooks.ts, routes/webhooks.ts, submitPublicForm",
+      "tests": "lead-webhooks.test.ts, forms.test.ts",
+      "note": "Meta-Signatur + Abruf im Worker, Google-Schlüssel je Verbindung, Replay-Schutz; Live-Test mit echten Konten offen"
+    },
+    "F32": {
+      "module": "Formular-Performance",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/campaigns/forms/PerformanceView.tsx, formStats",
+      "tests": "forms.test.ts",
+      "note": "Aufrufe/Starts/Abschlüsse, Abbruch je Schritt, qualifizierte Leads; Kosten nur auf Kampagnenebene"
+    },
+    "F33-F34": {
+      "module": "Optimierung",
+      "status": "offen",
+      "impl": "",
+      "tests": "",
+      "note": "Folgt mit Growth Autopilot / Optimization Engine"
+    },
+    "F35": {
+      "module": "Growth AI",
+      "status": "umgesetzt",
+      "impl": "form.* Aktionen im Aktionsregister (aiExposed), Veröffentlichung nur durch Menschen",
+      "tests": "forms.test.ts",
+      "note": "Gleiche API wie UI, echte IDs; KI darf nicht veröffentlichen"
+    },
+    "F36": {
+      "module": "Sicherheit",
+      "status": "umgesetzt",
+      "impl": "RLS, signierte Render-Token, Honeypot, Mindestausfüllzeit, Rate-Limits, CSP, Testleads nie abrechenbar",
+      "tests": "forms.test.ts, public-forms-api.test.ts",
+      "note": "Kein CAPTCHA-Dienst (offener Punkt); API-Pilot mit echten Konten offen"
     }
   }
 }

@@ -17,9 +17,10 @@ import { adActions } from '../modules/ads.js';
 import { publishingActions } from '../modules/publishing.js';
 import { creativeActions } from '../modules/creatives.js';
 import { formActions } from '../modules/forms.js';
+import { leadWebhookActions } from '../modules/lead-webhooks.js';
 
 export function buildRegistry(): ActionRegistry {
   const registry = new ActionRegistry();
-  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...extraActions());
+  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...extraActions());
   return registry;
 }

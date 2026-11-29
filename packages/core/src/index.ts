@@ -35,3 +35,4 @@ export * from './modules/ads.js';
 export * from './modules/publishing.js';
 export * from './modules/creatives.js';
 export * from './modules/forms.js';
+export * from './modules/lead-webhooks.js';

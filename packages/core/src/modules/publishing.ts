@@ -43,6 +43,7 @@ import { registerJobHandlers } from '../worker/handlers.js';
 import { notify } from './notifications.js';
 import { evaluateCampaign } from './campaigns.js';
 import { nativeFormFor, validateAd, type AdIssue } from './ads.js';
+import { trackingCampaignTag } from './leads.js';
 
 const NAME: Record<Platform, string> = { meta: 'Meta', google: 'Google' };
 
@@ -159,7 +160,7 @@ export async function preflightCampaign(deps: CoreDeps, tx: Tx, campaignId: stri
       else if (!f.draft.settings.privacyUrl) issues.push({ code: 'privacy_url', severity: 'blocker', message: 'Für das Leadformular fehlt die Datenschutz-URL.', fixPath: `/campaigns/${c.id}/ads#leadformular` });
     }
     if (acc && adRows.length && publisherFor(deps, platform, acc.conn.mode)) {
-      const steps = buildSteps(platform, c, list, await nativeFormFor(tx, c.id), budgetCents ?? 0, null);
+      const steps = buildSteps(platform, c, list, await nativeFormFor(tx, c.id), budgetCents ?? 0, null, { pagesBaseUrl: deps.config.PAGES_BASE_URL });
       const adapterIssues = await publisherFor(deps, platform, acc.conn.mode)!.preflight(adsContext(acc, deps), steps);
       issues.push(...adapterIssues);
     }
@@ -186,8 +187,36 @@ function label(c: CampaignRow, platform: Platform, key: string) {
   return `okun-${c.id.slice(0, 8)}-${platform}-${key}`;
 }
 
+/**
+ * Ziel-URL mit Zuordnungsparametern (F04): Bei von OKUN gehosteten Formularen/Seiten werden Anzeigen-ID (oa)
+ * und UTM-Kennung angehängt – Grundlage des Herkunftsnachweises für die Abrechnung (S. 99–101).
+ * Externe Websites bleiben unverändert (deren Tracking verantwortet der Kunde; Klick-IDs setzt die Plattform).
+ */
+export function trackedDestination(url: string | null, opts: { pagesBaseUrl?: string; platform: Platform; campaignId: string; adId: string }): string | null {
+  if (!url || !opts.pagesBaseUrl) return url;
+  let parsed: URL;
+  let pages: URL;
+  try {
+    parsed = new URL(url);
+    pages = new URL(opts.pagesBaseUrl);
+  } catch {
+    return url;
+  }
+  if (parsed.origin !== pages.origin || !parsed.pathname.startsWith(pages.pathname.replace(/\/$/, ''))) return url;
+  const set = (k: string, v: string) => {
+    if (!parsed.searchParams.has(k)) parsed.searchParams.set(k, v);
+  };
+  set('utm_source', opts.platform === 'meta' ? 'meta' : 'google');
+  set('utm_medium', 'paid');
+  set('utm_campaign', `${trackingCampaignTag(opts.campaignId)}-${opts.platform}`);
+  set('utm_content', opts.adId.slice(0, 8));
+  parsed.searchParams.set('oa', opts.adId);
+  return parsed.toString();
+}
+
 /** Zerlegt die Veröffentlichung in idempotente Schritte (P02/P31). */
-export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], form: FormRow | null, budgetCents: number, creativeAssets: Record<string, string> | null): PublishStepSpec[] {
+export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], form: FormRow | null, budgetCents: number, creativeAssets: Record<string, string> | null, opts: { pagesBaseUrl?: string } = {}): PublishStepSpec[] {
+  const dest = (a: AdRow) => trackedDestination(a.destinationUrl, { pagesBaseUrl: opts.pagesBaseUrl, platform, campaignId: c.id, adId: a.id });
   const steps: PublishStepSpec[] = [];
   const budget = { type: c.budgetType ?? 'daily', amountCents: budgetCents, start: c.startDate, end: c.endDate };
   const geo = c.audience?.regions ?? [];
@@ -200,7 +229,7 @@ export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], fo
       const r = `${a.id.slice(0, 8)}-r${a.revision}`;
       const versionId = a.creativeVersionIds[0];
       steps.push({ key: `image_asset:${a.id}:r${a.revision}`, kind: 'image_asset', idempotencyLabel: label(c, platform, `img-${r}`), payload: { creativeVersionId: versionId ?? null, assetId: versionId ? (creativeAssets?.[versionId] ?? null) : null }, dependsOn: [] });
-      steps.push({ key: `creative:${a.id}:r${a.revision}`, kind: 'creative', idempotencyLabel: label(c, platform, `cr-${r}`), payload: { content: a.content, destination: a.destination, destinationUrl: a.destinationUrl }, dependsOn: [`image_asset:${a.id}:r${a.revision}`, ...(native && form ? ['lead_form'] : [])] });
+      steps.push({ key: `creative:${a.id}:r${a.revision}`, kind: 'creative', idempotencyLabel: label(c, platform, `cr-${r}`), payload: { content: a.content, destination: a.destination, destinationUrl: dest(a) }, dependsOn: [`image_asset:${a.id}:r${a.revision}`, ...(native && form ? ['lead_form'] : [])] });
       steps.push({ key: `ad:${a.id}:r${a.revision}`, kind: 'ad', idempotencyLabel: label(c, platform, `ad-${r}`), payload: { name: a.name, status: 'ACTIVE' }, dependsOn: ['adset', `creative:${a.id}:r${a.revision}`] });
     }
   } else {
@@ -210,7 +239,7 @@ export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], fo
     for (const a of list) {
       const r = `${a.id.slice(0, 8)}-r${a.revision}`;
       steps.push({ key: `keywords:${a.id}:r${a.revision}`, kind: 'keywords', idempotencyLabel: label(c, platform, `kw-${r}`), payload: { keywords: a.content.keywords, negativeKeywords: a.content.negativeKeywords }, dependsOn: ['ad_group'] });
-      steps.push({ key: `ad:${a.id}:r${a.revision}`, kind: 'responsive_search_ad', idempotencyLabel: label(c, platform, `rsa-${r}`), payload: { headlines: a.content.headlines, descriptions: a.content.descriptions, finalUrl: a.destinationUrl }, dependsOn: ['ad_group'] });
+      steps.push({ key: `ad:${a.id}:r${a.revision}`, kind: 'responsive_search_ad', idempotencyLabel: label(c, platform, `rsa-${r}`), payload: { headlines: a.content.headlines, descriptions: a.content.descriptions, finalUrl: dest(a) }, dependsOn: ['ad_group'] });
     }
   }
   steps.push({ key: 'activate', kind: 'activate', idempotencyLabel: label(c, platform, `activate-${list.map((a) => `${a.id.slice(0, 4)}r${a.revision}`).join('')}`), payload: {}, dependsOn: ['campaign'] });
@@ -472,7 +501,7 @@ export async function runPublishJob(deps: CoreDeps, tenantId: string, publishJob
     return { failed: 'not_configured' };
   }
   const ctxA = adsContext(acc, deps);
-  const specs = buildSteps(job.platform, c, list, form, row?.budgetCents ?? 0, assets);
+  const specs = buildSteps(job.platform, c, list, form, row?.budgetCents ?? 0, assets, { pagesBaseUrl: deps.config.PAGES_BASE_URL });
   // Bereits bestehende Plattformobjekte (frühere Veröffentlichungen) nicht erneut anlegen
   const refs: Record<string, string> = { ...(row?.externalIds ?? {}) };
   const previous = new Map(job.steps.map((s) => [s.key, s]));

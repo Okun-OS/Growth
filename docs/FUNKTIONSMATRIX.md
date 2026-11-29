@@ -1,6 +1,6 @@
 # Funktionsmatrix OKUN Growth
 
-Automatisch erzeugt aus dem Textauszug des Masterkonzepts V0.25 und `docs/funktionsstatus.json` (`pnpm matrix`). Stand: 2026-11-29.
+Automatisch erzeugt aus dem Textauszug des Masterkonzepts V0.25 und `docs/funktionsstatus.json` (`pnpm matrix`). Stand: 2026-11-30.
 
 **Statuslegende:** ✅ umgesetzt (Daten, Logik, UI bzw. API und Tests vorhanden) · 🟡 teilweise (Kern vorhanden, Lücken in „Hinweis“) · 🧪 Testadapter (vollständige Kette, externe Anbindung nur simuliert bzw. ohne Live-Zugang) · ⛔ blockiert (externer Zugang/Entscheidung fehlt) · 📄 dokumentiert (Prozess-/Freigabepunkt, keine Software) · ⬜ offen (noch nicht umgesetzt).
 
@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 189 · 🟡 teilweise: 80 · 🧪 Testadapter: 18 · ⬜ offen: 244 · ⛔ blockiert: 13 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 213 · 🟡 teilweise: 90 · 🧪 Testadapter: 18 · ⬜ offen: 210 · ⛔ blockiert: 13 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -18,7 +18,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Kampagnenerstellung (S. 28–33) | 24 | ✅ umgesetzt: 18 · 🧪 Testadapter: 2 · 🟡 teilweise: 4 |
 | Kampagnenplattform, Anzeigenmanager & Publishing (S. 34–35, 64–70) | 40 | ✅ umgesetzt: 13 · 🧪 Testadapter: 6 · ⬜ offen: 10 · ⛔ blockiert: 2 · 📄 dokumentiert: 1 · 🟡 teilweise: 8 |
 | Creative Studio (S. 36, 41–47) | 40 | ✅ umgesetzt: 16 · 🧪 Testadapter: 1 · 🟡 teilweise: 17 · ⬜ offen: 6 |
-| Leadformular- & Quiz-Builder (S. 37, 48–54) | 36 | ⬜ offen: 36 |
+| Leadformular- & Quiz-Builder (S. 37, 48–54) | 36 | ✅ umgesetzt: 24 · 🟡 teilweise: 10 · ⬜ offen: 2 |
 | KI-Landingpage-Builder (S. 38, 55–61) | 40 | ⬜ offen: 40 |
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ⬜ offen: 12 |
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
@@ -243,42 +243,42 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 | ID | Funktion | Seite(n) | Modul | Status | Umsetzung | Tests | Hinweis |
 |---|---|---|---|---|---|---|---|
-| F01 | Conversion-Ort | 37 |  | ⬜ offen |  |  |  |
-| F02 | Formular-Builder | 37 |  | ⬜ offen |  |  |  |
-| F03 | Quiz und Qualifizierung | 37 |  | ⬜ offen |  |  |  |
-| F04 | Daten und Tracking | 37 |  | ⬜ offen |  |  |  |
-| F05 | Conversion-Empfehlung | 49 |  | ⬜ offen |  |  |  |
-| F06 | Weg wählen oder vergleichen | 49 |  | ⬜ offen |  |  |  |
-| F07 | Lernen aus realen Ergebnissen | 49 |  | ⬜ offen |  |  |  |
-| F08 | Breadcrumb und Rückkehr | 50 |  | ⬜ offen |  |  |  |
-| F09 | Kennzahlen und Performance | 50 |  | ⬜ offen |  |  |  |
-| F10 | Builder | 50 |  | ⬜ offen |  |  |  |
-| F11 | Vorlagen | 50 |  | ⬜ offen |  |  |  |
-| F12 | Logik & Scoring | 50 |  | ⬜ offen |  |  |  |
-| F13 | Design & Branding | 50 |  | ⬜ offen |  |  |  |
-| F14 | Einstellungen | 50 |  | ⬜ offen |  |  |  |
-| F15 | Formular mit Growth AI erstellen | 50 |  | ⬜ offen |  |  |  |
-| F16 | Formulartyp | 51 |  | ⬜ offen |  |  |  |
-| F17 | Schritte verwalten | 51 |  | ⬜ offen |  |  |  |
-| F18 | Einstieg bearbeiten | 51 |  | ⬜ offen |  |  |  |
-| F19 | Frageneditor | 51 |  | ⬜ offen |  |  |  |
-| F20 | Antwortoptionen | 51 |  | ⬜ offen |  |  |  |
-| F21 | Fragen mit KI generieren | 51 |  | ⬜ offen |  |  |  |
-| F22 | Wenn/Dann-Regeln | 52 |  | ⬜ offen |  |  |  |
-| F23 | Lead-Scoring | 52 |  | ⬜ offen |  |  |  |
-| F24 | Qualifizierungswege | 52 |  | ⬜ offen |  |  |  |
-| F25 | Branding und Abschluss | 52 |  | ⬜ offen |  |  |  |
-| F26 | Live-Vorschau | 52 |  | ⬜ offen |  |  |  |
-| F27 | Autosave, Undo/Redo und Versionen | 53 |  | ⬜ offen |  |  |  |
-| F28 | Kompatibilitätsprüfung | 53 |  | ⬜ offen |  |  |  |
-| F29 | Native Veröffentlichung | 53 |  | ⬜ offen |  |  |  |
-| F30 | Status und Änderungsregeln | 53 |  | ⬜ offen |  |  |  |
-| F31 | Lead-Eingang und Zuordnung | 53 |  | ⬜ offen |  |  |  |
-| F32 | Formular-Performance | 53 |  | ⬜ offen |  |  |  |
-| F33 | Conversion-Weg überwachen | 54 |  | ⬜ offen |  |  |  |
-| F34 | Kontrollierte Tests | 54 |  | ⬜ offen |  |  |  |
-| F35 | Growth AI als Aktionsschnittstelle | 54 |  | ⬜ offen |  |  |  |
-| F36 | Sicherheit und Abnahme | 54 |  | ⬜ offen |  |  |  |
+| F01 | Conversion-Ort | 37 | Leadformular & Quiz | ✅ umgesetzt | CampaignSetupPage (Conversion-Weg je Plattform), form.useAsDestination | forms.test.ts | Meta-/Google-nativ, externe URL, OKUN-Webformular; Landingpage folgt mit L-Modul |
+| F02 | Formular-Builder | 37 | Leadformular & Quiz | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/BuilderTab.tsx, packages/shared/src/forms.ts | forms.test.ts, Playwright | Titel, Einstieg, Bild, Kontaktfelder, Fragen, Optionen, Reihenfolge, Pflichtfelder, Datenschutzlink, Abschluss, CTA |
+| F03 | Quiz und Qualifizierung | 37 | Leadformular & Quiz | ✅ umgesetzt | shared/forms.ts (Pfade, Scoring), LogicTab.tsx, FormPreview.tsx | forms.test.ts | Mehrstufig, Verzweigungen, Punkte, Vorschau mobil/desktop, Testeinreichung, Versionen |
+| F04 | Daten und Tracking | 37 | Leadformular & Quiz | 🟡 teilweise | lead-webhooks.ts, forms.ts (submitPublicForm), ingestLead | lead-webhooks.test.ts, forms.test.ts | Webhooks Meta/Google, Dubletten, Zuordnung Kanal/Anzeige/Version, Einwilligung + separates WhatsApp-Opt-in; Live-Abruf bei Meta ungetestet (App Review offen) |
+| F05 | Conversion-Empfehlung | 49 | Conversion-Strategie | 🟡 teilweise | Strategie (conversionRecommendation), CampaignSetupPage | core-chain.test.ts | Empfehlung je Plattform mit Gründen/Risiken aus der Strategie; Lernen aus realen Ergebnissen (F07) folgt mit Optimization Engine |
+| F06 | Weg wählen oder vergleichen | 49 | Conversion-Strategie | 🟡 teilweise | Strategie (conversionRecommendation), CampaignSetupPage | core-chain.test.ts | Empfehlung je Plattform mit Gründen/Risiken aus der Strategie; Lernen aus realen Ergebnissen (F07) folgt mit Optimization Engine |
+| F07 | Lernen aus realen Ergebnissen | 49 | Conversion-Strategie | 🟡 teilweise | Strategie (conversionRecommendation), CampaignSetupPage | core-chain.test.ts | Empfehlung je Plattform mit Gründen/Risiken aus der Strategie; Lernen aus realen Ergebnissen (F07) folgt mit Optimization Engine |
+| F08 | Breadcrumb und Rückkehr | 50 | Formular-Workspace | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/FormBuilderPage.tsx | Playwright (shots6) | Brotkrumen, Rückkehr, Autosave beim Verlassen; Kennzahlen nur gemessen (30 Tage, ohne Tests) |
+| F09 | Kennzahlen und Performance | 50 | Formular-Workspace | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/FormBuilderPage.tsx | Playwright (shots6) | Brotkrumen, Rückkehr, Autosave beim Verlassen; Kennzahlen nur gemessen (30 Tage, ohne Tests) |
+| F10 | Builder | 50 | Formular-Workspace | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/BuilderTab, TemplatesTab, LogicTab, DesignTab, FormSettingsTab | forms.test.ts, Playwright | Builder, Vorlagen (Start + eigene), Logik & Scoring, Design & Branding, Einstellungen |
+| F11 | Vorlagen | 50 | Formular-Workspace | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/BuilderTab, TemplatesTab, LogicTab, DesignTab, FormSettingsTab | forms.test.ts, Playwright | Builder, Vorlagen (Start + eigene), Logik & Scoring, Design & Branding, Einstellungen |
+| F12 | Logik & Scoring | 50 | Formular-Workspace | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/BuilderTab, TemplatesTab, LogicTab, DesignTab, FormSettingsTab | forms.test.ts, Playwright | Builder, Vorlagen (Start + eigene), Logik & Scoring, Design & Branding, Einstellungen |
+| F13 | Design & Branding | 50 | Formular-Workspace | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/BuilderTab, TemplatesTab, LogicTab, DesignTab, FormSettingsTab | forms.test.ts, Playwright | Builder, Vorlagen (Start + eigene), Logik & Scoring, Design & Branding, Einstellungen |
+| F14 | Einstellungen | 50 | Formular-Workspace | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/BuilderTab, TemplatesTab, LogicTab, DesignTab, FormSettingsTab | forms.test.ts, Playwright | Builder, Vorlagen (Start + eigene), Logik & Scoring, Design & Branding, Einstellungen |
+| F15 | Formular mit Growth AI erstellen | 50 | Formular mit Growth AI | 🟡 teilweise | BuilderTab startAi → Growth AI (Kontext forms), Aktionen form.* | forms.test.ts (KI-Aktionen) | Echte Entwürfe nur mit verbundenem Sprachmodell; ohne Schlüssel Testmodus |
+| F16 | Formulartyp | 51 | Fragen & Ablauf | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/BuilderTab.tsx, model.ts | forms.test.ts | Formulartypen, Schritte verwalten, Einstieg, Frageneditor, Antwortoptionen; abhängige Regeln werden beim Löschen angepasst (mit Rückfrage) |
+| F17 | Schritte verwalten | 51 | Fragen & Ablauf | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/BuilderTab.tsx, model.ts | forms.test.ts | Formulartypen, Schritte verwalten, Einstieg, Frageneditor, Antwortoptionen; abhängige Regeln werden beim Löschen angepasst (mit Rückfrage) |
+| F18 | Einstieg bearbeiten | 51 | Fragen & Ablauf | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/BuilderTab.tsx, model.ts | forms.test.ts | Formulartypen, Schritte verwalten, Einstieg, Frageneditor, Antwortoptionen; abhängige Regeln werden beim Löschen angepasst (mit Rückfrage) |
+| F19 | Frageneditor | 51 | Fragen & Ablauf | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/BuilderTab.tsx, model.ts | forms.test.ts | Formulartypen, Schritte verwalten, Einstieg, Frageneditor, Antwortoptionen; abhängige Regeln werden beim Löschen angepasst (mit Rückfrage) |
+| F20 | Antwortoptionen | 51 | Fragen & Ablauf | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/BuilderTab.tsx, model.ts | forms.test.ts | Formulartypen, Schritte verwalten, Einstieg, Frageneditor, Antwortoptionen; abhängige Regeln werden beim Löschen angepasst (mit Rückfrage) |
+| F21 | Fragen mit KI generieren | 51 | Fragen mit KI | 🟡 teilweise | form.suggestQuestions | forms.test.ts | Vorschläge mit begründeten Punkten, sensible Fragen gefiltert; ohne Sprachmodell gekennzeichnete Testmodus-Beispiele |
+| F22 | Wenn/Dann-Regeln | 52 | Logik & Scoring | ✅ umgesetzt | shared/forms.ts (validateFormDefinition, formPath, resolveEnding), LogicTab.tsx | forms.test.ts | Wenn/Dann, keine Schleifen, kein Überspringen der Kontaktdaten, Schwelle, alternative Endseiten; Bewertung serverseitig |
+| F23 | Lead-Scoring | 52 | Logik & Scoring | ✅ umgesetzt | shared/forms.ts (validateFormDefinition, formPath, resolveEnding), LogicTab.tsx | forms.test.ts | Wenn/Dann, keine Schleifen, kein Überspringen der Kontaktdaten, Schwelle, alternative Endseiten; Bewertung serverseitig |
+| F24 | Qualifizierungswege | 52 | Logik & Scoring | ✅ umgesetzt | shared/forms.ts (validateFormDefinition, formPath, resolveEnding), LogicTab.tsx | forms.test.ts | Wenn/Dann, keine Schleifen, kein Überspringen der Kontaktdaten, Schwelle, alternative Endseiten; Bewertung serverseitig |
+| F25 | Branding und Abschluss | 52 | Branding & Vorschau | ✅ umgesetzt | packages/renderer (Formularseite), DesignTab.tsx, FormPreview.tsx | public-forms-api.test.ts, Playwright | Responsiv, barrierearm, kontraststarke Button-Schrift, Vorschau mit identischem Renderer |
+| F26 | Live-Vorschau | 52 | Branding & Vorschau | ✅ umgesetzt | packages/renderer (Formularseite), DesignTab.tsx, FormPreview.tsx | public-forms-api.test.ts, Playwright | Responsiv, barrierearm, kontraststarke Button-Schrift, Vorschau mit identischem Renderer |
+| F27 | Autosave, Undo/Redo und Versionen | 53 | Autosave & Versionen | ✅ umgesetzt | FormBuilderPage.tsx (Verlauf, Revisionsschutz), form.restoreVersion/duplicate/rename/archive | forms.test.ts, Playwright | Undo/Redo, Konflikterkennung, ungenutzte Entwürfe löschbar |
+| F28 | Kompatibilitätsprüfung | 53 | Kompatibilitätsprüfung | 🟡 teilweise | validateFormDefinition, validateAd/Preflight | forms.test.ts, publishing.test.ts | Webformular vollständig; native Plattformgrenzen über den nativen Formulareditor (max. 3 Fragen) |
+| F29 | Native Veröffentlichung | 53 | Veröffentlichung | 🟡 teilweise | form.publishWeb, /p/f/:id (public-forms.ts), Publishing Engine (native) | forms.test.ts, public-forms-api.test.ts, publishing.test.ts | OKUN-Webformular live; native Meta/Google-Formulare nur im Testmodus (Live-Adapter blockiert) |
+| F30 | Status und Änderungsregeln | 53 | Veröffentlichung | 🟡 teilweise | form.publishWeb, /p/f/:id (public-forms.ts), Publishing Engine (native) | forms.test.ts, public-forms-api.test.ts, publishing.test.ts | OKUN-Webformular live; native Meta/Google-Formulare nur im Testmodus (Live-Adapter blockiert) |
+| F31 | Lead-Eingang und Zuordnung | 53 | Lead-Eingang | 🟡 teilweise | lead-webhooks.ts, routes/webhooks.ts, submitPublicForm | lead-webhooks.test.ts, forms.test.ts | Meta-Signatur + Abruf im Worker, Google-Schlüssel je Verbindung, Replay-Schutz; Live-Test mit echten Konten offen |
+| F32 | Formular-Performance | 53 | Formular-Performance | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/PerformanceView.tsx, formStats | forms.test.ts | Aufrufe/Starts/Abschlüsse, Abbruch je Schritt, qualifizierte Leads; Kosten nur auf Kampagnenebene |
+| F33 | Conversion-Weg überwachen | 54 | Optimierung | ⬜ offen |  |  | Folgt mit Growth Autopilot / Optimization Engine |
+| F34 | Kontrollierte Tests | 54 | Optimierung | ⬜ offen |  |  | Folgt mit Growth Autopilot / Optimization Engine |
+| F35 | Growth AI als Aktionsschnittstelle | 54 | Growth AI | ✅ umgesetzt | form.* Aktionen im Aktionsregister (aiExposed), Veröffentlichung nur durch Menschen | forms.test.ts | Gleiche API wie UI, echte IDs; KI darf nicht veröffentlichen |
+| F36 | Sicherheit und Abnahme | 54 | Sicherheit | ✅ umgesetzt | RLS, signierte Render-Token, Honeypot, Mindestausfüllzeit, Rate-Limits, CSP, Testleads nie abrechenbar | forms.test.ts, public-forms-api.test.ts | Kein CAPTCHA-Dienst (offener Punkt); API-Pilot mit echten Konten offen |
 
 ## KI-Landingpage-Builder (S. 38, 55–61)
 
@@ -386,7 +386,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | LC30 | Nächster Schritt & Termin | 75 | Termine & WhatsApp-Verlauf | 🟡 teilweise | Anzeige | — | Buchung/Setter-Verlauf mit Setter-Modul |
 | LC31 | WhatsApp-Verlauf | 75 | Termine & WhatsApp-Verlauf | 🟡 teilweise | Anzeige | — | Buchung/Setter-Verlauf mit Setter-Modul |
 | LC32 | Nachricht & Übergabe | 75 | Nachricht & Übergabe | ⬜ offen | — | — |  |
-| LC33 | Automatischer Lead-Eingang | 76 | Automatischer Lead-Eingang | 🟡 teilweise | ingestLead | core-chain.test.ts | Webhooks Meta/Google und OKUN-Formulare in Arbeit |
+| LC33 | Automatischer Lead-Eingang | 76 | Automatischer Lead-Eingang | 🟡 teilweise | ingestLead, lead-webhooks.ts, submitPublicForm | core-chain.test.ts, lead-webhooks.test.ts, forms.test.ts | OKUN-Formulare live; Meta/Google-Webhooks implementiert, mit echten Konten noch nicht getestet |
 | LC34 | Dubletten & Identität | 76 | Dubletten & Identität | ✅ umgesetzt | ingestLead | core-chain.test.ts |  |
 | LC35 | CRM-Synchronisierung | 76 | CRM-Synchronisierung | 🧪 Testadapter | lead-followups.ts | lead-followups.test.ts | Engine mit externen Referenzen; nur Test-CRM |
 | LC36 | Kalender & Conversion-Feedback | 76 | Feedback & Optimierung | ⬜ offen | — | — |  |
