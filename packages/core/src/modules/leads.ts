@@ -6,10 +6,13 @@
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import {
+  ads,
   appointments,
   billingLeadRecords,
   billingSettings,
+  campaignPlatforms,
   campaigns,
+  integrationConnections,
   contactConsents,
   contacts,
   conversations,
@@ -169,10 +172,25 @@ export async function ingestLead(tx: Tx, tenantId: string, input: LeadIngestInpu
   // 4) Kampagne prüfen (nur eigene Kampagnen – RLS)
   let campaignManaged = false;
   let campaignId = input.campaignId ?? null;
+  let adId = input.adId ?? null;
   if (campaignId) {
-    const [camp] = await tx.select({ id: campaigns.id, everPublished: campaigns.everPublished }).from(campaigns).where(eq(campaigns.id, campaignId));
+    const [camp] = await tx.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.id, campaignId));
     if (!camp) campaignId = null;
-    else campaignManaged = camp.everPublished || input.isTest === true;
+    else {
+      // „Über OKUN Growth verwaltete Anzeige“ = über eine Live-Verbindung veröffentlichte Plattformkampagne.
+      // Testveröffentlichungen (Sandbox) begründen nie eine Abrechnung.
+      const [live] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(campaignPlatforms)
+        .innerJoin(integrationConnections, eq(integrationConnections.id, campaignPlatforms.connectionId))
+        .where(and(eq(campaignPlatforms.campaignId, campaignId), isNotNull(campaignPlatforms.externalCampaignId), eq(integrationConnections.mode, 'live')));
+      campaignManaged = (live?.n ?? 0) > 0;
+    }
+  }
+  // Anzeigen-ID nur übernehmen, wenn sie zu dieser Kampagne gehört (keine fremden Zuordnungen)
+  if (adId) {
+    const [ad] = campaignId ? await tx.select({ id: ads.id }).from(ads).where(and(eq(ads.id, adId), eq(ads.campaignId, campaignId))) : [];
+    if (!ad) adId = null;
   }
 
   // 5) Qualifizierung (getrennt von Abrechnung)
@@ -184,7 +202,7 @@ export async function ingestLead(tx: Tx, tenantId: string, input: LeadIngestInpu
       tenantId,
       contactId: c.id,
       campaignId,
-      adId: input.adId ?? null,
+      adId,
       platform: input.platform,
       source: input.source,
       conversionPath: input.conversionPath ?? null,
@@ -246,7 +264,7 @@ export async function ingestLead(tx: Tx, tenantId: string, input: LeadIngestInpu
       attributionEvidence:
         input.source === 'meta_form' ||
         input.source === 'google_form' ||
-        Boolean(input.adId || input.externalAdId) ||
+        Boolean(adId || input.externalAdId) ||
         Object.values(input.clickIds ?? {}).some(Boolean) ||
         Boolean(input.utm?.utm_source),
       isTest: input.isTest ?? false,
@@ -264,7 +282,7 @@ export async function ingestLead(tx: Tx, tenantId: string, input: LeadIngestInpu
       tenantId,
       leadId: l.id,
       campaignId,
-      adId: input.adId ?? null,
+      adId,
       platform: input.platform,
       source: input.source,
       enteredAt: input.submittedAt,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { billingLeadRecords, campaigns, platformMetricsDaily, tariffContracts, withTenant } from '@okun/db';
+import { billingLeadRecords, campaignPlatforms, campaigns, integrationConnections, platformMetricsDaily, tariffContracts, withTenant } from '@okun/db';
 import { resolvePeriod, todayInTimezone } from '@okun/shared';
 import { SandboxPayments } from '@okun/integrations';
 import { computeKpis, decideBilling, ingestLead, runAction, type Actor } from '../src/index.js';
@@ -24,8 +24,13 @@ async function activateTariff(t: Awaited<ReturnType<typeof setup>>, tariff: 'sub
 
 async function publishedCampaign(t: Awaited<ReturnType<typeof setup>>) {
   const c = await t.run<{ campaignId: string }>('campaign.createDraft', { name: 'Neukunden B2B', goalType: 'leads' });
-  // Für Abrechnungstests: Kampagne gilt als über OKUN veröffentlicht
-  await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.update(campaigns).set({ status: 'active', everPublished: true }).where(eq(campaigns.id, c.data.campaignId)));
+  // Für Abrechnungstests: Kampagne gilt als über eine LIVE-Verbindung veröffentlicht (Plattform-ID vorhanden).
+  // Testveröffentlichungen über Sandbox-Verbindungen begründen nie eine Abrechnung (eigener Test unten).
+  await withTenant(deps.db.app, { tenantId: t.tenantId }, async (tx) => {
+    await tx.update(campaigns).set({ status: 'active', everPublished: true, platforms: ['meta'] }).where(eq(campaigns.id, c.data.campaignId));
+    const [conn] = await tx.insert(integrationConnections).values({ tenantId: t.tenantId, provider: 'meta_ads', mode: 'live', status: 'connected', accountLabel: 'Live-Konto (Test-Fixture)', connectedAt: new Date() }).returning();
+    await tx.insert(campaignPlatforms).values({ tenantId: t.tenantId, campaignId: c.data.campaignId, platform: 'meta', connectionId: conn!.id, status: 'active', externalCampaignId: `live_fixture_${c.data.campaignId.slice(0, 8)}` });
+  });
   return c.data.campaignId;
 }
 
@@ -154,6 +159,21 @@ describe('Lead-Eingang & Abrechnung (LC33/LC34, B01–B06)', () => {
         tx.insert(tariffContracts).values({ tenantId: t.tenantId, tariff: 'performance', status: 'active', priceCents: 5000, effectiveFrom: new Date(), termsVersion: 'x', acceptedAt: new Date(), paymentProvider: 'sandbox' }),
       ),
     ).rejects.toThrow();
+  });
+
+  it('Testveröffentlichung (Sandbox) begründet nie eine Abrechnung', async () => {
+    const t = await setup();
+    await activateTariff(t, 'performance');
+    const c = await t.run<{ campaignId: string }>('campaign.createDraft', { name: 'Nur Testmodus', goalType: 'leads' });
+    await withTenant(deps.db.app, { tenantId: t.tenantId }, async (tx) => {
+      await tx.update(campaigns).set({ status: 'active', everPublished: true, platforms: ['meta'] }).where(eq(campaigns.id, c.data.campaignId));
+      const [conn] = await tx.insert(integrationConnections).values({ tenantId: t.tenantId, provider: 'meta_ads', mode: 'sandbox', status: 'connected', accountLabel: 'Testverbindung', connectedAt: new Date() }).returning();
+      await tx.insert(campaignPlatforms).values({ tenantId: t.tenantId, campaignId: c.data.campaignId, platform: 'meta', connectionId: conn!.id, status: 'active', externalCampaignId: 'sbx_meta_campaign_x' });
+    });
+    const res = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) =>
+      ingestLead(tx, t.tenantId, { platform: 'okun', source: 'okun_form', campaignId: c.data.campaignId, submittedAt: new Date(), utm: { utm_source: 'facebook' }, contact: { firstName: 'Echt', lastName: 'Person', email: 'echt.person@example.test' } }),
+    );
+    expect(res.billingStatus).toBe('excluded');
   });
 
   it('Abrechnungsregel: Erreichbarkeit/Bedarf/Termin sind keine Voraussetzung; Spam → Prüfung', () => {
