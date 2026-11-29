@@ -15,9 +15,10 @@ import { teamActions } from '../modules/team.js';
 import { integrationActions } from '../modules/integrations.js';
 import { adActions } from '../modules/ads.js';
 import { publishingActions } from '../modules/publishing.js';
+import { creativeActions } from '../modules/creatives.js';
 
 export function buildRegistry(): ActionRegistry {
   const registry = new ActionRegistry();
-  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...extraActions());
+  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...creativeActions, ...extraActions());
   return registry;
 }

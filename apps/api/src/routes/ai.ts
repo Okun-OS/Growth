@@ -10,10 +10,14 @@ import {
   listConversations,
   readAsset,
   sendMessage,
+  storeGenerated,
   storeUpload,
   transcribeAudio,
   type CoreDeps,
 } from '@okun/core';
+import { sniffMimeType } from '@okun/integrations';
+import { campaigns, withTenant } from '@okun/db';
+import { eq } from 'drizzle-orm';
 import { requireTenant } from '../server.js';
 
 const CONTEXT_TYPES = ['global', 'campaign', 'campaign_creation', 'lead_center', 'setter', 'profile', 'onboarding', 'studio', 'forms', 'pages', 'ads', 'billing', 'integrations'] as const;
@@ -83,6 +87,21 @@ export async function registerAiRoutes(app: FastifyInstance, deps: CoreDeps) {
       }
     }
     if (!fileBuf) throw new AppError('validation', 'Keine Datei empfangen.');
+    // Kampagnenbezug nur zu einer Kampagne des eigenen Unternehmens
+    if (fields.campaignId) {
+      const cid = z.string().uuid().safeParse(fields.campaignId);
+      const exists = cid.success && (await withTenant(deps.db.app, { tenantId: a.tenantId, userId: a.userId }, (tx) => tx.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.id, cid.data)))).length > 0;
+      if (!exists) throw new AppError('validation', 'Unbekannte Kampagne.');
+    }
+    // Im Editor gerenderte Creative-Fassung (S31): nur PNG, als Render-Datei gespeichert
+    if (fields.purpose === 'render') {
+      if (sniffMimeType(fileBuf) !== 'image/png') throw new AppError('validation', 'Gerenderte Creatives müssen als PNG übertragen werden.');
+      if (fileBuf.length > 15 * 1024 * 1024) throw new AppError('validation', 'Die Datei ist zu groß.');
+      const width = fileBuf.readUInt32BE(16);
+      const height = fileBuf.readUInt32BE(20);
+      const row = await storeGenerated(deps, { tenantId: a.tenantId, userId: a.userId }, { buffer: fileBuf, mimeType: 'image/png', campaignId: fields.campaignId || null, width, height, source: 'render' });
+      return { assetId: row.id, name: 'render.png', mimeType: 'image/png', sizeBytes: fileBuf.length };
+    }
     const purpose = z.enum(['unchanged', 'background', 'template', 'style_reference', 'product', 'brand', 'knowledge', 'lead_attachment', 'reference']).catch('unchanged').parse(fields.purpose);
     const row = await storeUpload(deps, { tenantId: a.tenantId, userId: a.userId }, { buffer: fileBuf, filename, declaredMime: declared, purpose: purpose === 'reference' ? 'style_reference' : purpose, campaignId: fields.campaignId || null });
     return { assetId: row.id, name: row.originalFilename, mimeType: row.mimeType, sizeBytes: row.sizeBytes };

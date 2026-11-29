@@ -3,8 +3,12 @@
  * simulierter Vorschau (klar als Simulation gekennzeichnet). Speichern ist nie eine Veröffentlichung.
  */
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
+import { apiGet } from '../../../../app/api';
 import { useActionMutation } from '../../../../app/hooks';
+import { CreativePreview } from '../creatives/CreativePreview';
+import type { CreativeItem } from '../creatives/CreativeEditor';
 import { Badge, Button, Field, Input, Notice, Panel, Textarea } from '../../../../components/ui';
 import { NAME, type AdContent, type AdRow } from './types';
 
@@ -32,13 +36,17 @@ export function AdEditor({ ad, campaignId, platform, onClose, companyName }: { a
   const [content, setContent] = useState<AdContent>(ad?.content ?? empty);
   const [url, setUrl] = useState(ad?.destinationUrl ?? '');
   const [kw, setKw] = useState('');
+  const [versionIds, setVersionIds] = useState<string[]>(ad?.creativeVersionIds ?? []);
+  const studio = useQuery({ queryKey: ['creatives', campaignId], queryFn: () => apiGet<{ creatives: CreativeItem[] }>(`/api/campaigns/${campaignId}/creatives`), enabled: platform === 'meta' });
+  const approved = (studio.data?.creatives ?? []).filter((c) => ['approved', 'active'].includes(c.status) && c.version);
+  const selectedCreative = (studio.data?.creatives ?? []).find((c) => c.version && versionIds.includes(c.version.id)) ?? null;
   const inv = { invalidate: [['publishing', campaignId]] };
   const create = useActionMutation('ad.createDraft', { ...inv, onSuccess: onClose });
   const update = useActionMutation('ad.update', { ...inv, onSuccess: onClose });
   const live = ad?.publishedRevision !== null && ad?.publishedRevision !== undefined;
   const set = (patch: Partial<AdContent>) => setContent((c) => ({ ...c, ...patch }));
   const save = () => {
-    const body = { name, content: { ...content, headlines: content.headlines.map((h) => h.trim()).filter(Boolean), descriptions: content.descriptions.map((d) => d.trim()).filter(Boolean) }, destinationUrl: url.trim() || null };
+    const body = { name, content: { ...content, headlines: content.headlines.map((h) => h.trim()).filter(Boolean), descriptions: content.descriptions.map((d) => d.trim()).filter(Boolean) }, destinationUrl: url.trim() || null, ...(platform === 'meta' ? { creativeVersionIds: versionIds } : {}) };
     if (ad) update.mutate({ adId: ad.id, expectedRevision: ad.revision, ...body });
     else create.mutate({ campaignId, platform, ...body });
   };
@@ -70,7 +78,21 @@ export function AdEditor({ ad, campaignId, platform, onClose, companyName }: { a
                   </select>
                 )}
               </Field>
-              <Notice tone="info">Das Motiv wählst du aus den freigegebenen Creatives dieser Kampagne (Creative Studio).</Notice>
+              <fieldset style={{ border: 0, padding: 0 }}>
+                <legend style={{ fontWeight: 600, marginBottom: 6 }}>Motiv (freigegebene Creatives)</legend>
+                {approved.length === 0 ? (
+                  <Notice tone="info">Noch kein freigegebenes Creative. Erstelle und gib Motive im Creative Studio dieser Kampagne frei.</Notice>
+                ) : (
+                  <div className="row" style={{ flexWrap: 'wrap', gap: 10 }} role="radiogroup" aria-label="Motiv">
+                    {approved.map((c) => (
+                      <button key={c.id} type="button" role="radio" aria-checked={versionIds.includes(c.version!.id)} className="variant-thumb pick-thumb" onClick={() => setVersionIds([c.version!.id])}>
+                        <CreativePreview baseAssetId={c.version!.baseAssetId} renderAssetId={c.version!.renderAssetId} layers={c.version!.layers} format={c.format} preferRender />
+                        <span className="small">{c.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
             </>
           ) : (
             <>
@@ -166,14 +188,14 @@ export function AdEditor({ ad, campaignId, platform, onClose, companyName }: { a
             </Button>
           </div>
         </div>
-        <AdPreview platform={platform} content={content} url={url} companyName={companyName} />
+        <AdPreview platform={platform} content={content} url={url} companyName={companyName} creative={selectedCreative} />
       </div>
     </Panel>
   );
 }
 
 /** P24: Vorschau – solange keine Plattformvorschau verfügbar ist, klar als Simulation gekennzeichnet. */
-export function AdPreview({ platform, content, url, companyName }: { platform: 'meta' | 'google'; content: AdContent; url: string; companyName: string }) {
+export function AdPreview({ platform, content, url, companyName, creative = null }: { platform: 'meta' | 'google'; content: AdContent; url: string; companyName: string; creative?: CreativeItem | null }) {
   const host = (() => {
     try {
       return new URL(url).host;
@@ -196,7 +218,11 @@ export function AdPreview({ platform, content, url, companyName }: { platform: '
             </span>
           </div>
           <p className="preview-meta__text">{content.primaryText || 'Primärtext …'}</p>
-          <div className="preview-meta__image">Motiv aus dem Creative Studio</div>
+          {creative?.version ? (
+            <CreativePreview baseAssetId={creative.version.baseAssetId} renderAssetId={creative.version.renderAssetId} layers={creative.version.layers} format={creative.format} preferRender />
+          ) : (
+            <div className="preview-meta__image">Motiv aus dem Creative Studio</div>
+          )}
           <div className="preview-meta__foot">
             <span>
               <span className="small muted" style={{ display: 'block' }}>

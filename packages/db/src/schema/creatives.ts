@@ -115,6 +115,8 @@ export interface CreativeBrief {
   quality?: 'premium' | 'fast';
   referenceAssetIds: string[];
   negative?: string;
+  /** Beim ersten Lauf erzeugte Konzepte – Wiederholungen nutzen sie erneut (keine doppelten Textkosten) */
+  generated?: { concept: string; rationale: string; headline: string; primaryText: string; description: string; cta: string; hooks: string[]; keywords: string[]; imagePrompt: string }[];
 }
 
 /** Asynchrone Generierungsaufträge mit Teilergebnissen und Retry ohne Doppelabbuchung (S19, S40). */

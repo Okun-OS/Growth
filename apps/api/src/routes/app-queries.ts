@@ -42,6 +42,8 @@ import {
   integrationLog,
   onboardingState,
   publishingOverview,
+  creativeStudio,
+  creativeVersionsOf,
   profileStatus,
   resolveTenantPeriod,
   type CoreDeps,
@@ -65,6 +67,8 @@ const READ_PERMISSIONS: Record<string, Permission> = {
   '/api/campaigns/options': 'campaign:read',
   '/api/campaigns/:id': 'campaign:read',
   '/api/campaigns/:id/publishing': 'campaign:read',
+  '/api/campaigns/:id/creatives': 'campaign:read',
+  '/api/creatives/:id/versions': 'campaign:read',
   '/api/onboarding': 'tenant:read',
   '/api/company': 'profile:read',
   '/api/offers': 'profile:read',
@@ -271,6 +275,16 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
   app.get<{ Params: { id: string } }>('/api/campaigns/:id/publishing', async (req) => {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
     return scoped(deps, req, (tx) => publishingOverview(deps, tx, id));
+  });
+
+  // ------------------------------------------------------------ Creative Studio (S05–S38)
+  app.get<{ Params: { id: string } }>('/api/campaigns/:id/creatives', async (req) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    return scoped(deps, req, (tx) => creativeStudio(deps, tx, id));
+  });
+  app.get<{ Params: { id: string } }>('/api/creatives/:id/versions', async (req) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    return scoped(deps, req, (tx) => creativeVersionsOf(tx, id));
   });
 
   // ------------------------------------------------------------ Onboarding (O14–O16, O37)
