@@ -9,7 +9,6 @@
  *  - Die ZIP-Datei liegt privat im Speicher, ist TENANT_EXPORT_DOWNLOAD_DAYS Tage herunterladbar und wird danach gelöscht.
  *    Jeder Download wird im Audit-Log protokolliert.
  */
-import { strToU8, Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import { and, desc, eq, gt, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { assets, memberships, tenantExports, tenants, users, withTenant, type TenantExportCounts, type Tx } from '@okun/db';
@@ -20,6 +19,7 @@ import type { CoreDeps } from '../deps.js';
 import { notFound, precondition } from '../errors.js';
 import { enqueueJob } from '../jobs.js';
 import { registerJobHandlers } from '../worker/handlers.js';
+import { COMPRESSED_MIME, MIME_EXT, safeFileName, ZipWriter } from '../zip.js';
 import { notify } from './notifications.js';
 
 /** Technische Tabellen ohne Kundeninhalt (Warteschlange, Feature-Steuerung, Exportaufträge selbst). */
@@ -37,47 +37,6 @@ function jsonReplacer(_key: string, value: unknown) {
     return { base64: Buffer.from((value as { data: number[] }).data).toString('base64') };
   }
   return value;
-}
-
-const safeName = (s: string) =>
-  s
-    .normalize('NFC')
-    .replace(/[^\p{L}\p{N}._-]+/gu, '_')
-    .replace(/^[._]+/, '')
-    .slice(0, 80) || 'datei';
-
-/** Streamt Einträge in eine ZIP-Datei im Speicher (Deflate für Text, unverändert für bereits komprimierte Medien). */
-class ZipWriter {
-  private chunks: Uint8Array[] = [];
-  private error: Error | null = null;
-  private zip = new Zip((err, data) => {
-    if (err) this.error = err;
-    else this.chunks.push(data);
-  });
-
-  text(name: string, content: string) {
-    const f = new ZipDeflate(name, { level: 6 });
-    this.zip.add(f);
-    f.push(strToU8(content), true);
-  }
-
-  stream(name: string) {
-    const f = new ZipDeflate(name, { level: 6 });
-    this.zip.add(f);
-    return { push: (s: string) => f.push(strToU8(s)), end: () => f.push(new Uint8Array(0), true) };
-  }
-
-  binary(name: string, data: Uint8Array, compress: boolean) {
-    const f = compress ? new ZipDeflate(name, { level: 6 }) : new ZipPassThrough(name);
-    this.zip.add(f);
-    f.push(data, true);
-  }
-
-  finish(): Buffer {
-    this.zip.end();
-    if (this.error) throw this.error;
-    return Buffer.concat(this.chunks);
-  }
 }
 
 interface TableInfo {
@@ -135,30 +94,12 @@ async function dumpTables(tx: Tx, zip: ZipWriter): Promise<TableInfo[]> {
   return out;
 }
 
-const MIME_EXT: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/svg+xml': 'svg',
-  'application/pdf': 'pdf',
-  'text/plain': 'txt',
-  'text/csv': 'csv',
-  'video/mp4': 'mp4',
-  'audio/mpeg': 'mp3',
-  'audio/mp4': 'm4a',
-  'audio/webm': 'webm',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
-};
-
 /** Dateiname im Export: Asset-ID + bereinigter Originalname, Endung aus dem Dateityp, falls sie fehlt. */
 function exportFileName(id: string, name: string, kind: string, mime: string) {
-  const base = safeName(name || kind);
+  const base = safeFileName(name || kind);
   const ext = MIME_EXT[mime];
   return `dateien/${id}-${ext && !base.toLowerCase().endsWith(`.${ext}`) && !/\.[a-z0-9]{2,4}$/i.test(base) ? `${base}.${ext}` : base}`;
 }
-
-const COMPRESSED_MIME = /^(image\/(png|jpe?g|webp|gif|avif)|video\/|audio\/(mpeg|mp4|aac|ogg|webm)|application\/(zip|pdf))/;
 
 const README = (tenantName: string, createdAt: Date, files: boolean, maxMb: number) => `OKUN Growth – Komplettexport der Unternehmensdaten
 =================================================

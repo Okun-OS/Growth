@@ -748,4 +748,29 @@ registerJobHandlers((deps) => ({
   'creative.generate': async (job) => runCreativeGeneration(deps, String(job.tenantId), String(job.payload.generationJobId)),
 }));
 
-export const creativeActions = [generateCreatives, cancelGeneration, createCreativeFromUpload, saveCreativeVersion, approveCreative, renameCreative, duplicateCreative, archiveCreative, assignCreativesToAds];
+/** S22: Ungenutzte Entwürfe nach Bestätigung löschen – freigegebene, verwendete oder als Master genutzte Creatives nur archivieren. */
+export const deleteCreativeDraft = defineAction({
+  name: 'creative.deleteDraft',
+  title: 'Ungenutzten Creative-Entwurf löschen',
+  description: 'Löscht einen nie freigegebenen und nie in Anzeigen verwendeten Entwurf samt Versionen. Freigegebene, verwendete oder als Master genutzte Creatives bleiben erhalten und werden nur archiviert.',
+  input: z.object({ creativeId: z.uuid(), confirm: z.literal(true) }),
+  permission: 'creative:write',
+  effect: 'internal',
+  aiExposed: false,
+  async handler(ctx, input) {
+    const c = await loadCreative(ctx.tx, input.creativeId);
+    if (!['draft', 'ready', 'failed'].includes(c.status)) throw precondition('Nur nicht freigegebene Entwürfe können gelöscht werden – freigegebene oder verwendete Creatives archivierst du.');
+    const versions = await ctx.tx.select({ id: creativeVersions.id }).from(creativeVersions).where(eq(creativeVersions.creativeId, c.id));
+    const ids = versions.map((v) => v.id);
+    const campaignAds = ids.length ? await ctx.tx.select({ versions: ads.creativeVersionIds }).from(ads).where(eq(ads.campaignId, c.campaignId)) : [];
+    if (campaignAds.some((a) => a.versions.some((v) => ids.includes(v)))) throw precondition('Der Entwurf ist einer Anzeige zugeordnet und bleibt deshalb erhalten. Archiviere ihn stattdessen.');
+    const [variant] = await ctx.tx.select({ id: creatives.id }).from(creatives).where(eq(creatives.masterCreativeId, c.id)).limit(1);
+    if (variant) throw precondition('Von diesem Entwurf gibt es Varianten – archiviere ihn stattdessen, damit die Herkunft nachvollziehbar bleibt.');
+    await ctx.tx.update(creatives).set({ currentVersionId: null }).where(eq(creatives.id, c.id));
+    await ctx.tx.delete(creativeVersions).where(eq(creativeVersions.creativeId, c.id));
+    await ctx.tx.delete(creatives).where(eq(creatives.id, c.id));
+    return { data: { creativeId: c.id }, summary: `Entwurf „${c.name}“ gelöscht` };
+  },
+});
+
+export const creativeActions = [generateCreatives, cancelGeneration, createCreativeFromUpload, saveCreativeVersion, approveCreative, renameCreative, duplicateCreative, archiveCreative, deleteCreativeDraft, assignCreativesToAds];

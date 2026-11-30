@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, ImagePlus, Layers, MoreHorizontal, Pencil, Sparkles, Upload, X } from 'lucide-react';
+import { Archive, Copy, Download, ImagePlus, Layers, MoreHorizontal, Pencil, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { formatDateTimeDe } from '@okun/shared';
 import { apiGet, apiUpload, errorMessage, newIdempotencyKey, runAction } from '../../../app/api';
 import { useActionMutation } from '../../../app/hooks';
@@ -274,15 +274,42 @@ function Gallery({ s, campaignId, onOpen, compact = false }: { s: StudioData; ca
   const [status, setStatus] = useState('');
   const [format, setFormat] = useState('');
   const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<'updated' | 'name'>('updated');
   const [selection, setSelection] = useState<Set<string>>(new Set());
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const qc = useQueryClient();
+  const toast = useToast();
   const inv = { invalidate: [['creatives', campaignId], ['publishing', campaignId], ['campaign', campaignId]] };
   const assign = useActionMutation<{ campaignId: string; creativeIds: string[] }>('creative.assignToAds', { ...inv, onSuccess: () => setSelection(new Set()) });
   const archive = useActionMutation('creative.archive', inv);
   const list = useMemo(
-    () => s.creatives.filter((c) => (!status || c.status === status) && (!format || c.format === format) && (!search || c.name.toLowerCase().includes(search.toLowerCase()))),
-    [s.creatives, status, format, search],
+    () =>
+      s.creatives
+        .filter((c) => (!status || c.status === status) && (!format || c.format === format) && (!search || c.name.toLowerCase().includes(search.toLowerCase())))
+        .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name, 'de') : b.updatedAt.localeCompare(a.updatedAt))),
+    [s.creatives, status, format, search, sort],
   );
   const selected = s.creatives.filter((c) => selection.has(c.id));
+  // S21: Sammelaktion Archivieren – je Creative einzeln, damit verwendete Creatives sichtbar übersprungen werden
+  const archiveSelected = async () => {
+    setArchiving(true);
+    let ok = 0;
+    const failed: string[] = [];
+    for (const c of selected) {
+      try {
+        await runAction('creative.archive', { creativeId: c.id }, newIdempotencyKey());
+        ok++;
+      } catch (err) {
+        failed.push(`${c.name}: ${errorMessage(err)}`);
+      }
+    }
+    for (const k of inv.invalidate) await qc.invalidateQueries({ queryKey: k });
+    setArchiving(false);
+    setConfirmArchive(false);
+    setSelection(new Set());
+    toast.push({ tone: failed.length ? 'info' : 'success', title: `${ok} archiviert${failed.length ? `, ${failed.length} nicht archiviert` : ''}`, text: failed.length ? failed.slice(0, 3).join(' · ') : undefined });
+  };
   return (
     <div className="stack" style={{ gap: 12 }}>
       <div className="toolbar">
@@ -303,6 +330,16 @@ function Gallery({ s, campaignId, onOpen, compact = false }: { s: StudioData; ca
             </option>
           ))}
         </select>
+        <select aria-label="Sortierung" className="select select--auto" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+          <option value="updated">Zuletzt bearbeitet</option>
+          <option value="name">Name A–Z</option>
+          <option value="ctr" disabled>
+            Nach CTR – sobald Messwerte vorliegen
+          </option>
+          <option value="cpl" disabled>
+            Nach CPL – sobald Messwerte vorliegen
+          </option>
+        </select>
       </div>
       {selection.size ? (
         <div className="bulk-bar" role="region" aria-label="Auswahl">
@@ -312,12 +349,41 @@ function Gallery({ s, campaignId, onOpen, compact = false }: { s: StudioData; ca
               In Meta-Anzeigenentwürfe übernehmen
             </Button>
           ) : null}
+          {selection.size <= 50 ? (
+            <a className="btn btn--outline btn--sm" href={`/api/campaigns/${campaignId}/creatives/export?ids=${[...selection].join(',')}`} download>
+              <Download size={14} aria-hidden /> Exportieren (ZIP)
+            </a>
+          ) : (
+            <Button size="sm" disabled title="Höchstens 50 Creatives je Export">
+              Exportieren (ZIP)
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" icon={<Archive size={14} />} onClick={() => setConfirmArchive(true)}>
+            Archivieren
+          </Button>
           <Button size="sm" variant="ghost" onClick={() => setSelection(new Set())}>
             Auswahl aufheben
           </Button>
-          <span className="muted small">Auswahl ist keine Veröffentlichung.</span>
+          <span className="muted small">Auswahl ist keine Veröffentlichung. Export: Motive und Werbetexte (CSV).</span>
         </div>
       ) : null}
+      <Modal
+        open={confirmArchive}
+        onClose={() => setConfirmArchive(false)}
+        title={`${selection.size} Creative(s) archivieren?`}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmArchive(false)}>
+              Abbrechen
+            </Button>
+            <Button variant="primary" loading={archiving} onClick={() => void archiveSelected()}>
+              Archivieren
+            </Button>
+          </>
+        }
+      >
+        <p style={{ margin: 0 }}>Versionen und Historie bleiben erhalten. Creatives in laufenden Anzeigen werden übersprungen – pausiere die Anzeige zuerst.</p>
+      </Modal>
       {list.length === 0 ? <EmptyState icon={<Layers size={26} />} title={s.creatives.length ? 'Keine Creatives für diese Filter' : 'Noch keine Creatives'} text={s.creatives.length ? undefined : 'Generiere Vorschläge oder lade eigene Motive hoch.'} /> : null}
       <div className={compact ? 'creative-grid creative-grid--compact' : 'creative-grid'}>
         {list.map((c) => (
@@ -354,6 +420,9 @@ function CardMenu({ c, campaignId, onOpen, onArchive }: { c: CreativeItem; campa
   const inv = { invalidate: [['creatives', campaignId]] };
   const ren = useActionMutation('creative.rename', { ...inv, onSuccess: () => setRename(false) });
   const dup = useActionMutation('creative.duplicate', inv);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const del = useActionMutation('creative.deleteDraft', { ...inv, onSuccess: () => setConfirmDelete(false) });
+  const deletable = ['draft', 'ready', 'failed'].includes(c.status) && !c.usedInAds.length;
   return (
     <div ref={pop.ref} style={{ position: 'relative' }}>
       <button type="button" className="icon-btn" aria-label={`Aktionen für ${c.name}`} aria-haspopup="menu" aria-expanded={pop.open} onClick={pop.toggle}>
@@ -385,8 +454,28 @@ function CardMenu({ c, campaignId, onOpen, onArchive }: { c: CreativeItem; campa
           <button type="button" role="menuitem" className="menu__item" onClick={() => { pop.setOpen(false); onArchive(); }}>
             Archivieren
           </button>
+          {deletable ? (
+            <button type="button" role="menuitem" className="menu__item menu__item--danger" onClick={() => { pop.setOpen(false); setConfirmDelete(true); }}>
+              <Trash2 size={14} /> Entwurf löschen
+            </button>
+          ) : null}
         </div>
       ) : null}
+      <Modal
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title={`Entwurf „${c.name}“ löschen?`}
+        footer={
+          <>
+            <Button onClick={() => setConfirmDelete(false)}>Abbrechen</Button>
+            <Button variant="danger" loading={del.isPending} onClick={() => del.mutate({ creativeId: c.id, confirm: true })}>
+              Endgültig löschen
+            </Button>
+          </>
+        }
+      >
+        <p style={{ margin: 0 }}>Der Entwurf und seine {c.versionCount} Version(en) werden gelöscht. Das lässt sich nicht rückgängig machen. Freigegebene oder verwendete Creatives werden nie gelöscht, sondern nur archiviert.</p>
+      </Modal>
       <Modal
         open={rename}
         onClose={() => setRename(false)}

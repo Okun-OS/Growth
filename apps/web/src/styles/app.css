@@ -6757,3 +6757,6 @@ tr.is-changed td {
 .release-notes__head {
   margin: 0 0 4px;
 }
+.menu__item--danger {
+  color: var(--error);
+}

@@ -23,6 +23,7 @@ import {
   billingOverview,
   explainBilling,
   customerReleaseNotes,
+  exportCreatives,
   campaignOptions,
   campaignOptimization,
   apiAccessOverview,
@@ -316,6 +317,21 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
   app.get<{ Params: { id: string } }>('/api/campaigns/:id/creatives', async (req) => {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
     return scoped(deps, req, (tx) => creativeStudio(deps, tx, id));
+  });
+  // S21/S33: ausgewählte Creatives als ZIP (Motive + Werbetexte separat) – rein lesend
+  app.get<{ Params: { id: string } }>('/api/campaigns/:id/creatives/export', { config: { rateLimit: { max: 20, timeWindow: '5 minutes' } } }, async (req, reply) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    const q = z.object({ ids: z.string().min(1).max(4000) }).parse(req.query);
+    const auth = requireTenant(req);
+    if (!roleHas(auth.role, 'campaign:read')) throw new AppError('forbidden', 'Dafür fehlen dir die Berechtigungen.');
+    const ids = z.array(z.string().uuid()).min(1).parse(q.ids.split(',').filter(Boolean));
+    const out = await exportCreatives(deps, { tenantId: auth.tenantId, userId: auth.userId }, id, ids);
+    const ascii = out.filename.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
+    return reply
+      .header('content-type', 'application/zip')
+      .header('content-disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(out.filename)}`)
+      .header('cache-control', 'no-store')
+      .send(out.buffer);
   });
   app.get<{ Params: { id: string } }>('/api/creatives/:id/versions', async (req) => {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);

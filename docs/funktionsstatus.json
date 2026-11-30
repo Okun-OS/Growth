@@ -473,9 +473,9 @@
     "S20-S23": {
       "module": "Galerie",
       "status": "teilweise",
-      "impl": "Gallery, CardMenu",
-      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
-      "note": "Sortierung nach Messwerten und Export offen"
+      "impl": "Gallery, CardMenu: Filter (Status, Format, Suche), Sortierung (zuletzt bearbeitet, Name), Mehrfachauswahl mit Sammelaktionen (Anzeigenentwürfen zuordnen, Export als ZIP, Archivieren mit Rückmeldung je Creative), Drei-Punkte-Menü inkl. „Entwurf löschen“ (creative.deleteDraft: nur nie freigegebene, nie verwendete Entwürfe ohne Varianten, mit Bestätigung)",
+      "tests": "creative-gallery.test.ts; Sichtprüfung per Browser-Skript",
+      "note": "Sortierung nach CTR/CPL erst mit Metrik-Synchronisierung (als deaktivierte Option sichtbar); Video/Karussell offen (S15)"
     },
     "S24": {
       "module": "Text",
@@ -522,9 +522,9 @@
     "S33": {
       "module": "Formate & Export",
       "status": "teilweise",
-      "impl": "creative.duplicate (Formatvariante), Download",
-      "tests": "creatives.test.ts",
-      "note": ""
+      "impl": "creative.duplicate (Formatvariante), Download; Export ausgewählter Creatives (modules/creative-export.ts): Motive als Bilddateien, Werbetexte separat als CSV (UTF-8 mit BOM) inkl. Texte im Motiv, Testbilder gekennzeichnet",
+      "tests": "creatives.test.ts, creative-gallery.test.ts",
+      "note": "Layout-Anpassung je Kanal statt Zuschnitt und Prüfung sicherer Bereiche folgen"
     },
     "S34-S35": {
       "module": "Tests & Performance",
