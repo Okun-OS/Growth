@@ -3,9 +3,9 @@
  * Optimierung, Setter, E-Mail) laufen hier – unabhängig von offenen Browserfenstern (API14).
  */
 import { and, eq, lt, or, isNull } from 'drizzle-orm';
-import { authTokens, memberships, notificationPreferences, notifications, users } from '@okun/db';
+import { authTokens, billingLeadRecords, memberships, notificationPreferences, notifications, users } from '@okun/db';
 import type { CoreDeps } from '../deps.js';
-import type { JobHandler } from '../jobs.js';
+import { enqueueJob, type JobHandler } from '../jobs.js';
 import { sendEmail } from '../email/send.js';
 import { reportBillableLead } from '../modules/billing.js';
 
@@ -47,6 +47,16 @@ export function buildJobHandlers(deps: CoreDeps): HandlerRegistry {
         sent++;
       }
       return { sent };
+    },
+    /** Zeitplan „billing-report“: noch nicht gemeldete abrechenbare Performance-Leads erneut einplanen (idempotent, B06). */
+    'billing.report': async () => {
+      const pending = await deps.db.system
+        .select({ id: billingLeadRecords.id, tenantId: billingLeadRecords.tenantId })
+        .from(billingLeadRecords)
+        .where(and(eq(billingLeadRecords.status, 'billable'), eq(billingLeadRecords.tariffAtEntry, 'performance'), isNull(billingLeadRecords.reportedAt), lt(billingLeadRecords.createdAt, new Date(Date.now() - 5 * 60_000))))
+        .limit(500);
+      for (const r of pending) await enqueueJob(deps.db.system, 'billing.reportLead', { tenantId: r.tenantId, payload: { recordId: r.id }, singletonKey: `billing:${r.id}` });
+      return { requeued: pending.length };
     },
     'billing.reportLead': async (job) => {
       const result = await reportBillableLead(deps, String(job.tenantId), String(job.payload.recordId));

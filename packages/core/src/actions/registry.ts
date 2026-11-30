@@ -22,9 +22,10 @@ import { pageActions } from '../modules/pages.js';
 import { knowledgeActions } from '../modules/knowledge.js';
 import { setterActions } from '../modules/setter.js';
 import { setterSimActions } from '../modules/setter-sim.js';
+import { optimizationActions } from '../modules/optimization.js';
 
 export function buildRegistry(): ActionRegistry {
   const registry = new ActionRegistry();
-  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...pageActions, ...knowledgeActions, ...setterActions, ...setterSimActions, ...extraActions());
+  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...pageActions, ...knowledgeActions, ...setterActions, ...setterSimActions, ...optimizationActions, ...extraActions());
   return registry;
 }

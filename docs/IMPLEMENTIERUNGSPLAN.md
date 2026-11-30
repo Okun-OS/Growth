@@ -16,7 +16,7 @@ Vollständiger Zielumfang laut Masterkonzept V0.25 – phasenweise Umsetzung als
 | 7 Creative Studio | Brief, Generierung (Bild/Text), Editor mit Ebenen und Versionen, Formate, Tests, Übergabe an Anzeigen | 4, 5 | ✅ teilweise (Tests/Performance offen) |
 | 8 Setter | Konfiguration, Vorlagen, Opt-in/24-h-Regel, Follow-ups, Übernahme, Kalenderbuchung, Simulation | 2, Integrationen | ✅ Kern, Oberfläche und Abnahmetests WA40; Live-WhatsApp und Kalender-Liveadapter nach Zugang |
 | 9 Integrationscenter | OAuth-Verbindungen, Ressourcenauswahl, Sync, Fehler, API-Schlüssel, Webhooks, Feldzuordnung | 0 | teilweise (Katalog, Testverbindungen, Protokoll, Feldzuordnung; OAuth live nach Zugängen; API-Schlüssel/ausgehende Webhooks offen) |
-| 10 Optimierung | Monitoring, Signale, Empfehlungen mit Datengrundlage, Freigaben, Autopilot-Grenzen, Wirkungskontrolle, Not-Aus | 3, 5 | geplant (Datenmodell vorbereitet) |
+| 10 Optimierung | Monitoring, Signale, Empfehlungen mit Datengrundlage, Freigaben, Autopilot-Grenzen, Wirkungskontrolle, Not-Aus | 3, 5 | ✅ Kern: Monitoring, Signale, Empfehlungen mit Datengrundlage, Freigaben, Autopilot-Grenzen, Wirkungskontrolle, Rücknahme, Not-Aus; Budgetverschiebung und automatische Varianten folgen |
 | 11 Onboarding | Geführter/selbstständiger Einstieg O01–O40 auf Basis der Module | 2–9 | teilweise |
 | 12 Superadmin | Getrennte Staff-Anmeldung mit MFA, Kunden, Umsätze, Lead-Register/Reklamationen, KI-Kosten, Betrieb, Feature Flags, Reports | alle | ✅ Kern (Supportzugriff, Reports teilweise offen) |
 

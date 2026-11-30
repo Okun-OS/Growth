@@ -22,6 +22,7 @@ import {
   AppError,
   billingOverview,
   campaignOptions,
+  campaignOptimization,
   campaignSeries,
   campaignCostBreakdown,
   computeKpis,
@@ -71,6 +72,7 @@ const READ_PERMISSIONS: Record<string, Permission> = {
   '/api/campaigns/options': 'campaign:read',
   '/api/campaigns/:id': 'campaign:read',
   '/api/campaigns/:id/publishing': 'campaign:read',
+  '/api/campaigns/:id/optimization': 'campaign:read',
   '/api/campaigns/:id/creatives': 'campaign:read',
   '/api/creatives/:id/versions': 'campaign:read',
   '/api/campaigns/:id/forms': 'campaign:read',
@@ -280,6 +282,11 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
   });
 
   // ------------------------------------------------------------ Anzeigenmanager & Publishing (P09–P34)
+  app.get<{ Params: { id: string } }>('/api/campaigns/:id/optimization', async (req) => {
+    const id = z.string().uuid().parse(req.params.id);
+    return scoped(deps, req, (tx) => campaignOptimization(tx, id));
+  });
+
   app.get<{ Params: { id: string } }>('/api/campaigns/:id/publishing', async (req) => {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
     return scoped(deps, req, (tx) => publishingOverview(deps, tx, id));

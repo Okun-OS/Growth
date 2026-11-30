@@ -80,10 +80,10 @@
     },
     "D19-D20": {
       "module": "Empfehlungen",
-      "status": "teilweise",
-      "impl": "Anzeige + Panel",
-      "tests": "—",
-      "note": "Optimization Engine (Erzeugung von Empfehlungen) offen – bis dahin begründeter Leerzustand"
+      "status": "umgesetzt",
+      "impl": "Optimization Engine erzeugt Empfehlungen; Dashboard-Panel, Entscheidung im Kampagnen-Workspace",
+      "tests": "packages/core/test/optimization.test.ts",
+      "note": ""
     },
     "K01-K15": {
       "module": "Kampagnenübersicht",
@@ -135,11 +135,11 @@
       "note": "C22: zwei Diagramme mit gemeinsamer Zeitachse statt Doppelachse (siehe OFFENE_PUNKTE)"
     },
     "C27-C28": {
-      "module": "Empfehlungen",
-      "status": "teilweise",
-      "impl": "PerformanceTab RecommendationsCard",
-      "tests": "—",
-      "note": "Anzeige/Begründung; Freigabepanel D20 mit Engine"
+      "module": "Empfehlung umsetzen / Details",
+      "status": "umgesetzt",
+      "impl": "OptimizationPanel (Freigabepanel mit Werten, Risiken, Datengrundlage)",
+      "tests": "packages/core/test/optimization.test.ts",
+      "note": ""
     },
     "C29-C30": {
       "module": "Aufgaben",
@@ -1262,11 +1262,11 @@
       "note": "Aufrufe/Starts/Abschlüsse, Abbruch je Schritt, qualifizierte Leads; Kosten nur auf Kampagnenebene"
     },
     "F33-F34": {
-      "module": "Optimierung",
-      "status": "offen",
-      "impl": "",
-      "tests": "",
-      "note": "Folgt mit Growth Autopilot / Optimization Engine"
+      "module": "Optimierung Conversion-Weg",
+      "status": "teilweise",
+      "impl": "Funnel-Abbruch-Signal (F33)",
+      "tests": "packages/core/test/optimization.test.ts",
+      "note": "Kontrollierte Tests (F34) folgen mit dem Experiment-Modul"
     },
     "F35": {
       "module": "Growth AI",
@@ -1403,10 +1403,10 @@
     },
     "L37": {
       "module": "Proaktive Optimierung",
-      "status": "offen",
-      "impl": "",
-      "tests": "",
-      "note": "Folgt mit Optimization Engine"
+      "status": "teilweise",
+      "impl": "Funnel-/Formular-Signale der Optimization Engine",
+      "tests": "packages/core/test/optimization.test.ts",
+      "note": "Seitenspezifische Varianten folgen"
     },
     "L38": {
       "module": "Anzeigenzuordnung",
@@ -1876,6 +1876,83 @@
       "impl": "—",
       "tests": "—",
       "note": "Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen"
+    },
+    "A01": {
+      "module": "Monitoring",
+      "status": "umgesetzt",
+      "impl": "optimization.ts (campaignSnapshot, monitorCampaign, Zeitplan optimization-monitor stündlich), monitor_runs mit Datenaktualität",
+      "tests": "packages/core/test/optimization.test.ts",
+      "note": "Testadapter liefern bewusst keine Kennzahlen → Status „zu wenig Daten“"
+    },
+    "A02": {
+      "module": "Proaktive Empfehlungen",
+      "status": "umgesetzt",
+      "impl": "optimization-rules.ts (Signale mit Mindestdaten/Lernphase), Empfehlungen mit Datengrundlage, Nutzen, Risiken, Unsicherheit; Benachrichtigungen",
+      "tests": "packages/core/test/optimization.test.ts",
+      "note": "KI-Analyse ergänzt die Regeln über Growth AI; Schwellen sind Betriebsparameter"
+    },
+    "A03": {
+      "module": "Begrenzte automatische Aktionen",
+      "status": "teilweise",
+      "impl": "Autopilot: nur bestätigte Regeln, erlaubte Aktionen (Anzeige pausieren/fortsetzen), Tageslimit, Abkühlzeit, frische Daten; ad.setDelivery",
+      "tests": "packages/core/test/optimization.test.ts",
+      "note": "Budgetverschiebung folgt (Plattform-Budgetsteuerung)"
+    },
+    "A04": {
+      "module": "Kontrolle und Lernschleife",
+      "status": "umgesetzt",
+      "impl": "change_log (Vorher/Nachher), Rücknahme, Not-Aus (automation.emergencyStop, global_job_stop), Stopp bei veralteten Daten",
+      "tests": "packages/core/test/optimization.test.ts",
+      "note": "CRM-Conversion-Rückspielung folgt"
+    },
+    "A05-A07": {
+      "module": "Funnel-Ereignisse & Datenqualität",
+      "status": "teilweise",
+      "impl": "funnel_events (eigene Formulare/Seiten), Übergangsquote im Monitoring",
+      "tests": "forms.test.ts, packages/core/test/optimization.test.ts",
+      "note": "Auswertung je Gerät/Quelle in der Oberfläche folgt"
+    },
+    "A08": {
+      "module": "End-to-End-Monitoring",
+      "status": "teilweise",
+      "impl": "Kosten, Klicks, CTR, CPL, Anzeigen, Funnel, Leadqualität, Setter, Termine",
+      "tests": "packages/core/test/optimization.test.ts",
+      "note": "Zielgruppen/Platzierungen nach Live-Adaptern"
+    },
+    "A09": {
+      "module": "Ursachenanalyse und Priorisierung",
+      "status": "umgesetzt",
+      "impl": "Tracking zuerst, dann Werbemittel, Funnel, Setter/Vertrieb; Priorität nach Schwere; Hypothesen als solche gekennzeichnet",
+      "tests": "packages/core/test/optimization.test.ts",
+      "note": ""
+    },
+    "A10": {
+      "module": "Proaktive Aktionen und Freigaben",
+      "status": "teilweise",
+      "impl": "recommendation.approve/dismiss/snooze/markDone, Ausführung im Worker über das Aktionsregister; Modi Manuell/Copilot/Autopilot",
+      "tests": "packages/core/test/optimization.test.ts",
+      "note": "Automatische Erstellung von Creative-/Formularvarianten folgt"
+    },
+    "A11": {
+      "module": "Kontrollierte Lernschleife",
+      "status": "umgesetzt",
+      "impl": "Wirkungskontrolle nach 7 Tagen (echte Kennzahlen), Rücknahme-Empfehlung bzw. Autopilot-Rücknahme, marketing_learnings",
+      "tests": "packages/core/test/optimization.test.ts",
+      "note": "Keine Garantie; „nicht bewertbar“ bei zu wenig Daten"
+    },
+    "A12": {
+      "module": "Oberfläche und Abnahme",
+      "status": "umgesetzt",
+      "impl": "OptimizationPanel (Kampagne › Automatisierung), Dashboard-Hinweise",
+      "tests": "packages/core/test/optimization.test.ts (steigender CPL, Funnel-Abbruch, fehlende Trackingdaten, sinkende Leadqualität, Freigabe, Rollback)",
+      "note": ""
+    },
+    "E16": {
+      "module": "Automatisierungsmodus",
+      "status": "umgesetzt",
+      "impl": "campaign.setAutomation (bestätigte Regeln), Autopilot-Grenzen",
+      "tests": "packages/core/test/optimization.test.ts",
+      "note": ""
     }
   }
 }

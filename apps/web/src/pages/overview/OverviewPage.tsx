@@ -336,7 +336,7 @@ function RecommendationPanel({ rec, onClose }: { rec: DashboardData['recommendat
           <span>Freigeben, Anpassen, Später oder Ablehnen erfolgen im betroffenen Kampagnen-Workspace gemäß deinem Automatisierungsmodus. Ein Klick hier löst keine Werbeausgabe aus.</span>
         </div>
         {rec.campaignId ? (
-          <Button variant="primary" onClick={() => navigate(`/campaigns/${rec.campaignId}/optimization?rec=${rec.id}`)}>
+          <Button variant="primary" onClick={() => navigate(`/campaigns/${rec.campaignId}/automation?rec=${rec.id}`)}>
             Im Kampagnen-Workspace entscheiden
           </Button>
         ) : null}

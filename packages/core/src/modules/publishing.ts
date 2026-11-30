@@ -400,6 +400,52 @@ export const setCampaignDelivery = defineAction({
   },
 });
 
+/** Einzelne Anzeige pausieren/fortsetzen (P33, A03) – Ausführung im Worker, Status erst nach Plattformbestätigung. */
+export const setAdDelivery = defineAction({
+  name: 'ad.setDelivery',
+  title: 'Anzeige pausieren oder fortsetzen',
+  description: 'Pausiert oder setzt eine einzelne veröffentlichte Anzeige fort. Der neue Status gilt erst nach Bestätigung der Plattform.',
+  input: z.object({ adId: z.uuid(), state: z.enum(['active', 'paused']) }),
+  permission: 'campaign:publish',
+  effect: 'external',
+  aiExposed: true,
+  async handler(ctx, input) {
+    const [ad] = await ctx.tx.select().from(ads).where(eq(ads.id, input.adId));
+    if (!ad) throw notFound('Die Anzeige');
+    if (!ad.externalIds.ad) throw precondition('Diese Anzeige ist nicht veröffentlicht.');
+    if (input.state === 'paused' && !['active', 'in_review'].includes(ad.status)) throw precondition('Die Anzeige läuft nicht.');
+    if (input.state === 'active' && ad.status !== 'paused') throw precondition('Die Anzeige ist nicht pausiert.');
+    await enqueueJob(ctx.tx, 'publishing.setAdDelivery', { tenantId: ctx.tenantId, payload: { adId: ad.id, state: input.state }, singletonKey: `ad-delivery:${ad.id}:${input.state}` });
+    return {
+      data: { adId: ad.id, before: ad.status, requested: input.state },
+      summary: `${input.state === 'paused' ? 'Pausierung' : 'Fortsetzung'} der Anzeige „${ad.name}“ an ${NAME[ad.platform]} übermittelt – Bestätigung ausstehend`,
+      object: { type: 'ad', id: ad.id, linkPath: `/campaigns/${ad.campaignId}/ads?ad=${ad.id}` },
+    };
+  },
+});
+
+async function applyAdDelivery(deps: CoreDeps, tenantId: string, adId: string, state: 'active' | 'paused') {
+  const data = await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
+    const [ad] = await tx.select().from(ads).where(eq(ads.id, adId));
+    if (!ad?.externalIds.ad) return null;
+    return { ad, acc: await accountFor(tx, ad.platform) };
+  });
+  if (!data?.acc) return { skipped: 'no_account' };
+  const publisher = publisherFor(deps, data.ad.platform, data.acc.conn.mode);
+  if (!publisher) return { skipped: 'publisher_unavailable' };
+  try {
+    await publisher.setDelivery(adsContext(data.acc, deps), data.ad.externalIds.ad!, 'ad', state);
+  } catch (err) {
+    const e = err instanceof ExternalServiceError ? err : null;
+    await withTenant(deps.db.app, { tenantId, userId: null }, (tx) =>
+      notify(tx, { tenantId, type: 'publish_status', title: `${NAME[data.ad.platform]}: Anzeige „${data.ad.name}“ – ${state === 'paused' ? 'Pausieren' : 'Fortsetzen'} fehlgeschlagen`, body: err instanceof Error ? err.message : '', linkPath: `/campaigns/${data.ad.campaignId}/ads?ad=${data.ad.id}` }),
+    );
+    if (!e || e.retryable) throw err;
+    return { failed: e.code };
+  }
+  return syncCampaignPlatform(deps, tenantId, data.ad.campaignId, data.ad.platform);
+}
+
 /** Status manuell abgleichen (P30) – Abruf bei der Plattform im Worker. */
 export const syncCampaignStatus = defineAction({
   name: 'campaign.syncStatus',
@@ -664,6 +710,7 @@ registerJobHandlers((deps) => ({
   'publishing.syncCampaign': async (job) => syncCampaignPlatform(deps, String(job.tenantId), String(job.payload.campaignId), job.payload.platform as Platform),
   'publishing.setDelivery': async (job) => applyDelivery(deps, String(job.tenantId), String(job.payload.campaignPlatformId), job.payload.state as 'active' | 'paused'),
   'publishing.statusSync': async () => fanOutStatusSync(deps),
+  'publishing.setAdDelivery': async (job) => applyAdDelivery(deps, String(job.tenantId), String(job.payload.adId), job.payload.state as 'active' | 'paused'),
 }));
 
-export const publishingActions = [requestPublish, publishCampaign, retryPublishJob, setCampaignDelivery, syncCampaignStatus];
+export const publishingActions = [requestPublish, publishCampaign, retryPublishJob, setCampaignDelivery, setAdDelivery, syncCampaignStatus];

@@ -44,3 +44,5 @@ export * from './modules/setter-ai.js';
 export * from './modules/setter-runtime.js';
 export * from './modules/setter.js';
 export * from './modules/setter-sim.js';
+export * from './modules/optimization-rules.js';
+export * from './modules/optimization.js';

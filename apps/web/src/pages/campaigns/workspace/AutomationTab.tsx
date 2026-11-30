@@ -8,13 +8,14 @@ import { AUTOMATION_MODE_HINT, AUTOMATION_MODE_LABEL, formatDateTimeDe, type Aut
 import { useActionMutation } from '../../../app/hooks';
 import { Button, Card, Field, Input, Notice } from '../../../components/ui';
 import type { WorkspaceData } from './types';
+import { OptimizationPanel } from './OptimizationPanel';
 
 const ACTIONS = [
-  { key: 'pause_ad', label: 'Schwache Anzeigen pausieren' },
-  { key: 'resume_ad', label: 'Pausierte Anzeigen fortsetzen' },
-  { key: 'shift_budget', label: 'Budget zwischen Anzeigengruppen verschieben (ohne Erhöhung)' },
-  { key: 'prepare_creative_variants', label: 'Creative-Varianten vorbereiten (nicht veröffentlichen)' },
-  { key: 'pause_setter_followups', label: 'Setter-Follow-ups bei Problemen pausieren' },
+  { key: 'pause_ad', label: 'Schwache Anzeigen pausieren', available: true },
+  { key: 'resume_ad', label: 'Pausierte Anzeigen fortsetzen (auch Rücknahme bei negativer Wirkung)', available: true },
+  { key: 'shift_budget', label: 'Budget zwischen Anzeigengruppen verschieben (ohne Erhöhung)', available: false },
+  { key: 'prepare_creative_variants', label: 'Creative-Varianten vorbereiten (nicht veröffentlichen)', available: false },
+  { key: 'pause_setter_followups', label: 'Setter-Follow-ups bei Problemen pausieren', available: false },
 ] as const;
 
 export function AutomationTab({ d }: { d: WorkspaceData }) {
@@ -34,6 +35,7 @@ export function AutomationTab({ d }: { d: WorkspaceData }) {
 
   return (
     <div className="stack" style={{ gap: 16 }}>
+      <OptimizationPanel campaignId={d.campaign.id} mode={d.campaign.automationMode} />
       <Card>
         <h2 className="card__title">Wie viel Verantwortung übernimmt deine KI?</h2>
         <div className="grid grid--3" style={{ marginTop: 12 }} role="radiogroup" aria-label="Automatisierungsmodus">
@@ -64,8 +66,11 @@ export function AutomationTab({ d }: { d: WorkspaceData }) {
             <div className="stack" style={{ gap: 8 }}>
               {ACTIONS.map((a) => (
                 <label key={a.key} className="check">
-                  <input type="checkbox" checked={allowed.includes(a.key)} onChange={(e) => setAllowed(e.target.checked ? [...allowed, a.key] : allowed.filter((x) => x !== a.key))} />
-                  <span>{a.label}</span>
+                  <input type="checkbox" disabled={!a.available} checked={a.available && allowed.includes(a.key)} onChange={(e) => setAllowed(e.target.checked ? [...allowed, a.key] : allowed.filter((x) => x !== a.key))} />
+                  <span>
+                    {a.label}
+                    {a.available ? null : <span className="muted small"> – folgt (Plattform-Budgetsteuerung bzw. Modul noch nicht angebunden)</span>}
+                  </span>
                 </label>
               ))}
             </div>
@@ -98,7 +103,7 @@ export function AutomationTab({ d }: { d: WorkspaceData }) {
             save.mutate({
               campaignId: d.campaign.id,
               mode,
-              allowedActions: mode === 'manual' ? [] : allowed,
+              allowedActions: mode === 'manual' ? [] : allowed.filter((k) => ACTIONS.some((a) => a.key === k && a.available)),
               maxBudgetShiftPercent: shift,
               maxDailyChangeCents: maxDaily * 100,
               cooldownHours: cooldown,

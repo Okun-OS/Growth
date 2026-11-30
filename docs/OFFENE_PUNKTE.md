@@ -23,7 +23,7 @@ Diese Punkte sind im Masterkonzept ausdrücklich offen. Sie werden nicht erfunde
 |---|---|---|
 | Backend-Hosting für API/Worker | API14 | offen; Prozesse sind containerfähig |
 | Meta App Review, Google Ads API-Zugang, WhatsApp Tech-Provider | T01, T02, API01–API06 | offen (Zugänge fehlen) – Testadapter aktiv |
-| Messintervalle, Abbruchfenster, Attribution, Consent-Implementierung | A05–A12 | Parameter vorbereitet |
+| Messintervalle, Abbruchfenster, Attribution, Consent-Implementierung | A05–A12 | Parameter vorbereitet; Optimization Engine nutzt vorläufige Betriebsparameter (siehe unten) |
 | Rollenmatrix | SA37, U | Vorschlag in `ROLLENMATRIX.md` |
 | Lösch- und Aufbewahrungsfristen | LC39, SA39 | offen; Datenmodell unterstützt Archivierung/Purge |
 | Datenregion, internationale Übermittlung | API22, AI05 | offen; EU-Region für Supabase vorgesehen |
@@ -67,3 +67,6 @@ Diese Entscheidungen wurden während der Umsetzung getroffen, weil die Spezifika
 | Meta Pixel / Google-Tag auf Seiten | L04, L33 | IDs können hinterlegt werden, werden aber erst nach Freigabe des Consent-Konzepts eingebunden (Startprüfung weist darauf hin). Eigene Messung ohne Cookies (Sitzungs-ID nur in sessionStorage). |
 | Referenzen und Werbeaussagen | L19, L22 | Referenzen werden nur mit Quelle und ausdrücklicher Bestätigung veröffentlicht; KI erzeugt keine Referenzen. Aussagen wie „Garantie“, „Nr. 1“ oder Kundenzahlen erzeugen einen Prüfhinweis. |
 | Editor-Leinwand | L02, L40 | Die Leinwand rendert mit demselben Renderer wie die Live-Seite in einem iframe ohne Skriptausführung (`sandbox="allow-same-origin"`); Klicks wertet der Editor aus. |
+| Schwellen der Optimization Engine | A02, A03, A09 | Vorläufige Betriebsparameter (`optimization-rules.ts`): Monitoring stündlich; Daten veraltet nach 48 h; CPL-Anstieg ab +30 % bei je ≥ Mindestleads (Standard 10); schwache Anzeige bei CTR < 50 % der übrigen (je ≥ 1.000 Impressionen, gesamt ≥ Mindestklicks); Leadqualität bei Rückgang des Anteils auf ≤ 70 %; Funnel-Abbruch bei Übergang < 50 % (≥ 50 Sitzungen); Lernphase je Kampagne (Standard 7 Tage); Wirkungskontrolle nach 7 Tagen. Freigabe der Werte offen. |
+| Autopilot-Aktionen | A03, E16 | Ausgeführt werden nur „Anzeige pausieren“ und „Anzeige fortsetzen“ (auch als Rücknahme). Budgetverschiebung, automatische Creative-Varianten und Setter-Follow-up-Steuerung sind in der Regelauswahl sichtbar, aber deaktiviert, bis die Plattform-Budgetsteuerung bzw. die Module angebunden sind. |
+| Kennzahlen aus Testverbindungen | A01, MASTER_PROMPT | Testadapter liefern keine Plattformkennzahlen; Kampagnen nur über Testverbindungen erhalten keine Optimierungsempfehlungen („zu wenig Daten“). |

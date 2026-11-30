@@ -8,19 +8,19 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 285 · 🟡 teilweise: 122 · 🧪 Testadapter: 21 · ⬜ offen: 103 · ⛔ blockiert: 13 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 295 · 🟡 teilweise: 127 · 🧪 Testadapter: 21 · ⬜ offen: 88 · ⛔ blockiert: 13 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
-| Dashboard & Growth AI (S. 9–19) | 28 | ✅ umgesetzt: 19 · 🟡 teilweise: 9 |
+| Dashboard & Growth AI (S. 9–19) | 28 | ✅ umgesetzt: 21 · 🟡 teilweise: 7 |
 | Kampagnenübersicht (S. 20–22) | 15 | ✅ umgesetzt: 15 |
-| Kampagnen-Workspace (S. 23–27) | 30 | ✅ umgesetzt: 24 · 🟡 teilweise: 6 |
+| Kampagnen-Workspace (S. 23–27) | 30 | ✅ umgesetzt: 26 · 🟡 teilweise: 4 |
 | Kampagnenerstellung (S. 28–33) | 24 | ✅ umgesetzt: 18 · 🧪 Testadapter: 2 · 🟡 teilweise: 4 |
 | Kampagnenplattform, Anzeigenmanager & Publishing (S. 34–35, 64–70) | 40 | ✅ umgesetzt: 13 · 🧪 Testadapter: 6 · ⬜ offen: 10 · ⛔ blockiert: 2 · 📄 dokumentiert: 1 · 🟡 teilweise: 8 |
 | Creative Studio (S. 36, 41–47) | 40 | ✅ umgesetzt: 16 · 🧪 Testadapter: 1 · 🟡 teilweise: 17 · ⬜ offen: 6 |
-| Leadformular- & Quiz-Builder (S. 37, 48–54) | 36 | ✅ umgesetzt: 24 · 🟡 teilweise: 10 · ⬜ offen: 2 |
-| KI-Landingpage-Builder (S. 38, 55–61) | 40 | 🟡 teilweise: 14 · ✅ umgesetzt: 22 · ⬜ offen: 4 |
-| Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ⬜ offen: 12 |
+| Leadformular- & Quiz-Builder (S. 37, 48–54) | 36 | ✅ umgesetzt: 24 · 🟡 teilweise: 12 |
+| KI-Landingpage-Builder (S. 38, 55–61) | 40 | 🟡 teilweise: 15 · ✅ umgesetzt: 22 · ⬜ offen: 3 |
+| Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ✅ umgesetzt: 6 · 🟡 teilweise: 6 |
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 21 · ⬜ offen: 8 · 🟡 teilweise: 10 · 🧪 Testadapter: 1 |
 | KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 28 · 🟡 teilweise: 8 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
@@ -62,8 +62,8 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | D16 | Neukunden | 11, 16 | Kennzahlen & Diagramm | ✅ umgesetzt | core/modules/kpis.ts, OverviewPage, LineChart | core-chain.test.ts (KPI-Regeln) | Fehlende Daten nie als 0; CPL aus Summen; Tabellenansicht |
 | D17 | Zeitraum auswählen | 12, 16 | Kennzahlen & Diagramm | ✅ umgesetzt | core/modules/kpis.ts, OverviewPage, LineChart | core-chain.test.ts (KPI-Regeln) | Fehlende Daten nie als 0; CPL aus Summen; Tabellenansicht |
 | D18 | Lead-Entwicklung | 12, 16 | Kennzahlen & Diagramm | ✅ umgesetzt | core/modules/kpis.ts, OverviewPage, LineChart | core-chain.test.ts (KPI-Regeln) | Fehlende Daten nie als 0; CPL aus Summen; Tabellenansicht |
-| D19 | KI-Analyse | 12, 17 | Empfehlungen | 🟡 teilweise | Anzeige + Panel | — | Optimization Engine (Erzeugung von Empfehlungen) offen – bis dahin begründeter Leerzustand |
-| D20 | Vorschlag ansehen | 12, 17 | Empfehlungen | 🟡 teilweise | Anzeige + Panel | — | Optimization Engine (Erzeugung von Empfehlungen) offen – bis dahin begründeter Leerzustand |
+| D19 | KI-Analyse | 12, 17 | Empfehlungen | ✅ umgesetzt | Optimization Engine erzeugt Empfehlungen; Dashboard-Panel, Entscheidung im Kampagnen-Workspace | packages/core/test/optimization.test.ts |  |
+| D20 | Vorschlag ansehen | 12, 17 | Empfehlungen | ✅ umgesetzt | Optimization Engine erzeugt Empfehlungen; Dashboard-Panel, Entscheidung im Kampagnen-Workspace | packages/core/test/optimization.test.ts |  |
 
 ## Kampagnenübersicht (S. 20–22)
 
@@ -115,8 +115,8 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | C24 | Aktive Creative-Vorschau | 27 | Performance-Bereich | ✅ umgesetzt | PerformanceTab.tsx, campaignCostBreakdown | Playwright | C22: zwei Diagramme mit gemeinsamer Zeitachse statt Doppelachse (siehe OFFENE_PUNKTE) |
 | C25 | Alle Creatives anzeigen | 27 | Performance-Bereich | ✅ umgesetzt | PerformanceTab.tsx, campaignCostBreakdown | Playwright | C22: zwei Diagramme mit gemeinsamer Zeitachse statt Doppelachse (siehe OFFENE_PUNKTE) |
 | C26 | Neues Creative erstellen | 27 | Performance-Bereich | ✅ umgesetzt | PerformanceTab.tsx, campaignCostBreakdown | Playwright | C22: zwei Diagramme mit gemeinsamer Zeitachse statt Doppelachse (siehe OFFENE_PUNKTE) |
-| C27 | Empfehlung umsetzen | 27 | Empfehlungen | 🟡 teilweise | PerformanceTab RecommendationsCard | — | Anzeige/Begründung; Freigabepanel D20 mit Engine |
-| C28 | Details & Begründung | 27 | Empfehlungen | 🟡 teilweise | PerformanceTab RecommendationsCard | — | Anzeige/Begründung; Freigabepanel D20 mit Engine |
+| C27 | Empfehlung umsetzen | 27 | Empfehlung umsetzen / Details | ✅ umgesetzt | OptimizationPanel (Freigabepanel mit Werten, Risiken, Datengrundlage) | packages/core/test/optimization.test.ts |  |
+| C28 | Details & Begründung | 27 | Empfehlung umsetzen / Details | ✅ umgesetzt | OptimizationPanel (Freigabepanel mit Werten, Risiken, Datengrundlage) | packages/core/test/optimization.test.ts |  |
 | C29 | To-do / Pfeil | 27 | Aufgaben | ✅ umgesetzt | campaignTask.create/toggle, TasksCard | — | Systemaufgaben nur per Entscheidung |
 | C30 | Aufgaben-Checkbox | 27 | Aufgaben | ✅ umgesetzt | campaignTask.create/toggle, TasksCard | — | Systemaufgaben nur per Entscheidung |
 
@@ -139,7 +139,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | E13 | Conversion-Ort und Tracking | 31 | Leadprozess & Automatisierung | ✅ umgesetzt | CampaignSetupPage LeadProcessStep | — | CRM-Auswahl je Kampagne folgt; Setter nur mit Opt-in |
 | E14 | CRM und Lead-Zuordnung | 31 | Leadprozess & Automatisierung | ✅ umgesetzt | CampaignSetupPage LeadProcessStep | — | CRM-Auswahl je Kampagne folgt; Setter nur mit Opt-in |
 | E15 | WhatsApp-Setter optional | 31 | Leadprozess & Automatisierung | ✅ umgesetzt | CampaignSetupPage LeadProcessStep | — | CRM-Auswahl je Kampagne folgt; Setter nur mit Opt-in |
-| E16 | Automatisierungsmodus | 31 | Leadprozess & Automatisierung | ✅ umgesetzt | CampaignSetupPage LeadProcessStep | — | CRM-Auswahl je Kampagne folgt; Setter nur mit Opt-in |
+| E16 | Automatisierungsmodus | 31 | Automatisierungsmodus | ✅ umgesetzt | campaign.setAutomation (bestätigte Regeln), Autopilot-Grenzen | packages/core/test/optimization.test.ts |  |
 | E17 | Gesamtvorschau | 32 | Prüfen & Freigabe | ✅ umgesetzt | publishing.ts preflightCampaign/requestPublish | publishing.test.ts | Startprüfung je Plattform, Freigabe an Fassung gebunden |
 | E18 | Startprüfung | 32 | Prüfen & Freigabe | ✅ umgesetzt | publishing.ts preflightCampaign/requestPublish | publishing.test.ts | Startprüfung je Plattform, Freigabe an Fassung gebunden |
 | E19 | Veröffentlichung freigeben | 32 | Veröffentlichen & Status | 🧪 Testadapter | publishing.ts runPublishJob/syncCampaignPlatform | publishing.test.ts | Engine vollständig; Meta/Google nur über Testadapter (Live-Zugänge fehlen) |
@@ -275,8 +275,8 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | F30 | Status und Änderungsregeln | 53 | Veröffentlichung | 🟡 teilweise | form.publishWeb, /p/f/:id (public-forms.ts), Publishing Engine (native) | forms.test.ts, public-forms-api.test.ts, publishing.test.ts | OKUN-Webformular live; native Meta/Google-Formulare nur im Testmodus (Live-Adapter blockiert) |
 | F31 | Lead-Eingang und Zuordnung | 53 | Lead-Eingang | 🟡 teilweise | lead-webhooks.ts, routes/webhooks.ts, submitPublicForm | lead-webhooks.test.ts, forms.test.ts | Meta-Signatur + Abruf im Worker, Google-Schlüssel je Verbindung, Replay-Schutz; Live-Test mit echten Konten offen |
 | F32 | Formular-Performance | 53 | Formular-Performance | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/PerformanceView.tsx, formStats | forms.test.ts | Aufrufe/Starts/Abschlüsse, Abbruch je Schritt, qualifizierte Leads; Kosten nur auf Kampagnenebene |
-| F33 | Conversion-Weg überwachen | 54 | Optimierung | ⬜ offen |  |  | Folgt mit Growth Autopilot / Optimization Engine |
-| F34 | Kontrollierte Tests | 54 | Optimierung | ⬜ offen |  |  | Folgt mit Growth Autopilot / Optimization Engine |
+| F33 | Conversion-Weg überwachen | 54 | Optimierung Conversion-Weg | 🟡 teilweise | Funnel-Abbruch-Signal (F33) | packages/core/test/optimization.test.ts | Kontrollierte Tests (F34) folgen mit dem Experiment-Modul |
+| F34 | Kontrollierte Tests | 54 | Optimierung Conversion-Weg | 🟡 teilweise | Funnel-Abbruch-Signal (F33) | packages/core/test/optimization.test.ts | Kontrollierte Tests (F34) folgen mit dem Experiment-Modul |
 | F35 | Growth AI als Aktionsschnittstelle | 54 | Growth AI | ✅ umgesetzt | form.* Aktionen im Aktionsregister (aiExposed), Veröffentlichung nur durch Menschen | forms.test.ts | Gleiche API wie UI, echte IDs; KI darf nicht veröffentlichen |
 | F36 | Sicherheit und Abnahme | 54 | Sicherheit | ✅ umgesetzt | RLS, signierte Render-Token, Honeypot, Mindestausfüllzeit, Rate-Limits, CSP, Testleads nie abrechenbar | forms.test.ts, public-forms-api.test.ts | Kein CAPTCHA-Dienst (offener Punkt); API-Pilot mit echten Konten offen |
 
@@ -320,7 +320,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | L34 | Integration | 60 | Tracking & Integration | 🟡 teilweise | Funnel-Ereignisse ohne Cookies, Weitergabe oa/UTM/Klick-IDs an eingebettete Formulare, Lead Center/CRM | pages.test.ts | Pixel/CAPI/Google-Tag nach Consent-Freigabe |
 | L35 | A/B-Tests | 61 | A/B-Tests | ⬜ offen |  |  | siehe L11 |
 | L36 | Performance & Funnel | 61 | Performance | 🟡 teilweise | apps/web/src/pages/campaigns/pages/PagePerformance.tsx, pageStats | pages.test.ts | Aufrufe, Klicks, Leads, qualifiziert, Conversion-Rate; Vergleich nach Quelle/Gerät folgt |
-| L37 | Proaktive KI-Optimierung | 61 | Proaktive Optimierung | ⬜ offen |  |  | Folgt mit Optimization Engine |
+| L37 | Proaktive KI-Optimierung | 61 | Proaktive Optimierung | 🟡 teilweise | Funnel-/Formular-Signale der Optimization Engine | packages/core/test/optimization.test.ts | Seitenspezifische Varianten folgen |
 | L38 | Anzeigenzuordnung | 61 | Anzeigenzuordnung | ✅ umgesetzt | page.useAsDestination, trackedDestination (oa/UTM) | lead-webhooks.test.ts (Zuordnungsparameter) | Live-Anzeigen nur nach Freigabe im Anzeigenmanager |
 | L39 | Growth AI Aktionszugriff | 61 | Growth AI | ✅ umgesetzt | page.* Aktionen (aiExposed), Veröffentlichung nur durch Menschen | pages.test.ts |  |
 | L40 | Sicherheit & Abnahme | 61 | Sicherheit | ✅ umgesetzt | Validierte Komponenten, maskierter Renderer, sandboxed Leinwand, Nonce-CSP, RLS, Referenzen nur bestätigt | pages.test.ts, public-pages-api.test.ts | Kein Ausführen von KI-Code |
@@ -329,18 +329,18 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 | ID | Funktion | Seite(n) | Modul | Status | Umsetzung | Tests | Hinweis |
 |---|---|---|---|---|---|---|---|
-| A01 | Monitoring | 39 |  | ⬜ offen |  |  |  |
-| A02 | Proaktive Empfehlungen | 39 |  | ⬜ offen |  |  |  |
-| A03 | Begrenzte automatische Aktionen | 39 |  | ⬜ offen |  |  |  |
-| A04 | Kontrolle und Lernschleife | 39 |  | ⬜ offen |  |  |  |
-| A05 | Ereignisse und Abbruchstellen | 62 |  | ⬜ offen |  |  |  |
-| A06 | Auswertung und Datenqualität | 62 |  | ⬜ offen |  |  |  |
-| A07 | Zuordnung und Datenschutz | 62 |  | ⬜ offen |  |  |  |
-| A08 | End-to-End-Monitoring | 63 |  | ⬜ offen |  |  |  |
-| A09 | Ursachenanalyse und Priorisierung | 63 |  | ⬜ offen |  |  |  |
-| A10 | Proaktive Aktionen und Freigaben | 63 |  | ⬜ offen |  |  |  |
-| A11 | Kontrollierte Lernschleife | 63 |  | ⬜ offen |  |  |  |
-| A12 | Oberfläche und Abnahme | 63 |  | ⬜ offen |  |  |  |
+| A01 | Monitoring | 39 | Monitoring | ✅ umgesetzt | optimization.ts (campaignSnapshot, monitorCampaign, Zeitplan optimization-monitor stündlich), monitor_runs mit Datenaktualität | packages/core/test/optimization.test.ts | Testadapter liefern bewusst keine Kennzahlen → Status „zu wenig Daten“ |
+| A02 | Proaktive Empfehlungen | 39 | Proaktive Empfehlungen | ✅ umgesetzt | optimization-rules.ts (Signale mit Mindestdaten/Lernphase), Empfehlungen mit Datengrundlage, Nutzen, Risiken, Unsicherheit; Benachrichtigungen | packages/core/test/optimization.test.ts | KI-Analyse ergänzt die Regeln über Growth AI; Schwellen sind Betriebsparameter |
+| A03 | Begrenzte automatische Aktionen | 39 | Begrenzte automatische Aktionen | 🟡 teilweise | Autopilot: nur bestätigte Regeln, erlaubte Aktionen (Anzeige pausieren/fortsetzen), Tageslimit, Abkühlzeit, frische Daten; ad.setDelivery | packages/core/test/optimization.test.ts | Budgetverschiebung folgt (Plattform-Budgetsteuerung) |
+| A04 | Kontrolle und Lernschleife | 39 | Kontrolle und Lernschleife | ✅ umgesetzt | change_log (Vorher/Nachher), Rücknahme, Not-Aus (automation.emergencyStop, global_job_stop), Stopp bei veralteten Daten | packages/core/test/optimization.test.ts | CRM-Conversion-Rückspielung folgt |
+| A05 | Ereignisse und Abbruchstellen | 62 | Funnel-Ereignisse & Datenqualität | 🟡 teilweise | funnel_events (eigene Formulare/Seiten), Übergangsquote im Monitoring | forms.test.ts, packages/core/test/optimization.test.ts | Auswertung je Gerät/Quelle in der Oberfläche folgt |
+| A06 | Auswertung und Datenqualität | 62 | Funnel-Ereignisse & Datenqualität | 🟡 teilweise | funnel_events (eigene Formulare/Seiten), Übergangsquote im Monitoring | forms.test.ts, packages/core/test/optimization.test.ts | Auswertung je Gerät/Quelle in der Oberfläche folgt |
+| A07 | Zuordnung und Datenschutz | 62 | Funnel-Ereignisse & Datenqualität | 🟡 teilweise | funnel_events (eigene Formulare/Seiten), Übergangsquote im Monitoring | forms.test.ts, packages/core/test/optimization.test.ts | Auswertung je Gerät/Quelle in der Oberfläche folgt |
+| A08 | End-to-End-Monitoring | 63 | End-to-End-Monitoring | 🟡 teilweise | Kosten, Klicks, CTR, CPL, Anzeigen, Funnel, Leadqualität, Setter, Termine | packages/core/test/optimization.test.ts | Zielgruppen/Platzierungen nach Live-Adaptern |
+| A09 | Ursachenanalyse und Priorisierung | 63 | Ursachenanalyse und Priorisierung | ✅ umgesetzt | Tracking zuerst, dann Werbemittel, Funnel, Setter/Vertrieb; Priorität nach Schwere; Hypothesen als solche gekennzeichnet | packages/core/test/optimization.test.ts |  |
+| A10 | Proaktive Aktionen und Freigaben | 63 | Proaktive Aktionen und Freigaben | 🟡 teilweise | recommendation.approve/dismiss/snooze/markDone, Ausführung im Worker über das Aktionsregister; Modi Manuell/Copilot/Autopilot | packages/core/test/optimization.test.ts | Automatische Erstellung von Creative-/Formularvarianten folgt |
+| A11 | Kontrollierte Lernschleife | 63 | Kontrollierte Lernschleife | ✅ umgesetzt | Wirkungskontrolle nach 7 Tagen (echte Kennzahlen), Rücknahme-Empfehlung bzw. Autopilot-Rücknahme, marketing_learnings | packages/core/test/optimization.test.ts | Keine Garantie; „nicht bewertbar“ bei zu wenig Daten |
+| A12 | Oberfläche und Abnahme | 63 | Oberfläche und Abnahme | ✅ umgesetzt | OptimizationPanel (Kampagne › Automatisierung), Dashboard-Hinweise | packages/core/test/optimization.test.ts (steigender CPL, Funnel-Abbruch, fehlende Trackingdaten, sinkende Leadqualität, Freigabe, Rollback) |  |
 
 ## Technischer Freigabeplan (S. 40)
 
