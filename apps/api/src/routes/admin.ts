@@ -32,6 +32,7 @@ import {
   setAiLimit,
   setFeatureFlag,
   setFlagAssignment,
+  internalStatusReport,
   flagAssignmentInput,
   listReleases,
   saveRelease,
@@ -175,6 +176,8 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: CoreDeps) 
   app.get('/api/admin/flags', async (req) => adminFlags(deps, req.staff));
   app.post('/api/admin/flags', async (req) => setFeatureFlag(deps, req.staff, flagInput.parse(req.body)));
   app.post('/api/admin/flags/assignments', async (req) => setFlagAssignment(deps, req.staff, flagAssignmentInput.parse(req.body)));
+  // Interner Assistent (SA36): regelbasierter Lagebericht, nur lesend
+  app.get('/api/admin/assistant/report', async (req) => internalStatusReport(deps, req.staff));
   // Änderungsprotokoll (SA32)
   app.get('/api/admin/releases', async (req) => listReleases(deps, req.staff));
   app.post('/api/admin/releases', async (req) => saveRelease(deps, req.staff, releaseInput.parse(req.body)));

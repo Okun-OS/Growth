@@ -5,7 +5,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, Bot, Building2, FileClock, Flag, KeyRound, LayoutDashboard, LifeBuoy, Lock, LogOut, Megaphone, Receipt, ServerCog, ShieldCheck , BarChart3 } from 'lucide-react';
+import { Activity, Bot, Building2, FileClock, Flag, KeyRound, LayoutDashboard, LifeBuoy, Lock, LogOut, Megaphone, Receipt, ServerCog, ShieldCheck, Sparkles, BarChart3 } from 'lucide-react';
 import type { StaffRole } from '@okun/shared';
 import { ApiError, apiGet, apiPost, errorMessage } from '../../app/api';
 import { Button, Field, Input, Notice, Skeleton } from '../../components/ui';
@@ -49,6 +49,7 @@ const SECTIONS: { title: string; items: { to: string; label: string; icon: React
       { to: '/admin/billing', label: 'Lead-Abrechnungen', icon: <Receipt size={18} />, roles: ['management', 'finance', 'audit'] },
       { to: '/admin/ai', label: 'KI-Kosten & Limits', icon: <Bot size={18} />, roles: ['management', 'finance', 'tech', 'audit'] },
       { to: '/admin/reports', label: 'Berichte & Exporte', icon: <BarChart3 size={18} /> },
+      { to: '/admin/assistant', label: 'Interner Assistent', icon: <Sparkles size={18} /> },
     ],
   },
   {

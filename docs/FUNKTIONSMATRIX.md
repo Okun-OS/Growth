@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 362 · 🟡 teilweise: 109 · 🧪 Testadapter: 21 · ⬜ offen: 38 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 362 · 🟡 teilweise: 110 · 🧪 Testadapter: 21 · ⬜ offen: 37 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -28,7 +28,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · ⛔ blockiert: 4 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 10 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 |
 | Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 25 · ⛔ blockiert: 3 · 🟡 teilweise: 8 · 🧪 Testadapter: 4 |
-| Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 30 · 🟡 teilweise: 7 · ⬜ offen: 3 |
+| Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 30 · 🟡 teilweise: 8 · ⬜ offen: 2 |
 | KI-Modelle & API (S. 117–120) | 5 | 🟡 teilweise: 3 · ⛔ blockiert: 1 · ⬜ offen: 1 |
 | Externe APIs (S. 121–125) | 22 | ⬜ offen: 16 · 🧪 Testadapter: 2 · 🟡 teilweise: 1 · ✅ umgesetzt: 1 · 📄 dokumentiert: 2 |
 
@@ -631,7 +631,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | SA33 | Geschäftsentwicklung | 113 | Geschäftsentwicklung | ✅ umgesetzt | businessDevelopment: aktive Kunden, Neukunden, Abgänge, Abo-MRR (nur aktive Growth-Subscription-Verträge) und Performance-Umsatz (Rechnungen nach Leistungsmonat) getrennt, Gutschriften separat, Kohorten nach Anlagemonat; Definitionen und Datenstand in der Ansicht | admin-support.test.ts | Kein MRR aus Lead-Erlösen |
 | SA34 | Onboarding-Funnel | 113 | Onboarding-Funnel | ✅ umgesetzt | onboardingFunnelReport: Registrierung, Workspace, Tarif, Profil, Integration, Kampagnenentwurf, bestätigte Veröffentlichung; Kohorte, Zeitfenster (7/30/90 Tage) und Schrittdefinition sichtbar | admin-support.test.ts | Testverbindungen zählen nicht als Veröffentlichung |
 | SA35 | Reports und Exporte | 113 | Reports und Exporte | ✅ umgesetzt | adminExport (CSV): Kunden & Nutzung, Umsatz, KI-Kosten, Leadqualität (nur Anzahlen), Systembetrieb; rollengebunden, ohne Lead-Personendaten, jeder Export mit Bericht/Zeitraum/Zeilenzahl im Audit-Log | admin-support.test.ts |  |
-| SA36 | Interner Growth AI Assistant | 113 | Interner Growth AI Assistant | ⬜ offen |  |  |  |
+| SA36 | Interner Growth AI Assistant | 113 | Interner Growth AI Assistant | 🟡 teilweise | modules/internal-report.ts: regelbasierter Lagebericht aus Live-Daten (Betrieb & Fehler mit Vorwochenvergleich, Kunden & Onboarding, Geschäft & Abrechnung, plattformweite Leadqualität), Abschnitte je Rolle, nur Aggregate ohne Personenbezug; Maßnahmenentwürfe mit Verweis auf bestehende Vorgänge; Bericht kopier- und herunterladbar (Seite „Interner Assistent“) | internal-report.test.ts | Freie Fragen an einen KI-Assistenten (mit nur lesenden Werkzeugen) folgen mit dem Sprachmodell-Zugang; keine autonomen Vertrags-, Zahlungs- oder Rechteänderungen |
 | SA37 | Rollen und Zugriffsrechte | 113 | Rollen & Audit | ✅ umgesetzt | requireStaffRole, Audit-Log mit Hash-Kette, Audit-Ansicht | admin.test.ts, admin-api.test.ts | Rollenmatrix in ROLLENMATRIX.md |
 | SA38 | Audit und Mandantentrennung | 113 | Rollen & Audit | ✅ umgesetzt | requireStaffRole, Audit-Log mit Hash-Kette, Audit-Ansicht | admin.test.ts, admin-api.test.ts | Rollenmatrix in ROLLENMATRIX.md |
 | SA39 | Datenschutz und Lebenszyklus | 113 | Datenschutz & Lebenszyklus | 🟡 teilweise | modules/privacy.ts: Datenauskunft je Kontakt (JSON), zulässige Löschung per Anonymisierung (Abrechnungsnachweis ohne Personenbezug bleibt), vom Kunden festgelegte Aufbewahrungsfristen mit Vorschau und täglichem Lauf, Register der Anfragen, endgültige Dateilöschung im Bereinigungsjob, Protokolle ohne Kontaktdaten (personalData im Aktionsregister). modules/tenant-export.ts: Komplettexport aller Mandantendaten als ZIP (JSON je Tabelle, Mitglieder, optional Dateien bis TENANT_EXPORT_MAX_FILE_MB) im Worker mit Mandantenkontext (RLS), Geheimnisse ausgelassen, Download-Fenster TENANT_EXPORT_DOWNLOAD_DAYS mit Audit je Download, automatische Löschung der Exportdatei. modules/tenant-closure.ts: Kontoschließung – Antrag/Rücknahme durch Owner (account:close, nicht Growth AI), Bearbeitung im Superadmin (ausführen nur Geschäftsführung mit Namensbestätigung und ohne laufende Kampagnen/offene Reklamationen; nicht ausführen mit Begründung für den Kunden; Wiederaktivierung in der Karenzzeit), Sperre aller Zugänge (Kundenbereich, API-Schlüssel, Worker), Löschlauf nach TENANT_PURGE_GRACE_DAYS mit aufbewahrten, anonymisierten Abrechnungsnachweisen | privacy.test.ts, privacy-api.test.ts, tenant-export.test.ts, tenant-closure.test.ts, e2e/leads.spec.ts, e2e/account.spec.ts | Backups/Wiederherstellung hängen an der Hosting-Entscheidung; Aufbewahrungsdauer der Nachweise und Karenzzeit mit OKUN Legal abzustimmen (OFFENE_PUNKTE) |

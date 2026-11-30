@@ -1431,10 +1431,10 @@
     },
     "SA36": {
       "module": "Interner Growth AI Assistant",
-      "status": "offen",
-      "impl": "",
-      "tests": "",
-      "note": ""
+      "status": "teilweise",
+      "impl": "modules/internal-report.ts: regelbasierter Lagebericht aus Live-Daten (Betrieb & Fehler mit Vorwochenvergleich, Kunden & Onboarding, Geschäft & Abrechnung, plattformweite Leadqualität), Abschnitte je Rolle, nur Aggregate ohne Personenbezug; Maßnahmenentwürfe mit Verweis auf bestehende Vorgänge; Bericht kopier- und herunterladbar (Seite „Interner Assistent“)",
+      "tests": "internal-report.test.ts",
+      "note": "Freie Fragen an einen KI-Assistenten (mit nur lesenden Werkzeugen) folgen mit dem Sprachmodell-Zugang; keine autonomen Vertrags-, Zahlungs- oder Rechteänderungen"
     },
     "SA37-SA38": {
       "module": "Rollen & Audit",

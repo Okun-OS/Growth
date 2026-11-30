@@ -6,7 +6,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Building2, CircleStop, FileClock, Flag, History, LifeBuoy, Megaphone, Plus, Receipt, RotateCcw, Search, ShieldAlert, UserPlus, Zap } from 'lucide-react';
+import { Building2, CircleStop, FileClock, Flag, History, LifeBuoy, Megaphone, Plus, Receipt, RotateCcw, Search, ShieldAlert, Sparkles, UserPlus, Zap } from 'lucide-react';
 import { formatDateTimeDe, type StaffRole } from '@okun/shared';
 import { errorMessage } from '../../app/api';
 import { Badge, Button, EmptyState, ErrorState, Field, Input, Modal, Notice, Select, Skeleton, Textarea } from '../../components/ui';
@@ -24,6 +24,7 @@ const QUICK: { to: string; label: string; hint: string; icon: ReactNode; roles?:
   { to: '/admin/changelog', label: 'Änderung dokumentieren', hint: 'Version, Teststatus, Zielgruppe', icon: <Megaphone size={18} />, roles: ['management', 'tech'] },
   { to: '/admin/support', label: 'Support-Zugriff', hint: 'zeitlich begrenzt, protokolliert', icon: <LifeBuoy size={18} />, roles: ['management', 'support', 'tech'] },
   { to: '/admin/system', label: 'Notfall-Pausierung', hint: 'mit Bestätigungswort', icon: <CircleStop size={18} />, roles: ['management', 'tech'] },
+  { to: '/admin/assistant', label: 'Lagebericht', hint: 'Analyse und Maßnahmenentwürfe', icon: <Sparkles size={18} /> },
   { to: '/admin/audit', label: 'Audit-Log', hint: 'wer hat was wann geändert', icon: <FileClock size={18} />, roles: ['management', 'tech', 'audit'] },
 ];
 
