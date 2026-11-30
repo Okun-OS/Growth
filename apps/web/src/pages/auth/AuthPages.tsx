@@ -450,6 +450,33 @@ const LEGAL_DOCS = {
 export function LegalPage() {
   const { doc } = useParams();
   const env = useEnvironment();
+  const [search] = useSearchParams();
+  if (doc === 'datenloeschung') {
+    // Status-Seite für Löschanfragen über Meta (Data Deletion Callback) und Hinweise zur Löschung
+    const code = search.get('code');
+    return (
+      <AuthLayout title="Datenlöschung">
+        <div className="stack">
+          {code ? (
+            <Notice tone="info" title="Deine Löschanfrage ist eingegangen">
+              Bestätigungsnummer: <strong>{code.replace(/[^a-zA-Z0-9]/g, '').slice(0, 32)}</strong>
+            </Notice>
+          ) : null}
+          <p>
+            Wenn du OKUN Growth in deinen Facebook- bzw. Meta-Business-Einstellungen entfernst oder dort die Löschung deiner Daten anforderst, trennen wir die betroffene Meta-Verbindung sofort und
+            löschen die gespeicherten Zugangsdaten. Das Unternehmen, für das die Verbindung bestand, wird darüber benachrichtigt.
+          </p>
+          <p>
+            Weitere Daten (Unternehmenskonto, Kampagnen, Leads) verwaltet das jeweilige Unternehmen in OKUN Growth unter Einstellungen › Datenschutz &amp; Aufbewahrung – dort lassen sich Auskünfte, Löschungen
+            und die Schließung des Kontos anstoßen.
+          </p>
+          <p className="small muted">
+            <Link to="/legal/datenschutz">Datenschutzinformationen</Link> · <Link to="/login">Zur Anmeldung</Link>
+          </p>
+        </div>
+      </AuthLayout>
+    );
+  }
   const entry = doc === 'agb' || doc === 'datenschutz' ? LEGAL_DOCS[doc] : null;
   if (!entry) {
     return (

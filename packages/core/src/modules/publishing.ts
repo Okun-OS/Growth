@@ -15,6 +15,8 @@ import { z } from 'zod';
 import {
   ads,
   approvals,
+  assets,
+  companyProfiles,
   campaignPlatforms,
   campaignTasks,
   campaigns,
@@ -25,6 +27,7 @@ import {
   integrationConnections,
   integrationResources,
   platformMetricsDaily,
+  tenants,
   publishJobs,
   publishRequests,
   tariffContracts,
@@ -46,6 +49,7 @@ import { evaluateCampaign } from './campaigns.js';
 import { nativeFormFor, validateAd, type AdIssue } from './ads.js';
 import { trackingCampaignTag } from './leads.js';
 import { connectionUsageAllowed } from './integrations.js';
+import { markLiveConnectionExpired } from './live-connect.js';
 
 const NAME: Record<Platform, string> = { meta: 'Meta', google: 'Google' };
 
@@ -72,18 +76,25 @@ async function accountFor(tx: Tx, platform: Platform) {
     .orderBy(desc(integrationResources.selected));
   const first = rows.find((r) => connectionUsageAllowed(r.conn, 'publishing'));
   if (!first) return null;
-  const [page] =
+  // Meta: ausgewählte Seite als Anzeigenidentität; Instagram-Konto nur, wenn es zu dieser Seite gehört
+  const identities =
     platform === 'meta'
-      ? await tx.select({ externalId: integrationResources.externalId }).from(integrationResources).where(and(eq(integrationResources.connectionId, first.conn.id), eq(integrationResources.resourceType, 'meta_page'))).limit(1)
+      ? await tx
+          .select({ externalId: integrationResources.externalId, type: integrationResources.resourceType, capabilities: integrationResources.capabilities })
+          .from(integrationResources)
+          .where(and(eq(integrationResources.connectionId, first.conn.id), inArray(integrationResources.resourceType, ['meta_page', 'instagram_account'])))
+          .orderBy(desc(integrationResources.selected))
       : [];
-  return { conn: first.conn, res: first.res, pageExternalId: page?.externalId ?? null };
+  const page = identities.find((r) => r.type === 'meta_page');
+  const instagram = identities.find((r) => r.type === 'instagram_account' && (!r.capabilities.pageId || r.capabilities.pageId === page?.externalId));
+  return { conn: first.conn, res: first.res, pageExternalId: page?.externalId ?? null, instagramExternalId: page && instagram ? instagram.externalId : null };
 }
 
 export function publisherFor(deps: CoreDeps, platform: Platform, mode: 'live' | 'sandbox'): AdsPublisher | null {
   return mode === 'sandbox' ? deps.external.ads[platform].sandbox : (deps.external.ads[platform].live ?? null);
 }
 
-export function adsContext(acc: { conn: typeof integrationConnections.$inferSelect; res: typeof integrationResources.$inferSelect; pageExternalId: string | null }, deps: CoreDeps): AdsConnectionContext {
+export function adsContext(acc: { conn: typeof integrationConnections.$inferSelect; res: typeof integrationResources.$inferSelect; pageExternalId: string | null; instagramExternalId?: string | null }, deps: CoreDeps, tenantId?: string): AdsConnectionContext {
   let accessToken: string | null = null;
   if (acc.conn.credentialsEncrypted) {
     try {
@@ -103,8 +114,19 @@ export function adsContext(acc: { conn: typeof integrationConnections.$inferSele
     accessToken,
     adAccountId: acc.res.externalId,
     pageId: acc.pageExternalId,
+    instagramActorId: acc.instagramExternalId ?? null,
     currency: acc.res.currency ?? 'EUR',
     timezone: acc.res.timezone ?? 'Europe/Berlin',
+    // Bilddaten für den Upload zur Plattform (nur eigene, nicht als Schadsoftware erkannte Dateien des Mandanten)
+    ...(tenantId
+      ? {
+          loadAsset: async (assetId: string) => {
+            const row = await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => (await tx.select().from(assets).where(eq(assets.id, assetId)))[0] ?? null);
+            if (!row || row.scanStatus === 'rejected' || row.scanStatus === 'pending') return null;
+            return { data: await deps.storage.get(row.storageKey), mimeType: row.mimeType, filename: row.originalFilename || `${row.id}.${row.mimeType.split('/')[1] ?? 'bin'}` };
+          },
+        }
+      : {}),
   };
 }
 
@@ -166,7 +188,7 @@ export async function preflightCampaign(deps: CoreDeps, tx: Tx, campaignId: stri
       else if (!f.draft.settings.privacyUrl) issues.push({ code: 'privacy_url', severity: 'blocker', message: 'Für das Leadformular fehlt die Datenschutz-URL.', fixPath: `/campaigns/${c.id}/ads#leadformular` });
     }
     if (acc && adRows.length && publisherFor(deps, platform, acc.conn.mode)) {
-      const steps = buildSteps(platform, c, list, await nativeFormFor(tx, c.id), budgetCents ?? 0, null, { pagesBaseUrl: deps.config.PAGES_BASE_URL });
+      const steps = buildSteps(platform, c, list, await nativeFormFor(tx, c.id), budgetCents ?? 0, null, { pagesBaseUrl: deps.config.PAGES_BASE_URL, advertiserName: await advertiserNameOf(tx) });
       const adapterIssues = await publisherFor(deps, platform, acc.conn.mode)!.preflight(adsContext(acc, deps), steps);
       issues.push(...adapterIssues);
     }
@@ -181,6 +203,14 @@ export async function preflightCampaign(deps: CoreDeps, tx: Tx, campaignId: stri
     });
   }
   return { campaign: c, campaignIssues, platforms, tariff: tariff?.tariff ?? null };
+}
+
+/** Begünstigter und Zahler der Werbung (EU-DSA-Angabe bei Meta): rechtlicher Name des Unternehmens, sonst Kontoname */
+async function advertiserNameOf(tx: Tx): Promise<string> {
+  const [p] = await tx.select({ legalName: companyProfiles.legalName }).from(companyProfiles).limit(1);
+  if (p?.legalName.trim()) return p.legalName.trim();
+  const [t] = await tx.select({ name: tenants.name }).from(tenants).limit(1);
+  return t?.name ?? '';
 }
 
 // ---------------------------------------------------------------- Schritte je Plattform
@@ -221,22 +251,22 @@ export function trackedDestination(url: string | null, opts: { pagesBaseUrl?: st
 }
 
 /** Zerlegt die Veröffentlichung in idempotente Schritte (P02/P31). */
-export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], form: FormRow | null, budgetCents: number, creativeAssets: Record<string, string> | null, opts: { pagesBaseUrl?: string } = {}): PublishStepSpec[] {
+export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], form: FormRow | null, budgetCents: number, creativeAssets: Record<string, string> | null, opts: { pagesBaseUrl?: string; advertiserName?: string } = {}): PublishStepSpec[] {
   const dest = (a: AdRow) => trackedDestination(a.destinationUrl, { pagesBaseUrl: opts.pagesBaseUrl, platform, campaignId: c.id, adId: a.id });
   const steps: PublishStepSpec[] = [];
   const budget = { type: c.budgetType ?? 'daily', amountCents: budgetCents, start: c.startDate, end: c.endDate };
   const geo = c.audience?.regions ?? [];
   const native = platform === 'meta' ? c.conversionPaths.meta?.path === 'meta_instant_form' : c.conversionPaths.google?.path === 'google_lead_form';
   if (platform === 'meta') {
-    steps.push({ key: 'campaign', kind: 'campaign', idempotencyLabel: label(c, platform, 'campaign'), payload: { name: c.name, objective: 'OUTCOME_LEADS', specialAdCategories: [], status: 'PAUSED' }, dependsOn: [] });
-    steps.push({ key: 'adset', kind: 'adset', idempotencyLabel: label(c, platform, 'adset'), payload: { name: `${c.name} – Zielgruppe`, budget, optimizationGoal: 'LEAD_GENERATION', billingEvent: 'IMPRESSIONS', geo, audience: c.audience }, dependsOn: ['campaign'] });
-    if (native && form) steps.push({ key: 'lead_form', kind: 'lead_form', idempotencyLabel: label(c, platform, `form-r${form.revision}`), payload: { definition: form.draft }, dependsOn: [] });
+    steps.push({ key: 'campaign', kind: 'campaign', idempotencyLabel: label(c, platform, 'campaign'), payload: { name: c.name, objective: native ? 'OUTCOME_LEADS' : 'OUTCOME_TRAFFIC', specialAdCategories: [], status: 'PAUSED' }, dependsOn: [] });
+    steps.push({ key: 'adset', kind: 'adset', idempotencyLabel: label(c, platform, 'adset'), payload: { name: `${c.name} – Zielgruppe`, budget, optimizationGoal: native ? 'LEAD_GENERATION' : 'LINK_CLICKS', destination: native ? 'instant_form' : 'website', billingEvent: 'IMPRESSIONS', geo, audience: c.audience, advertiserName: opts.advertiserName ?? null }, dependsOn: ['campaign'] });
+    if (native && form) steps.push({ key: 'lead_form', kind: 'lead_form', idempotencyLabel: label(c, platform, `form-r${form.revision}`), payload: { name: form.name, definition: form.draft }, dependsOn: [] });
     for (const a of list) {
       const r = `${a.id.slice(0, 8)}-r${a.revision}`;
       const versionId = a.creativeVersionIds[0];
       steps.push({ key: `image_asset:${a.id}:r${a.revision}`, kind: 'image_asset', idempotencyLabel: label(c, platform, `img-${r}`), payload: { creativeVersionId: versionId ?? null, assetId: versionId ? (creativeAssets?.[versionId] ?? null) : null }, dependsOn: [] });
-      steps.push({ key: `creative:${a.id}:r${a.revision}`, kind: 'creative', idempotencyLabel: label(c, platform, `cr-${r}`), payload: { content: a.content, destination: a.destination, destinationUrl: dest(a) }, dependsOn: [`image_asset:${a.id}:r${a.revision}`, ...(native && form ? ['lead_form'] : [])] });
-      steps.push({ key: `ad:${a.id}:r${a.revision}`, kind: 'ad', idempotencyLabel: label(c, platform, `ad-${r}`), payload: { name: a.name, status: 'ACTIVE' }, dependsOn: ['adset', `creative:${a.id}:r${a.revision}`] });
+      steps.push({ key: `creative:${a.id}:r${a.revision}`, kind: 'creative', idempotencyLabel: label(c, platform, `cr-${r}`), payload: { name: a.name, content: a.content, destination: a.destination, destinationUrl: dest(a), imageStep: `image_asset:${a.id}:r${a.revision}` }, dependsOn: [`image_asset:${a.id}:r${a.revision}`, ...(native && form ? ['lead_form'] : [])] });
+      steps.push({ key: `ad:${a.id}:r${a.revision}`, kind: 'ad', idempotencyLabel: label(c, platform, `ad-${r}`), payload: { name: a.name, status: 'ACTIVE', imageStep: `image_asset:${a.id}:r${a.revision}`, creativeStep: `creative:${a.id}:r${a.revision}` }, dependsOn: ['adset', `creative:${a.id}:r${a.revision}`] });
     }
   } else {
     steps.push({ key: 'campaign', kind: 'campaign', idempotencyLabel: label(c, platform, 'campaign'), payload: { name: c.name, channel: 'SEARCH', bidding: 'MAXIMIZE_CONVERSIONS', budget, geo, status: 'PAUSED' }, dependsOn: [] });
@@ -522,11 +552,11 @@ export async function runPublishJob(deps: CoreDeps, tenantId: string, publishJob
     const versionIds = list.flatMap((a) => a.creativeVersionIds);
     const versions = versionIds.length ? await tx.select({ id: creativeVersions.id, render: creativeVersions.renderAssetId, base: creativeVersions.baseAssetId }).from(creativeVersions).where(inArray(creativeVersions.id, versionIds)) : [];
     await tx.update(publishJobs).set({ status: 'submitting', attempt: job.attempt + 1, startedAt: job.startedAt ?? new Date(), updatedAt: new Date() }).where(eq(publishJobs.id, job.id));
-    return { done: false as const, job, c: c!, row: row ?? null, acc, list, form, assets: Object.fromEntries(versions.map((v) => [v.id, v.render ?? v.base ?? ''])) };
+    return { done: false as const, job, c: c!, row: row ?? null, acc, list, form, creativeAssets: Object.fromEntries(versions.map((v) => [v.id, v.render ?? v.base ?? ''])), advertiserName: await advertiserNameOf(tx) };
   });
   if (!loaded) return { skipped: 'job_not_found' };
   if (loaded.done) return { skipped: 'already_submitted' };
-  const { job, c, row, acc, list, form, assets } = loaded;
+  const { job, c, row, acc, list, form, creativeAssets, advertiserName } = loaded;
 
   const fail = async (code: string, message: string, retryable: boolean, blocked = false) => {
     await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
@@ -552,8 +582,8 @@ export async function runPublishJob(deps: CoreDeps, tenantId: string, publishJob
     await fail('not_configured', `Live-Veröffentlichung für ${NAME[job.platform]} ist nicht freigeschaltet.`, false, true);
     return { failed: 'not_configured' };
   }
-  const ctxA = adsContext(acc, deps);
-  const specs = buildSteps(job.platform, c, list, form, row?.budgetCents ?? 0, assets, { pagesBaseUrl: deps.config.PAGES_BASE_URL });
+  const ctxA = adsContext(acc, deps, tenantId);
+  const specs = buildSteps(job.platform, c, list, form, row?.budgetCents ?? 0, creativeAssets, { pagesBaseUrl: deps.config.PAGES_BASE_URL, advertiserName });
   // Bereits bestehende Plattformobjekte (frühere Veröffentlichungen) nicht erneut anlegen
   const refs: Record<string, string> = { ...(row?.externalIds ?? {}) };
   const previous = new Map(job.steps.map((s) => [s.key, s]));
@@ -576,6 +606,7 @@ export async function runPublishJob(deps: CoreDeps, tenantId: string, publishJob
       const message = err instanceof Error ? err.message : String(err);
       await saveStep(deps, tenantId, job.id, { key: spec.key, status: 'failed', error: message, at: new Date().toISOString() });
       const retryable = e ? e.retryable : true;
+      if (e?.code === 'token_invalid') await markLiveConnectionExpired(deps, tenantId, acc.conn.id, acc.conn.provider, message);
       await fail(e?.code ?? 'error', message, retryable);
       if (retryable) throw err;
       return { failed: e?.code ?? 'error' };
@@ -630,10 +661,21 @@ export async function syncCampaignPlatform(deps: CoreDeps, tenantId: string, cam
   if (!publisher) return { skipped: 'publisher_unavailable' };
   const ctxA = adsContext(acc, deps);
   const adExternal = live.map((a) => a.externalIds.ad).filter((x): x is string => Boolean(x));
-  const snap = await publisher.fetchStatus(ctxA, row.externalCampaignId!, adExternal);
   const to = new Date().toISOString().slice(0, 10);
   const from = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
-  const metrics = await publisher.fetchMetrics(ctxA, row.externalCampaignId!, from, to);
+  let snap: Awaited<ReturnType<AdsPublisher['fetchStatus']>>;
+  let metrics: Awaited<ReturnType<AdsPublisher['fetchMetrics']>>;
+  try {
+    snap = await publisher.fetchStatus(ctxA, row.externalCampaignId!, adExternal);
+    metrics = await publisher.fetchMetrics(ctxA, row.externalCampaignId!, from, to);
+  } catch (err) {
+    // Abgelaufene Anmeldung: Verbindung markieren statt endloser Wiederholungen
+    if (err instanceof ExternalServiceError && err.code === 'token_invalid') {
+      await markLiveConnectionExpired(deps, tenantId, acc.conn.id, acc.conn.provider, err.message);
+      return { skipped: 'token_invalid' };
+    }
+    throw err;
+  }
   return withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
     const newStatus = STATUS_MAP[snap.campaignStatus] ?? 'unknown';
     await tx
@@ -688,6 +730,7 @@ export async function applyDelivery(deps: CoreDeps, tenantId: string, campaignPl
     await publisher.setDelivery(adsContext(data.acc, deps), data.row.externalCampaignId!, 'campaign', state);
   } catch (err) {
     const e = err instanceof ExternalServiceError ? err : null;
+    if (e?.code === 'token_invalid') await markLiveConnectionExpired(deps, tenantId, data.acc.conn.id, data.acc.conn.provider, e.message);
     await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
       await tx.update(campaignPlatforms).set({ statusDetail: `${state === 'paused' ? 'Pausieren' : 'Fortsetzen'} fehlgeschlagen: ${err instanceof Error ? err.message : 'Fehler'}`, updatedAt: new Date() }).where(eq(campaignPlatforms.id, campaignPlatformId));
       await notify(tx, { tenantId, type: 'publish_status', title: `${NAME[data.row.platform]}: ${state === 'paused' ? 'Pausieren' : 'Fortsetzen'} fehlgeschlagen`, body: err instanceof Error ? err.message : '', linkPath: `/campaigns/${data.row.campaignId}/ads` });

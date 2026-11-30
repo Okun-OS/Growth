@@ -81,6 +81,11 @@ const envSchema = z.object({
   META_APP_SECRET: optional,
   META_GRAPH_VERSION: optional,
   META_WEBHOOK_VERIFY_TOKEN: optional,
+  /** Konfigurations-ID aus „Facebook Login for Business“ (Assets, Berechtigungen, System-User-Token) */
+  META_LOGIN_CONFIG_ID: optional,
+  /** Nur Tests: abweichende Basis-URLs der Graph API bzw. des Anmeldedialogs */
+  META_GRAPH_BASE_URL: optional,
+  META_DIALOG_BASE_URL: optional,
   GOOGLE_OAUTH_CLIENT_ID: optional,
   GOOGLE_OAUTH_CLIENT_SECRET: optional,
   GOOGLE_ADS_LOGIN_CUSTOMER_ID: optional,

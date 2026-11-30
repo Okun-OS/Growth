@@ -192,10 +192,10 @@
     },
     "P02-P03": {
       "module": "Publishing Engine",
-      "status": "simuliert",
-      "impl": "core/modules/publishing.ts",
-      "tests": "publishing.test.ts",
-      "note": "Idempotente Schritte, Teilfehler, Retry ohne Duplikate; extern nur Testadapter"
+      "status": "teilweise",
+      "impl": "core/modules/publishing.ts, integrations/ads/meta-publisher.ts (Marketing API v27.0)",
+      "tests": "publishing.test.ts, packages/integrations/test/meta-live.test.ts, packages/core/test/meta-live.test.ts",
+      "note": "Idempotente Schritte, Teilfehler, Retry ohne Duplikate; Meta live (Nachbau getestet, Freischaltung je Kunde), Google Testadapter"
     },
     "P04": {
       "module": "YouTube/Demand Gen/PMax",
@@ -206,10 +206,10 @@
     },
     "P05": {
       "module": "Eigene Werbekonten",
-      "status": "blockiert",
-      "impl": "integrations.ts (Testverbindung)",
-      "tests": "settings-api.test.ts",
-      "note": "OAuth/App-Review ausstehend (ZUGAENGE.md)"
+      "status": "teilweise",
+      "impl": "Meta: Facebook Login for Business (live-connect.ts, MetaConnector) mit Kontenauswahl je Art; Google: Testverbindung",
+      "tests": "packages/core/test/meta-live.test.ts, apps/api/test/meta-live-api.test.ts, packages/integrations/test/meta-live.test.ts",
+      "note": "Meta gegen Graph-API-Nachbau getestet, echte Abnahme nach App-Prüfung; Google Ads folgt"
     },
     "P06": {
       "module": "Verwaltete Konten",
@@ -339,10 +339,10 @@
     },
     "P29-P31": {
       "module": "Veröffentlichen, Status, Retry",
-      "status": "simuliert",
-      "impl": "publishing.ts",
-      "tests": "publishing.test.ts",
-      "note": "Teilfehler, Timeout-Abgleich, Retry getestet; extern Testadapter"
+      "status": "teilweise",
+      "impl": "publishing.ts, MetaAdsPublisher (Status, Ablehnungsgründe, Kennzahlen)",
+      "tests": "publishing.test.ts, packages/core/test/meta-live.test.ts",
+      "note": "Teilfehler, Timeout-Abgleich über Kennung im Objektnamen, Retry getestet; Meta live gegen Nachbau, Google Testadapter"
     },
     "P32-P34": {
       "module": "Anzeigenverwaltung",
@@ -857,10 +857,10 @@
     },
     "I12": {
       "module": "System verbinden",
-      "status": "blockiert",
-      "impl": "startLiveConnect",
-      "tests": "settings-api.test.ts",
-      "note": "Live-OAuth erst mit Zugängen; Testverbindung verfügbar"
+      "status": "teilweise",
+      "impl": "integration.startLiveConnect (signierter state), Rückleitung /api/integrations/:provider/callback, integration.completeLiveConnect, integration.selectResource; Deautorisierung, Datenlöschung, Business-Integrations-Webhooks",
+      "tests": "packages/core/test/meta-live.test.ts, apps/api/test/meta-live-api.test.ts",
+      "note": "Meta live; Google Ads folgt; WhatsApp (Embedded Signup) offen"
     },
     "I13": {
       "module": "Mehrere Konten",
@@ -1000,7 +1000,7 @@
       "status": "teilweise",
       "impl": "lead-webhooks.ts, forms.ts (submitPublicForm), ingestLead",
       "tests": "lead-webhooks.test.ts, forms.test.ts",
-      "note": "Webhooks Meta/Google, Dubletten, Zuordnung Kanal/Anzeige/Version, Einwilligung + separates WhatsApp-Opt-in; Live-Abruf bei Meta ungetestet (App Review offen)"
+      "note": "Webhooks Meta/Google, Dubletten, Zuordnung Kanal/Anzeige/Version, Einwilligung + separates WhatsApp-Opt-in; Meta-Leadabruf mit System-User-Schlüssel gegen Nachbau getestet (echte Abnahme nach App-Prüfung)"
     },
     "F05-F07": {
       "module": "Conversion-Strategie",
@@ -1077,7 +1077,7 @@
       "status": "teilweise",
       "impl": "form.publishWeb, /p/f/:id (public-forms.ts), Publishing Engine (native)",
       "tests": "forms.test.ts, public-forms-api.test.ts, publishing.test.ts, e2e/funnel.spec.ts",
-      "note": "OKUN-Webformular live; native Meta/Google-Formulare nur im Testmodus (Live-Adapter blockiert)"
+      "note": "OKUN-Webformular live; Meta-Sofortformular über den Live-Adapter (Nachbau getestet); Google-Lead-Formular folgt"
     },
     "F31": {
       "module": "Lead-Eingang",

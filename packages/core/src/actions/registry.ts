@@ -13,6 +13,7 @@ import { insightActions } from '../modules/insights.js';
 import { onboardingActions } from '../modules/onboarding.js';
 import { teamActions } from '../modules/team.js';
 import { integrationActions } from '../modules/integrations.js';
+import { liveConnectActions } from '../modules/live-connect.js';
 import { adActions } from '../modules/ads.js';
 import { publishingActions } from '../modules/publishing.js';
 import { creativeActions } from '../modules/creatives.js';
@@ -38,6 +39,6 @@ import { integrationCenterActions } from '../modules/integration-center.js';
 
 export function buildRegistry(): ActionRegistry {
   const registry = new ActionRegistry();
-  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...pageActions, ...knowledgeActions, ...setterActions, ...setterSimActions, ...optimizationActions, ...leadCenterActions, ...apiAccessActions, ...knowledgeImportActions, ...aiProfileActions, ...integrationCenterActions, ...privacyActions, ...tenantExportActions, ...tenantClosureActions, ...campaignChangeActions, guidanceAction, setterWeakPointsAction, proposeTemplateRevision, explainBillingAction, ...extraActions());
+  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...liveConnectActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...pageActions, ...knowledgeActions, ...setterActions, ...setterSimActions, ...optimizationActions, ...leadCenterActions, ...apiAccessActions, ...knowledgeImportActions, ...aiProfileActions, ...integrationCenterActions, ...privacyActions, ...tenantExportActions, ...tenantClosureActions, ...campaignChangeActions, guidanceAction, setterWeakPointsAction, proposeTemplateRevision, explainBillingAction, ...extraActions());
   return registry;
 }

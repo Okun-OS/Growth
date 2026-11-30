@@ -343,18 +343,66 @@ S3_SECRET_ACCESS_KEY=${{Bucket.SECRET_ACCESS_KEY}}
 S3_REGION=${{Bucket.REGION}}
 STAFF_BOOTSTRAP_EMAIL=<interne-admin-adresse>
 STAFF_BOOTSTRAP_PASSWORD=<startpasswort-mind-14-zeichen>
+META_APP_ID=<meta-app-id>
+META_APP_SECRET=<meta-app-geheimnis>
+META_GRAPH_VERSION=v27.0
+META_LOGIN_CONFIG_ID=<konfigurations-id-facebook-login-for-business>
+META_WEBHOOK_VERIFY_TOKEN=<zufallswert>
 LOG_LEVEL=info
 ```
 
+### Meta live einrichten (Facebook Login for Business)
+
+Kunden verbinden Meta selbst im Integrationscenter („Mit Meta Ads verbinden“). Sie melden sich bei Meta an, wählen
+Werbekonten, Seiten und optional Instagram-Konten aus und landen wieder in OKUN Growth. OKUN erhält dabei einen
+System-User-Zugriffsschlüssel des Kunden-Portfolios (verschlüsselt gespeichert, nie angezeigt).
+
+In der Meta-App (developers.facebook.com, App „OKUN Growth“):
+
+1. **Facebook Login for Business → Einstellungen → Gültige OAuth-Weiterleitungs-URIs:**
+   `https://okun-growth.com/api/integrations/meta_ads/callback`
+2. **Konfiguration** (bereits angelegt): Zugriffsschlüssel „System-User“, Ablauf „Nie“; Assets Seiten und Werbekonten
+   (Pflicht), Instagram-Konten (optional); Berechtigungen `ads_management`, `ads_read`, `business_management`,
+   `pages_show_list`, `pages_read_engagement`, `pages_manage_ads`, `pages_manage_metadata`, `leads_retrieval`.
+   Die ID der Konfiguration gehört in `META_LOGIN_CONFIG_ID`.
+3. **Webhooks** (Callback-URL jeweils `https://okun-growth.com/api/webhooks/meta`, Prüftoken = `META_WEBHOOK_VERIFY_TOKEN`):
+   - Thema **Page**: Feld `leadgen` (neue Leads aus Sofortformularen). Die Seiten der Kunden abonniert OKUN beim Verbinden
+     automatisch.
+   - Thema **Application**: Felder `business_integration_uninstall` und `business_integration_update`. Entfernt ein Kunde
+     OKUN in der Meta Business Suite, trennt OKUN die Verbindung und löscht die Zugangsdaten; ändert er Freigaben, liest
+     OKUN die Konten neu ein.
+4. **App-Einstellungen → Allgemein:** URL der Datenschutzrichtlinie (verbindlicher Text kommt von OKUN; ohne ihn lässt sich
+   die App nicht live schalten) und **Callback-URL für Datenlöschung** `https://okun-growth.com/api/webhooks/meta/data-deletion`.
+   Unter *Facebook Login → Einstellungen* den **Deautorisierungs-Callback** `https://okun-growth.com/api/webhooks/meta/deauthorize`.
+   Die Statusseite für Löschanfragen ist `https://okun-growth.com/legal/datenloeschung`.
+5. **Unternehmensverifizierung** und **App-Prüfung (Advanced Access)** für die Berechtigungen aus Schritt 2. Ohne Advanced
+   Access funktioniert die Anmeldung nur für Konten, die selbst eine Rolle in der App haben (eigene Tests).
+6. App in den Modus **Live** schalten.
+
+**Freischaltung je Kunde:** Echte Veröffentlichungen sind zusätzlich pro Kunde freizuschalten: Superadmin →
+Feature-Management → `live_publishing_meta` → Kunde zuweisen (oder nach dem Pilot für alle ausrollen). Ohne Freischaltung
+blockiert die Freigabe-Vorprüfung; Verbinden und Lead-Abruf funktionieren trotzdem.
+
+**Was beim Veröffentlichen passiert:** Kampagne pausiert anlegen → Anzeigengruppe (Sofortformular: Ziel „Leads“,
+Optimierung auf Leads; Website/Landingpage: Ziel „Traffic“, Optimierung auf Link-Klicks) mit Tagesbudget bzw.
+Gesamtbudget, Laufzeit, EU-DSA-Angaben (rechtlicher Unternehmensname aus dem Unternehmensprofil) und Orten aus den
+Kampagnenregionen (über die Ortssuche von Meta, nicht zuordenbare Regionen blockieren) → Sofortformular auf der Seite →
+Bild-Upload → Creative (bekannte automatische Anpassungen abgewählt) → Anzeige → Kampagne einschalten. Danach prüft Meta;
+Status, Ablehnungsgründe und Kennzahlen holt OKUN alle 15 Minuten ab.
+
+**Grenzen (bewusst):** nur Werbekonten in EUR; keine Sonderkategorien (Stellen, Wohnen, Kredit, Finanzprodukte, Politik,
+Glücksspiel – die Vorprüfung weist darauf hin); ohne Meta-Pixel keine Lead-Optimierung bei Website-Zielen;
+Formular-Verzweigungen und Mehrfachauswahl kann ein Sofortformular nicht abbilden (Vorprüfung). Die Anbindung ist gegen
+einen Nachbau der Graph API getestet, aber noch nicht gegen ein echtes Werbekonto: die erste Kampagne mit kleinem Budget
+veröffentlichen und im Werbeanzeigenmanager kontrollieren.
+
 ### Was live erst nach Freigaben der Plattformen geht
 
-- **Meta, Google Ads, WhatsApp**: Live-Veröffentlichung ist **noch nicht umgesetzt**. Vorhanden sind die
-  Publishing-Engine (Freigabe, Schritte, Wiederholung, Abgleich), Entwürfe, Creatives und der Testmodus; es fehlen die
-  Live-Anmeldung beim Anbieter (OAuth) und die Live-Adapter für die Marketing-APIs. Voraussetzung auf OKUN-Seite:
-  Meta-Entwickler-App mit Unternehmensverifizierung und App-Prüfung, Google-Cloud-Projekt mit OAuth-Freigabe und
-  Google-Ads-Entwicklertoken (Basic/Standard Access), dazu Testwerbekonten für die Abnahme ohne Ausgaben. Bis dahin
-  zeigen diese Funktionen „nicht verbunden“ – keine Veröffentlichung, keine Plattform-Leads, keine Testdaten. Eigene
-  Formulare, Landingpages, Lead Center, Growth AI und Abrechnung funktionieren unabhängig davon.
+- **Meta**: umgesetzt (siehe oben); live nutzbar nach App-Prüfung, Live-Modus der App und Freischaltung je Kunde.
+- **Google Ads**: Anmeldung, Konten und Suchkampagnen werden als Nächstes angebunden; bis dahin „nicht verbunden“.
+- **WhatsApp**: Versand und Webhooks sind vorhanden, der Anmeldeablauf (Embedded Signup) noch nicht – die Live-Verbindung
+  ist daher noch nicht verfügbar. Eigene Formulare, Landingpages, Lead Center, Growth AI und Abrechnung funktionieren
+  unabhängig davon.
 - **Dokument-Import** (Wissensbasis): live nur mit Schadsoftware-Prüfung. Optional einen Railway-Service aus dem Image
   `clamav/clamav` anlegen und `MALWARE_SCANNER=clamav`, `CLAMAV_HOST=<service>.railway.internal`, `CLAMAV_PORT=3310`
   setzen; sonst bleibt nur der Dokument-Import gesperrt.

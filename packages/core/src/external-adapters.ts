@@ -6,6 +6,9 @@
 import {
   CloudflareDomains,
   createClamavScanner,
+  MetaAdsPublisher,
+  MetaConnector,
+  MetaGraph,
   MetaGraphLeadRetrieval,
   SandboxAdsPublisher,
   SandboxAdsWorld,
@@ -22,6 +25,7 @@ import {
   type CalendarProvider,
   type CrmProvider,
   type DomainProvider,
+  type LiveConnector,
   type MalwareScanner,
   type MetaLeadRetrieval,
   type PaymentsProvider,
@@ -43,6 +47,10 @@ export interface ExternalAdapters {
   sandboxScenarios: Map<string, SandboxAdsScenario>;
   /** Schadsoftware-Prüfung (ClamAV); null = nicht konfiguriert, Dateien gelten dann als „nicht geprüft“ */
   scanner: MalwareScanner | null;
+  /** Live-Anmeldung je Werbeplattform (nur mit vollständigen Zugängen) */
+  connectors: Partial<Record<'meta_ads' | 'google_ads', LiveConnector>>;
+  /** Meta Graph API (Seiten-Token, Deautorisierung); nur mit App-Zugängen */
+  metaGraph?: MetaGraph;
 }
 
 export function createExternalAdapters(config: AppConfig): ExternalAdapters {
@@ -61,14 +69,22 @@ export function createExternalAdapters(config: AppConfig): ExternalAdapters {
           automaticTax: config.STRIPE_AUTOMATIC_TAX === 'enabled',
         })
       : new SandboxPayments(config.STRIPE_WEBHOOK_SECRET ?? 'sandbox-webhook-secret');
+  const metaGraph =
+    config.META_APP_ID && config.META_APP_SECRET && config.META_GRAPH_VERSION
+      ? new MetaGraph({ appId: config.META_APP_ID, appSecret: config.META_APP_SECRET, version: config.META_GRAPH_VERSION, graphBase: config.META_GRAPH_BASE_URL, dialogBase: config.META_DIALOG_BASE_URL })
+      : undefined;
+  const connectors: ExternalAdapters['connectors'] = {};
+  if (metaGraph && config.META_LOGIN_CONFIG_ID) connectors.meta_ads = new MetaConnector(metaGraph, config.META_LOGIN_CONFIG_ID);
   return {
+    connectors,
+    ...(metaGraph ? { metaGraph } : {}),
     ads: {
-      // Live-Publisher (Meta Marketing API / Google Ads API) werden erst nach App-Review bzw.
-      // API-Zugang aktiviert; bis dahin existiert nur der Testadapter (siehe docs/ZUGAENGE.md).
-      meta: { sandbox: new SandboxAdsPublisher('meta', scenarioOf, world) },
+      // Live-Publisher nur mit vollständigen App-Zugängen; ob ein Kunde live veröffentlichen darf, steuert zusätzlich
+      // das Feature-Flag live_publishing_<plattform> (stufenweise Freischaltung im Superadmin, SA29).
+      meta: { ...(metaGraph ? { live: new MetaAdsPublisher(metaGraph) } : {}), sandbox: new SandboxAdsPublisher('meta', scenarioOf, world) },
       google: { sandbox: new SandboxAdsPublisher('google', scenarioOf, world) },
     },
-    ...(config.META_APP_ID && config.META_APP_SECRET && config.META_GRAPH_VERSION ? { metaLeads: new MetaGraphLeadRetrieval(config.META_GRAPH_VERSION) } : {}),
+    ...(metaGraph ? { metaLeads: new MetaGraphLeadRetrieval(metaGraph) } : {}),
     payments,
     whatsapp: {
       ...(config.META_APP_ID && config.META_GRAPH_VERSION ? { live: new WhatsAppCloudApi(config.META_GRAPH_VERSION) } : {}),

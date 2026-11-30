@@ -4,7 +4,7 @@
  * Zuständen (verbunden, verfügbar, gestört, nicht verfügbar), Details je System, Aktivitätsprotokoll.
  * Testverbindungen sind überall gekennzeichnet; Live-Verbindungen nur über offizielle Autorisierung.
  */
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -41,7 +41,7 @@ import { formatDateTimeDe } from '@okun/shared';
 import { apiGet, errorMessage, runAction } from '../../app/api';
 import { useActionMutation } from '../../app/hooks';
 import { useSession } from '../../app/session';
-import { Badge, Button, Card, Modal, Notice, Panel, ProgressBar, SandboxBadge, Skeleton, useToast } from '../../components/ui';
+import { Badge, Button, Card, Modal, Notice, Panel, ProgressBar, SandboxBadge, Select, Skeleton, useToast } from '../../components/ui';
 import { startConversation } from '../ai/startConversation';
 import { FieldMappingModal } from './FieldMappingModal';
 import { AccessSection, ageText, HealthBadge, INVALIDATE, RUN_STATUS, SettingsSection, statsText, SyncSection } from './IntegrationSections';
@@ -71,7 +71,7 @@ const STATE: Record<IntegrationState, { label: string; tone: 'success' | 'error'
   available: { label: 'Verfügbar', tone: 'info' },
   unavailable: { label: 'Nicht verfügbar', tone: 'neutral' },
 };
-const ACTION_LABEL: Record<string, string> = { connect: 'Verbunden', disconnect: 'Getrennt', test: 'Test', sync: 'Synchronisierung', 'crm.syncLead': 'CRM-Übertragung', mapping: 'Feldzuordnung', usage: 'Nutzung', auth: 'Autorisierung' };
+const ACTION_LABEL: Record<string, string> = { connect: 'Verbunden', disconnect: 'Getrennt', test: 'Test', sync: 'Synchronisierung', 'crm.syncLead': 'CRM-Übertragung', mapping: 'Feldzuordnung', usage: 'Nutzung', auth: 'Autorisierung', connect_start: 'Anmeldung gestartet', select_resource: 'Auswahl', deauthorize: 'Beim Anbieter entfernt', data_deletion: 'Datenlöschung' };
 
 function providerIcon(e: LibraryEntry) {
   if (e.provider === 'custom_api') return Code2;
@@ -276,6 +276,7 @@ function Overview({ d, logs, canManage, onOpenLog }: { d: CenterOverview; logs: 
   const categories = Object.keys(CATEGORY) as IntegrationCategory[];
   return (
     <>
+      <ConnectResult library={d.library} />
       <div className="cp-grid ic-grid">
         <div className="stack cp-col" style={{ gap: 16 }}>
           <Card glow>
@@ -465,7 +466,8 @@ function DetailCard({ entry, canManage, mobileOpen, onMobileOpenChange }: { entr
   const navigate = useNavigate();
   const inv = { invalidate: INVALIDATE };
   const connect = useActionMutation<{ provider: string }>('integration.connectSandbox', inv);
-  const live = useActionMutation<{ provider: string }>('integration.startLiveConnect', { ...inv, successToast: false });
+  // Weiterleitung zur offiziellen Anmeldung beim Anbieter; die Rückleitung schließt die Verbindung ab
+  const live = useActionMutation<{ provider: string }, { url: string }>('integration.startLiveConnect', { ...inv, successToast: false, onSuccess: (r) => window.location.assign(r.data.url) });
   const test = useActionMutation<{ connectionId: string }>('integration.test', inv);
   const sync = useActionMutation<{ connectionId: string | null }>('integration.syncNow', inv);
   const disconnect = useActionMutation<{ connectionId: string; confirm: true }>('integration.disconnect', inv);
@@ -534,6 +536,7 @@ function DetailCard({ entry, canManage, mobileOpen, onMobileOpenChange }: { entr
               {c.health.affects.length ? <span style={{ display: 'block' }}>Betroffen: {c.health.affects.join(', ')}.</span> : null}
             </Notice>
           ))}
+          {c.resources.length && entry.category === 'ads' ? <ResourcePicker connection={c} canManage={canManage} /> : null}
           {c.health.campaigns.length ? (
             <p className="small muted" style={{ margin: 0 }}>
               Kampagnen über diese Verbindung: {c.health.campaigns.map((x) => x.name).join(', ')}
@@ -549,6 +552,11 @@ function DetailCard({ entry, canManage, mobileOpen, onMobileOpenChange }: { entr
               <Button size="sm" variant="ghost" icon={<Activity size={14} />} loading={test.isPending} onClick={() => test.mutate({ connectionId: c.id })}>
                 Testen
               </Button>
+              {c.mode === 'live' && entry.liveAvailable ? (
+                <Button size="sm" variant="ghost" icon={<PlugZap size={14} />} loading={live.isPending} onClick={() => live.mutate({ provider: entry.provider })}>
+                  Erneut anmelden
+                </Button>
+              ) : null}
               {entry.category === 'crm' ? (
                 <Button size="sm" variant="ghost" icon={<Table2 size={14} />} onClick={() => setMapping(c.id)}>
                   Feldzuordnung
@@ -625,5 +633,97 @@ function DetailCard({ entry, canManage, mobileOpen, onMobileOpenChange }: { entr
       </Modal>
       {mapping ? <FieldMappingModal connectionId={mapping} title={entry.name} canEdit={canManage} onClose={() => setMapping(null)} /> : null}
     </>
+  );
+}
+
+const RESOURCE_LABEL: Record<string, string> = { meta_ad_account: 'Werbekonto', meta_page: 'Facebook-Seite', instagram_account: 'Instagram-Konto', google_customer: 'Google-Ads-Konto' };
+const PAYMENT_LABEL: Record<string, [string, 'success' | 'error' | 'neutral']> = { ok: ['Zahlung ok', 'success'], failed: ['Zahlungsproblem', 'error'], missing: ['Keine Zahlungsmethode', 'error'], unknown: ['Zahlung unbekannt', 'neutral'] };
+
+/** Auswahl, welches Werbekonto, welche Seite bzw. welches Instagram-Konto neue Kampagnen nutzen (I02, I04) */
+function ResourcePicker({ connection, canManage }: { connection: Connection; canManage: boolean }) {
+  const choose = useActionMutation<{ resourceId: string }>('integration.selectResource', { invalidate: INVALIDATE });
+  const types = [...new Set(connection.resources.map((r) => r.type))].filter((t) => RESOURCE_LABEL[t]);
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      {types.map((type) => {
+        const list = connection.resources.filter((r) => r.type === type);
+        const current = list.find((r) => r.selected) ?? list[0]!;
+        return (
+          <div key={type} className="stack" style={{ gap: 4 }}>
+            <label className="small" htmlFor={`res-${connection.id}-${type}`}>
+              <strong>{RESOURCE_LABEL[type]}</strong> {list.length > 1 ? <span className="muted">· für neue Kampagnen</span> : null}
+            </label>
+            {list.length > 1 && canManage ? (
+              <Select id={`res-${connection.id}-${type}`} value={current.id} disabled={choose.isPending} onChange={(e) => choose.mutate({ resourceId: e.target.value })}>
+                {list.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                    {r.currency ? ` (${r.currency})` : ''}
+                    {r.permissionsOk ? '' : ' – Rechte fehlen'}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <span className="small">{current.name}{current.currency ? ` (${current.currency})` : ''}</span>
+            )}
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              {type === 'meta_ad_account' || type === 'google_customer' ? <Badge tone={PAYMENT_LABEL[current.paymentStatus]?.[1] ?? 'neutral'}>{PAYMENT_LABEL[current.paymentStatus]?.[0] ?? current.paymentStatus}</Badge> : null}
+              <Badge tone={current.permissionsOk ? 'success' : 'error'}>{current.permissionsOk ? 'Rechte ok' : 'Rechte fehlen'}</Badge>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const CONNECT_REASON: Record<string, string> = {
+  state: 'Die Anmeldung ist abgelaufen oder ungültig. Bitte starte die Verbindung erneut.',
+  session: 'Die Rückmeldung gehört nicht zu deiner aktuellen Sitzung bzw. deinem aktuellen Unternehmen. Bitte starte die Verbindung erneut.',
+  code: 'Der Anbieter hat keinen Anmeldecode zurückgegeben.',
+  not_configured: 'Die Live-Anbindung ist in dieser Umgebung nicht eingerichtet.',
+  forbidden: 'Dir fehlt die Berechtigung, Integrationen zu verwalten.',
+  token_invalid: 'Der Anmeldecode war ungültig oder abgelaufen. Bitte starte die Verbindung erneut.',
+  permission: 'Bei der Anmeldung wurden nicht alle nötigen Berechtigungen erteilt.',
+};
+
+/** Ergebnis der Rückleitung vom Anbieter (?connect=ok|failed|cancelled) */
+function ConnectResult({ library }: { library: LibraryEntry[] }) {
+  const [params, setParams] = useSearchParams();
+  const [shown, setShown] = useState<{ result: string; reason: string | null; provider: string | null } | null>(null);
+  useEffect(() => {
+    const result = params.get('connect');
+    if (!result) return;
+    setShown({ result, reason: params.get('reason'), provider: params.get('provider') });
+    const n = new URLSearchParams(params);
+    n.delete('connect');
+    n.delete('reason');
+    setParams(n, { replace: true });
+  }, [params, setParams]);
+  if (!shown) return null;
+  const name = library.find((l) => l.provider === shown.provider)?.name ?? 'Der Anbieter';
+  const close = (
+    <Button size="sm" variant="ghost" onClick={() => setShown(null)}>
+      Schließen
+    </Button>
+  );
+  if (shown.result === 'ok') {
+    return (
+      <Notice tone="info" title={`${name} ist verbunden`}>
+        Werbekonten und Seiten wurden übernommen. Prüfe in den Details, welches Konto und welche Seite neue Kampagnen nutzen. Hinweise zur Verbindung stehen im Aktivitätsprotokoll. {close}
+      </Notice>
+    );
+  }
+  if (shown.result === 'cancelled') {
+    return (
+      <Notice tone="warning" title="Anmeldung abgebrochen">
+        Die Anmeldung bei {name} wurde abgebrochen – es wurde nichts verbunden. {close}
+      </Notice>
+    );
+  }
+  return (
+    <Notice tone="error" title={`Verbindung mit ${name} fehlgeschlagen`}>
+      {(shown.reason && CONNECT_REASON[shown.reason]) ?? 'Der Anbieter hat die Verbindung abgelehnt oder war nicht erreichbar. Details stehen im Aktivitätsprotokoll.'} {close}
+    </Notice>
   );
 }

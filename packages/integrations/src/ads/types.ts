@@ -17,6 +17,8 @@ export interface AdsConnectionContext {
   loginCustomerId?: string | null;
   currency: string;
   timezone: string;
+  /** Lädt eine Bilddatei des Mandanten für den Upload (nur im Veröffentlichungsauftrag gesetzt) */
+  loadAsset?: (assetId: string) => Promise<{ data: Buffer; mimeType: string; filename: string } | null>;
 }
 
 export type PublishStepKind =

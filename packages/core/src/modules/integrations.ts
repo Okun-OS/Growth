@@ -14,6 +14,7 @@ import { INTEGRATION_PROVIDERS, type IntegrationProvider } from '@okun/shared';
 import { defineAction } from '../actions/framework.js';
 import { AppError, notFound, precondition } from '../errors.js';
 import type { AppConfig } from '../config.js';
+import { createOauthState, liveConnectorFor, oauthRedirectUri } from './live-connect.js';
 
 export type IntegrationCategory = 'ads' | 'communication' | 'crm' | 'calendar' | 'tracking' | 'automation';
 
@@ -37,9 +38,9 @@ interface CatalogEntry {
 }
 
 export const INTEGRATION_CATALOG: CatalogEntry[] = [
-  { provider: 'meta_ads', name: 'Meta Ads', category: 'ads', description: 'Facebook- und Instagram-Kampagnen, Leadformulare, Insights.', dataTypes: ['Kampagnen', 'Anzeigen', 'Leads', 'Kennzahlen'], requirement: 'Meta-App mit App-Review (ads_management, leads_retrieval, pages_manage_ads), Business-Verifizierung', liveAdapter: false, sandboxAdapter: true, core: true , syncScope: ['Kampagnen & Anzeigen', 'Leads (Instant Forms)', 'Performance-Daten', 'Kosten & Budget'] },
+  { provider: 'meta_ads', name: 'Meta Ads', category: 'ads', description: 'Facebook- und Instagram-Kampagnen, Leadformulare, Insights.', dataTypes: ['Kampagnen', 'Anzeigen', 'Leads', 'Kennzahlen'], requirement: 'Meta-App mit Facebook Login for Business (Konfigurations-ID), Advanced Access für ads_management, leads_retrieval, pages_manage_ads, Business-Verifizierung', liveAdapter: true, sandboxAdapter: true, core: true , syncScope: ['Kampagnen & Anzeigen', 'Leads (Instant Forms)', 'Performance-Daten', 'Kosten & Budget'] },
   { provider: 'google_ads', name: 'Google Ads', category: 'ads', description: 'Such- und Performance-Kampagnen, Leadformulare, Kennzahlen.', dataTypes: ['Kampagnen', 'Anzeigen', 'Leads', 'Kennzahlen'], requirement: 'Google-Ads-Entwicklertoken (Standardzugriff), OAuth-Client, Verwaltungskonto (MCC)', liveAdapter: false, sandboxAdapter: true, core: true , syncScope: ['Kampagnen & Anzeigen', 'Leads (Lead-Formulare)', 'Performance-Daten', 'Kosten & Budget'] },
-  { provider: 'whatsapp', name: 'WhatsApp Business', category: 'communication', description: 'Cloud API mit Embedded Signup für den KI-Setter.', dataTypes: ['Nachrichten', 'Vorlagen', 'Zustellstatus'], requirement: 'Meta-App mit WhatsApp-Produkt, verifiziertes Business-Konto, Rufnummer, Embedded-Signup-Konfiguration', liveAdapter: true, sandboxAdapter: true, core: true , syncScope: ['Vorlagenstatus', 'Nachrichten & Zustellstatus (Webhooks)'] },
+  { provider: 'whatsapp', name: 'WhatsApp Business', category: 'communication', description: 'Cloud API mit Embedded Signup für den KI-Setter.', dataTypes: ['Nachrichten', 'Vorlagen', 'Zustellstatus'], requirement: 'Meta-App mit WhatsApp-Produkt, verifiziertes Business-Konto, Rufnummer, Embedded-Signup-Konfiguration (Anmeldeablauf noch nicht umgesetzt)', liveAdapter: false, sandboxAdapter: true, core: true , syncScope: ['Vorlagenstatus', 'Nachrichten & Zustellstatus (Webhooks)'] },
   { provider: 'okun_crm', name: 'OKUN CRM', category: 'crm', description: 'Eigenes CRM von OKUN.', dataTypes: ['Kontakte', 'Deals', 'Status'], requirement: 'API-Vertrag des OKUN CRM (Endpunkte, Authentifizierung)', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Kontakte', 'Deals & Status'] },
   { provider: 'hubspot', name: 'HubSpot', category: 'crm', description: 'Kontakte und Deals synchronisieren.', dataTypes: ['Kontakte', 'Deals', 'Status'], requirement: 'HubSpot-App (OAuth) mit CRM-Scopes', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Kontakte', 'Deals & Status'] },
   { provider: 'pipedrive', name: 'Pipedrive', category: 'crm', description: 'Personen und Deals synchronisieren.', dataTypes: ['Personen', 'Deals', 'Status'], requirement: 'Pipedrive-App (OAuth)', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Personen', 'Deals & Status'] },
@@ -66,7 +67,7 @@ const CATALOG_BY_PROVIDER = new Map(INTEGRATION_CATALOG.map((c) => [c.provider, 
 export function liveConfigured(config: AppConfig, provider: IntegrationProvider): boolean {
   const entry = CATALOG_BY_PROVIDER.get(provider);
   if (!entry?.liveAdapter) return false;
-  if (provider === 'whatsapp') return Boolean(config.META_APP_ID && config.META_APP_SECRET && config.META_GRAPH_VERSION);
+  if (provider === 'meta_ads') return Boolean(config.META_APP_ID && config.META_APP_SECRET && config.META_GRAPH_VERSION && config.META_LOGIN_CONFIG_ID);
   return false;
 }
 
@@ -201,18 +202,21 @@ export const connectSandbox = defineAction({
 export const startLiveConnect = defineAction({
   name: 'integration.startLiveConnect',
   title: 'Live-Verbindung starten',
-  description: 'Startet die offizielle Autorisierung beim Anbieter (OAuth bzw. Embedded Signup).',
+  description: 'Startet die offizielle Autorisierung beim Anbieter (OAuth). Liefert die Anmeldeadresse; die Rückleitung schließt die Verbindung ab.',
   input: z.object({ provider: z.enum(INTEGRATION_PROVIDERS) }),
   permission: 'integration:manage',
   effect: 'external',
   aiExposed: false,
   async handler(ctx, input) {
     const entry = CATALOG_BY_PROVIDER.get(input.provider);
-    if (!entry || !liveConfigured(ctx.deps.config, input.provider)) {
+    const connector = liveConfigured(ctx.deps.config, input.provider) ? liveConnectorFor(ctx.deps, input.provider) : null;
+    if (!entry || !connector || !ctx.actor.userId) {
       throw new AppError('not_configured', `Die Live-Anbindung für ${entry?.name ?? input.provider} ist noch nicht verfügbar. Benötigt: ${entry?.requirement ?? 'Adapter und Zugänge'}.`);
     }
-    // Live-OAuth-Flüsse werden je Anbieter mit den freigegebenen Zugängen aktiviert (siehe docs/ZUGAENGE.md).
-    throw new AppError('not_configured', `Der Autorisierungsablauf für ${entry.name} wird nach Bereitstellung der Zugänge freigeschaltet.`);
+    const state = createOauthState(ctx.deps, { tenantId: ctx.tenantId, userId: ctx.actor.userId, provider: connector.provider });
+    const url = connector.authorizeUrl({ redirectUri: oauthRedirectUri(ctx.deps, connector.provider), state });
+    await ctx.tx.insert(integrationLogs).values({ tenantId: ctx.tenantId, provider: input.provider, level: 'info', action: 'connect_start', status: 'info', message: `Anmeldung bei ${entry.name} gestartet`, actorType: 'user' });
+    return { data: { url }, summary: `Weiter zur Anmeldung bei ${entry.name}` };
   },
 });
 

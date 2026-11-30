@@ -1,10 +1,11 @@
 /**
  * Meta Lead Ads (API02): Abruf eines Leads per leadgen_id nach Eingang des leadgen-Webhooks.
- * Graph-Version per Konfiguration (META_GRAPH_VERSION, vor Release prüfen).
- * Nicht gegen die echte Meta-API getestet: App Review (leads_retrieval) und Seitenrechte stehen aus.
+ * Über den gemeinsamen Graph-Client (appsecret_proof, Fehlerabbildung, Version aus META_GRAPH_VERSION).
+ * Zugriffsschlüssel: System-User-Token der Live-Verbindung (Facebook Login for Business).
  * Signaturprüfung des Webhooks: verifyMetaSignature (whatsapp/cloud.ts, gleiches Verfahren).
  */
-import { ExternalServiceError, fetchJson } from '../types.js';
+import { ExternalServiceError } from '../types.js';
+import type { MetaGraph } from './meta-graph.js';
 
 export interface MetaLead {
   id: string;
@@ -23,14 +24,12 @@ export interface MetaLeadRetrieval {
 
 export class MetaGraphLeadRetrieval implements MetaLeadRetrieval {
   readonly mode = 'live' as const;
-  constructor(private readonly graphVersion: string) {}
+  constructor(private readonly graph: MetaGraph) {}
 
   async fetchLead(accessToken: string, leadgenId: string): Promise<MetaLead> {
     if (!/^\d{1,30}$/.test(leadgenId)) throw new ExternalServiceError('meta', 'invalid_id', 'Ungültige Lead-ID.', false);
-    const url = `https://graph.facebook.com/${this.graphVersion}/${leadgenId}?fields=${encodeURIComponent('created_time,field_data,ad_id,form_id,campaign_id,is_organic')}`;
-    const res = await fetchJson<{ id: string; created_time: string; ad_id?: string; form_id?: string; campaign_id?: string; is_organic?: boolean; field_data?: { name: string; values?: string[] }[] }>('meta', url, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      timeoutMs: 15_000,
+    const res = await this.graph.get<{ id: string; created_time: string; ad_id?: string; form_id?: string; campaign_id?: string; is_organic?: boolean; field_data?: { name: string; values?: string[] }[] }>(leadgenId, accessToken, {
+      fields: 'created_time,field_data,ad_id,form_id,campaign_id,is_organic',
     });
     return {
       id: res.id,

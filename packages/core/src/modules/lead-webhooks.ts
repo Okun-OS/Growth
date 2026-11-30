@@ -13,7 +13,7 @@ import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { ads, campaignPlatforms, inboundWebhookEvents, integrationConnections, integrationResources, withTenant, type FormDefinition, type LeadAnswer, type Tx } from '@okun/db';
 import { PLATFORMS } from '@okun/shared';
-import { verifyMetaSignature, type MetaLead } from '@okun/integrations';
+import { ExternalServiceError, verifyMetaSignature, type MetaLead } from '@okun/integrations';
 import { defineAction } from '../actions/framework.js';
 import { AppError, precondition } from '../errors.js';
 import { enqueueJob } from '../jobs.js';
@@ -22,6 +22,7 @@ import type { CoreDeps } from '../deps.js';
 import { ingestLead, type LeadIngestInput } from './leads.js';
 import { nativeFormFor } from './ads.js';
 import { connectionUsageAllowed } from './integrations.js';
+import { markLiveConnectionExpired, receiveMetaBusinessIntegrationEvents } from './live-connect.js';
 
 type Contact = LeadIngestInput['contact'];
 
@@ -142,6 +143,8 @@ export async function receiveMetaLeadgenWebhook(deps: CoreDeps, rawBody: string,
   } catch {
     throw new AppError('validation', 'Unbekanntes Webhook-Format.');
   }
+  // Facebook Login for Business: Deinstallation bzw. geänderte Freigaben (Thema „Application“)
+  if (parsed.object === 'application') return receiveMetaBusinessIntegrationEvents(deps, parsed.entry);
   const result = { accepted: 0, duplicates: 0, ignored: 0 };
   for (const entry of parsed.entry)
     for (const change of entry.changes) {
@@ -248,7 +251,17 @@ registerJobHandlers((deps) => ({
       await markEvent(deps, p.eventId, 'failed', 'Kein gültiges Zugriffstoken – bitte Meta neu verbinden');
       h.fatal('Kein Zugriffstoken');
     }
-    const lead = await deps.external.metaLeads!.fetchLead(token!, p.leadgenId); // Fehler → Wiederholung mit Backoff
+    let lead: MetaLead;
+    try {
+      lead = await deps.external.metaLeads!.fetchLead(token!, p.leadgenId); // sonstige Fehler → Wiederholung mit Backoff
+    } catch (err) {
+      if (err instanceof ExternalServiceError && err.code === 'token_invalid') {
+        await markLiveConnectionExpired(deps, tenantId, conn!.id, 'meta_ads', err.message);
+        await markEvent(deps, p.eventId, 'failed', 'Meta-Anmeldung abgelaufen – bitte erneut anmelden');
+        h.fatal('Meta-Anmeldung abgelaufen');
+      }
+      throw err;
+    }
     const res = await withTenant(deps.db.app, { tenantId, userId: null }, (tx) => ingestMetaLead(tx, tenantId, lead, { connectionId: conn!.id, isTest: false }));
     await markEvent(deps, p.eventId, 'processed');
     return { leadId: res.leadId, created: res.created };

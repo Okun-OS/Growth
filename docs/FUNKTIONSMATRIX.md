@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 362 · 🟡 teilweise: 111 · 🧪 Testadapter: 21 · ⬜ offen: 36 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 362 · 🟡 teilweise: 118 · 🧪 Testadapter: 16 · ⬜ offen: 36 · 📄 dokumentiert: 3 · ⛔ blockiert: 12
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -16,7 +16,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Kampagnenübersicht (S. 20–22) | 15 | ✅ umgesetzt: 15 |
 | Kampagnen-Workspace (S. 23–27) | 30 | ✅ umgesetzt: 27 · 🟡 teilweise: 3 |
 | Kampagnenerstellung (S. 28–33) | 24 | ✅ umgesetzt: 18 · 🧪 Testadapter: 2 · 🟡 teilweise: 4 |
-| Kampagnenplattform, Anzeigenmanager & Publishing (S. 34–35, 64–70) | 40 | ✅ umgesetzt: 13 · 🧪 Testadapter: 6 · ⬜ offen: 10 · ⛔ blockiert: 2 · 📄 dokumentiert: 1 · 🟡 teilweise: 8 |
+| Kampagnenplattform, Anzeigenmanager & Publishing (S. 34–35, 64–70) | 40 | ✅ umgesetzt: 13 · 🟡 teilweise: 14 · ⬜ offen: 10 · 🧪 Testadapter: 1 · 📄 dokumentiert: 1 · ⛔ blockiert: 1 |
 | Creative Studio (S. 36, 41–47) | 40 | ✅ umgesetzt: 19 · 🧪 Testadapter: 1 · 🟡 teilweise: 16 · ⬜ offen: 4 |
 | Leadformular- & Quiz-Builder (S. 37, 48–54) | 36 | ✅ umgesetzt: 24 · 🟡 teilweise: 12 |
 | KI-Landingpage-Builder (S. 38, 55–61) | 40 | 🟡 teilweise: 14 · ✅ umgesetzt: 24 · ⬜ offen: 2 |
@@ -25,7 +25,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 32 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 |
 | KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 34 · 🟡 teilweise: 2 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
 | Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 36 · 🟡 teilweise: 3 · ⛔ blockiert: 1 |
-| Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · ⛔ blockiert: 4 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
+| Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · 🟡 teilweise: 8 · ⛔ blockiert: 3 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 10 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 |
 | Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 25 · ⛔ blockiert: 3 · 🟡 teilweise: 8 · 🧪 Testadapter: 4 |
 | Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 30 · 🟡 teilweise: 9 · ⬜ offen: 1 |
@@ -154,10 +154,10 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | ID | Funktion | Seite(n) | Modul | Status | Umsetzung | Tests | Hinweis |
 |---|---|---|---|---|---|---|---|
 | P01 | Gemeinsamer Kampagnenentwurf | 34 | Gemeinsamer Entwurf | ✅ umgesetzt | campaigns/ads/campaignPlatforms | publishing.test.ts |  |
-| P02 | Publishing Engine | 34 | Publishing Engine | 🧪 Testadapter | core/modules/publishing.ts | publishing.test.ts | Idempotente Schritte, Teilfehler, Retry ohne Duplikate; extern nur Testadapter |
-| P03 | Veröffentlichung & Fehler | 34 | Publishing Engine | 🧪 Testadapter | core/modules/publishing.ts | publishing.test.ts | Idempotente Schritte, Teilfehler, Retry ohne Duplikate; extern nur Testadapter |
+| P02 | Publishing Engine | 34 | Publishing Engine | 🟡 teilweise | core/modules/publishing.ts, integrations/ads/meta-publisher.ts (Marketing API v27.0) | publishing.test.ts, packages/integrations/test/meta-live.test.ts, packages/core/test/meta-live.test.ts | Idempotente Schritte, Teilfehler, Retry ohne Duplikate; Meta live (Nachbau getestet, Freischaltung je Kunde), Google Testadapter |
+| P03 | Veröffentlichung & Fehler | 34 | Publishing Engine | 🟡 teilweise | core/modules/publishing.ts, integrations/ads/meta-publisher.ts (Marketing API v27.0) | publishing.test.ts, packages/integrations/test/meta-live.test.ts, packages/core/test/meta-live.test.ts | Idempotente Schritte, Teilfehler, Retry ohne Duplikate; Meta live (Nachbau getestet, Freischaltung je Kunde), Google Testadapter |
 | P04 | YouTube und Google | 34 | YouTube/Demand Gen/PMax | ⬜ offen | — | — | Nur Suchanzeigen und Meta-Einzelbild in diesem Stand |
-| P05 | Eigene Konten (MVP) | 35 | Eigene Werbekonten | ⛔ blockiert | integrations.ts (Testverbindung) | settings-api.test.ts | OAuth/App-Review ausstehend (ZUGAENGE.md) |
+| P05 | Eigene Konten (MVP) | 35 | Eigene Werbekonten | 🟡 teilweise | Meta: Facebook Login for Business (live-connect.ts, MetaConnector) mit Kontenauswahl je Art; Google: Testverbindung | packages/core/test/meta-live.test.ts, apps/api/test/meta-live-api.test.ts, packages/integrations/test/meta-live.test.ts | Meta gegen Graph-API-Nachbau getestet, echte Abnahme nach App-Prüfung; Google Ads folgt |
 | P06 | Verwaltete Konten (Ziel) | 35 | Verwaltete Konten | ⬜ offen | — | — | Zielmodell, Partnerfreigaben nötig |
 | P07 | Zahlungsabwicklung | 35 | Zahlungsabwicklung | 🧪 Testadapter | payments/stripe.ts, sandbox | core-chain.test.ts | Stripe-Adapter vorhanden; ohne Zugang Testmodus |
 | P08 | Offene Voraussetzungen | 35 | Offene Voraussetzungen | 📄 dokumentiert | docs/OFFENE_PUNKTE.md | — |  |
@@ -181,9 +181,9 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | P26 | Werbekonto verbinden | 67 | Werbekonto verbinden | ⛔ blockiert | Integrationscenter | — | Nur Testverbindung bis Zugänge vorliegen |
 | P27 | Zahlungsstatus & Kosten | 67 | Kosten & Freigabeübersicht | ✅ umgesetzt | PreflightSection | publishing.test.ts | Softwaregebühr getrennt vom Werbebudget |
 | P28 | Freigabeübersicht | 67 | Kosten & Freigabeübersicht | ✅ umgesetzt | PreflightSection | publishing.test.ts | Softwaregebühr getrennt vom Werbebudget |
-| P29 | Veröffentlichen | 67 | Veröffentlichen, Status, Retry | 🧪 Testadapter | publishing.ts | publishing.test.ts | Teilfehler, Timeout-Abgleich, Retry getestet; extern Testadapter |
-| P30 | Publishing-Status | 68 | Veröffentlichen, Status, Retry | 🧪 Testadapter | publishing.ts | publishing.test.ts | Teilfehler, Timeout-Abgleich, Retry getestet; extern Testadapter |
-| P31 | Teilfehler & Wiederholen | 68 | Veröffentlichen, Status, Retry | 🧪 Testadapter | publishing.ts | publishing.test.ts | Teilfehler, Timeout-Abgleich, Retry getestet; extern Testadapter |
+| P29 | Veröffentlichen | 67 | Veröffentlichen, Status, Retry | 🟡 teilweise | publishing.ts, MetaAdsPublisher (Status, Ablehnungsgründe, Kennzahlen) | publishing.test.ts, packages/core/test/meta-live.test.ts | Teilfehler, Timeout-Abgleich über Kennung im Objektnamen, Retry getestet; Meta live gegen Nachbau, Google Testadapter |
+| P30 | Publishing-Status | 68 | Veröffentlichen, Status, Retry | 🟡 teilweise | publishing.ts, MetaAdsPublisher (Status, Ablehnungsgründe, Kennzahlen) | publishing.test.ts, packages/core/test/meta-live.test.ts | Teilfehler, Timeout-Abgleich über Kennung im Objektnamen, Retry getestet; Meta live gegen Nachbau, Google Testadapter |
+| P31 | Teilfehler & Wiederholen | 68 | Veröffentlichen, Status, Retry | 🟡 teilweise | publishing.ts, MetaAdsPublisher (Status, Ablehnungsgründe, Kennzahlen) | publishing.test.ts, packages/core/test/meta-live.test.ts | Teilfehler, Timeout-Abgleich über Kennung im Objektnamen, Retry getestet; Meta live gegen Nachbau, Google Testadapter |
 | P32 | Anzeigenverwaltung | 68 | Anzeigenverwaltung | 🟡 teilweise | AdsTab | publishing.test.ts | Duplizieren, Archivieren, Versionen, Pausieren je Plattform; Metriken/Filter und externe Änderungserkennung offen |
 | P33 | Schnellaktionen | 68 | Anzeigenverwaltung | 🟡 teilweise | AdsTab | publishing.test.ts | Duplizieren, Archivieren, Versionen, Pausieren je Plattform; Metriken/Filter und externe Änderungserkennung offen |
 | P34 | Bearbeitung & Synchronisierung | 68 | Anzeigenverwaltung | 🟡 teilweise | AdsTab | publishing.test.ts | Duplizieren, Archivieren, Versionen, Pausieren je Plattform; Metriken/Filter und externe Änderungserkennung offen |
@@ -246,7 +246,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | F01 | Conversion-Ort | 37 | Leadformular & Quiz | ✅ umgesetzt | CampaignSetupPage (Conversion-Weg je Plattform), form.useAsDestination | forms.test.ts | Meta-/Google-nativ, externe URL, OKUN-Webformular; Landingpage folgt mit L-Modul |
 | F02 | Formular-Builder | 37 | Leadformular & Quiz | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/BuilderTab.tsx, packages/shared/src/forms.ts | forms.test.ts, e2e/funnel.spec.ts | Titel, Einstieg, Bild, Kontaktfelder, Fragen, Optionen, Reihenfolge, Pflichtfelder, Datenschutzlink, Abschluss, CTA |
 | F03 | Quiz und Qualifizierung | 37 | Leadformular & Quiz | ✅ umgesetzt | shared/forms.ts (Pfade, Scoring), LogicTab.tsx, FormPreview.tsx | forms.test.ts | Mehrstufig, Verzweigungen, Punkte, Vorschau mobil/desktop, Testeinreichung, Versionen |
-| F04 | Daten und Tracking | 37 | Leadformular & Quiz | 🟡 teilweise | lead-webhooks.ts, forms.ts (submitPublicForm), ingestLead | lead-webhooks.test.ts, forms.test.ts | Webhooks Meta/Google, Dubletten, Zuordnung Kanal/Anzeige/Version, Einwilligung + separates WhatsApp-Opt-in; Live-Abruf bei Meta ungetestet (App Review offen) |
+| F04 | Daten und Tracking | 37 | Leadformular & Quiz | 🟡 teilweise | lead-webhooks.ts, forms.ts (submitPublicForm), ingestLead | lead-webhooks.test.ts, forms.test.ts | Webhooks Meta/Google, Dubletten, Zuordnung Kanal/Anzeige/Version, Einwilligung + separates WhatsApp-Opt-in; Meta-Leadabruf mit System-User-Schlüssel gegen Nachbau getestet (echte Abnahme nach App-Prüfung) |
 | F05 | Conversion-Empfehlung | 49 | Conversion-Strategie | 🟡 teilweise | Strategie (conversionRecommendation), CampaignSetupPage | core-chain.test.ts | Empfehlung je Plattform mit Gründen/Risiken aus der Strategie; Lernen aus realen Ergebnissen (F07) folgt mit Optimization Engine |
 | F06 | Weg wählen oder vergleichen | 49 | Conversion-Strategie | 🟡 teilweise | Strategie (conversionRecommendation), CampaignSetupPage | core-chain.test.ts | Empfehlung je Plattform mit Gründen/Risiken aus der Strategie; Lernen aus realen Ergebnissen (F07) folgt mit Optimization Engine |
 | F07 | Lernen aus realen Ergebnissen | 49 | Conversion-Strategie | 🟡 teilweise | Strategie (conversionRecommendation), CampaignSetupPage | core-chain.test.ts | Empfehlung je Plattform mit Gründen/Risiken aus der Strategie; Lernen aus realen Ergebnissen (F07) folgt mit Optimization Engine |
@@ -271,8 +271,8 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | F26 | Live-Vorschau | 52 | Branding & Vorschau | ✅ umgesetzt | packages/renderer (Formularseite), DesignTab.tsx, FormPreview.tsx | public-forms-api.test.ts, e2e/funnel.spec.ts | Responsiv, barrierearm, kontraststarke Button-Schrift, Vorschau mit identischem Renderer |
 | F27 | Autosave, Undo/Redo und Versionen | 53 | Autosave & Versionen | ✅ umgesetzt | FormBuilderPage.tsx (Verlauf, Revisionsschutz), form.restoreVersion/duplicate/rename/archive | forms.test.ts, visuelle Prüfung per Browser-Skript (nicht automatisiert) | Undo/Redo, Konflikterkennung, ungenutzte Entwürfe löschbar |
 | F28 | Kompatibilitätsprüfung | 53 | Kompatibilitätsprüfung | 🟡 teilweise | validateFormDefinition, validateAd/Preflight | forms.test.ts, publishing.test.ts | Webformular vollständig; native Plattformgrenzen über den nativen Formulareditor (max. 3 Fragen) |
-| F29 | Native Veröffentlichung | 53 | Veröffentlichung | 🟡 teilweise | form.publishWeb, /p/f/:id (public-forms.ts), Publishing Engine (native) | forms.test.ts, public-forms-api.test.ts, publishing.test.ts, e2e/funnel.spec.ts | OKUN-Webformular live; native Meta/Google-Formulare nur im Testmodus (Live-Adapter blockiert) |
-| F30 | Status und Änderungsregeln | 53 | Veröffentlichung | 🟡 teilweise | form.publishWeb, /p/f/:id (public-forms.ts), Publishing Engine (native) | forms.test.ts, public-forms-api.test.ts, publishing.test.ts, e2e/funnel.spec.ts | OKUN-Webformular live; native Meta/Google-Formulare nur im Testmodus (Live-Adapter blockiert) |
+| F29 | Native Veröffentlichung | 53 | Veröffentlichung | 🟡 teilweise | form.publishWeb, /p/f/:id (public-forms.ts), Publishing Engine (native) | forms.test.ts, public-forms-api.test.ts, publishing.test.ts, e2e/funnel.spec.ts | OKUN-Webformular live; Meta-Sofortformular über den Live-Adapter (Nachbau getestet); Google-Lead-Formular folgt |
+| F30 | Status und Änderungsregeln | 53 | Veröffentlichung | 🟡 teilweise | form.publishWeb, /p/f/:id (public-forms.ts), Publishing Engine (native) | forms.test.ts, public-forms-api.test.ts, publishing.test.ts, e2e/funnel.spec.ts | OKUN-Webformular live; Meta-Sofortformular über den Live-Adapter (Nachbau getestet); Google-Lead-Formular folgt |
 | F31 | Lead-Eingang und Zuordnung | 53 | Lead-Eingang | 🟡 teilweise | lead-webhooks.ts, routes/webhooks.ts, submitPublicForm | lead-webhooks.test.ts, forms.test.ts, e2e/funnel.spec.ts | Meta-Signatur + Abruf im Worker, Google-Schlüssel je Verbindung, Replay-Schutz; Live-Test mit echten Konten offen |
 | F32 | Formular-Performance | 53 | Formular-Performance | ✅ umgesetzt | apps/web/src/pages/campaigns/forms/PerformanceView.tsx, formStats | forms.test.ts | Aufrufe/Starts/Abschlüsse, Abbruch je Schritt, qualifizierte Leads; Kosten nur auf Kampagnenebene |
 | F33 | Conversion-Weg überwachen | 54 | Optimierung Conversion-Weg | 🟡 teilweise | Funnel-Abbruch-Signal (F33) | packages/core/test/optimization.test.ts | Kontrollierte Tests (F34) folgen mit dem Experiment-Modul |
@@ -500,7 +500,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | I09 | Integrationsbibliothek | 93 | Kennzahlen, Protokoll, Bibliothek, Details | ✅ umgesetzt | integrations.ts, IntegrationsSettings | settings-api.test.ts | Nur produktiv konfigurierte Adapter als live verfügbar |
 | I10 | Suche und Filter | 93 | Kennzahlen, Protokoll, Bibliothek, Details | ✅ umgesetzt | integrations.ts, IntegrationsSettings | settings-api.test.ts | Nur produktiv konfigurierte Adapter als live verfügbar |
 | I11 | Integrationsdetails | 93 | Kennzahlen, Protokoll, Bibliothek, Details | ✅ umgesetzt | integrations.ts, IntegrationsSettings | settings-api.test.ts | Nur produktiv konfigurierte Adapter als live verfügbar |
-| I12 | System verbinden | 93 | System verbinden | ⛔ blockiert | startLiveConnect | settings-api.test.ts | Live-OAuth erst mit Zugängen; Testverbindung verfügbar |
+| I12 | System verbinden | 93 | System verbinden | 🟡 teilweise | integration.startLiveConnect (signierter state), Rückleitung /api/integrations/:provider/callback, integration.completeLiveConnect, integration.selectResource; Deautorisierung, Datenlöschung, Business-Integrations-Webhooks | packages/core/test/meta-live.test.ts, apps/api/test/meta-live-api.test.ts | Meta live; Google Ads folgt; WhatsApp (Embedded Signup) offen |
 | I13 | Mehrere Konten | 94 | Mehrere Konten | 🟡 teilweise | integrationResources | — |  |
 | I14 | Verbindung verwalten | 94 | Verbindung verwalten | ✅ umgesetzt | integration.test/disconnect | — | Trennen stoppt externe Anzeigen nicht (Hinweis) |
 | I15 | Growth AI Setup | 94 | Growth AI Setup | 🟡 teilweise | Setup-Assistent mit Fokus „integrations“: fehlende/gestörte Verbindungen mit Lösung im Kontext; darf testen, Synchronisierung nur mit Freigabe, keine Rechteerweiterung | packages/core/test/integrations.test.ts | Gesprächsführung erst mit verbundenem Sprachmodell |

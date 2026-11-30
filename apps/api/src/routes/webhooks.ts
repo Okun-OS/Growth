@@ -5,7 +5,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { metaVerifyChallenge, receiveGoogleLeadWebhook, receiveMetaLeadgenWebhook, receiveResendWebhook, receiveStripeWebhook, type CoreDeps } from '@okun/core';
+import { handleMetaDeauthorization, metaVerifyChallenge, receiveGoogleLeadWebhook, receiveMetaLeadgenWebhook, receiveResendWebhook, receiveStripeWebhook, type CoreDeps } from '@okun/core';
 
 export async function registerWebhookRoutes(app: FastifyInstance, deps: CoreDeps) {
   // Meta: Abo-Bestätigung (hub.challenge)
@@ -19,6 +19,18 @@ export async function registerWebhookRoutes(app: FastifyInstance, deps: CoreDeps
   app.post('/api/webhooks/meta', { config: { rateLimit: { max: 600, timeWindow: '1 minute' } }, bodyLimit: 512 * 1024 }, async (req) => {
     const result = await receiveMetaLeadgenWebhook(deps, req.rawBody ?? '', req.headers['x-hub-signature-256'] as string | undefined);
     return { ok: true, ...result };
+  });
+
+  // Meta: App bei Meta entfernt (Deautorisierung) bzw. Datenlöschung angefordert – signed_request mit App-Geheimnis
+  const signedRequestOf = (body: unknown) => String((body as Record<string, unknown> | null)?.signed_request ?? '');
+  app.post('/api/webhooks/meta/deauthorize', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } }, bodyLimit: 64 * 1024 }, async (req) => {
+    await handleMetaDeauthorization(deps, signedRequestOf(req.body), 'deauthorize');
+    return { ok: true };
+  });
+  app.post('/api/webhooks/meta/data-deletion', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } }, bodyLimit: 64 * 1024 }, async (req) => {
+    const r = await handleMetaDeauthorization(deps, signedRequestOf(req.body), 'data_deletion');
+    // Von Meta erwartetes Antwortformat: Status-URL und Bestätigungscode für die betroffene Person
+    return { url: r.statusUrl, confirmation_code: r.confirmationCode };
   });
 
   // Stripe: Rechnungen und Abo-Status (Signatur über STRIPE_WEBHOOK_SECRET; Verarbeitung im Worker)

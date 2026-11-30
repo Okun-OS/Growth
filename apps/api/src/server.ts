@@ -57,6 +57,12 @@ export function clientIpOf(req: FastifyRequest, header: string | undefined): str
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+/** URL für Protokolle: Pfad ohne Query (Codes, Tokens, Signaturen bleiben aus den Logs) */
+export function logSafeUrl(url: string): string {
+  const i = url.indexOf('?');
+  return i === -1 ? url : `${url.slice(0, i)}?[entfernt]`;
+}
+
 export async function buildServer(deps: CoreDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: deps.config.isTest
@@ -64,6 +70,8 @@ export async function buildServer(deps: CoreDeps): Promise<FastifyInstance> {
       : {
           level: deps.config.LOG_LEVEL,
           redact: { paths: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-hub-signature-256"]', 'req.headers["stripe-signature"]', 'req.headers["svix-signature"]', '*.password', '*.token'], censor: '[entfernt]' },
+          // Ohne Query-Parameter protokollieren: dort stehen OAuth-Codes, signierte Links und Bestätigungstokens
+          serializers: { req: (req: FastifyRequest) => ({ method: req.method, url: logSafeUrl(req.url), host: req.host, remoteAddress: req.ip }) },
         },
     // Nur die konfigurierte Zahl Proxy-Stufen vertrauen (0 = keine; Standard 1 = der Hoster-Proxy davor)
     trustProxy: (_address: string, hop: number) => hop < deps.config.TRUST_PROXY_HOPS,
@@ -84,6 +92,13 @@ export async function buildServer(deps: CoreDeps): Promise<FastifyInstance> {
   });
   await app.register(rateLimit, { global: true, max: 600, timeWindow: '1 minute', keyGenerator: (req) => req.clientIp });
   await app.register(multipart, { limits: { fileSize: 25 * 1024 * 1024, files: 5 } });
+
+  // Formularkodierte Server-zu-Server-Aufrufe (Meta: Deautorisierung und Datenlöschung per signed_request)
+  app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 64 * 1024 }, (req, body, done) => {
+    const raw = typeof body === 'string' ? body : body.toString('utf8');
+    (req as FastifyRequest).rawBody = raw;
+    done(null, Object.fromEntries(new URLSearchParams(raw)));
+  });
 
   // Rohkörper für Webhook-Signaturprüfung behalten
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => {
