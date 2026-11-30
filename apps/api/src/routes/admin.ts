@@ -57,6 +57,11 @@ import {
   startSupportSession,
   supportAction,
   supportView,
+  adminClosureQueue,
+  adminTenantClosure,
+  declineTenantClosure,
+  executeTenantClosure,
+  revertTenantClosure,
   type CoreDeps,
   type StaffSession,
 } from '@okun/core';
@@ -123,6 +128,13 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: CoreDeps) 
   app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/status', async (req) => setTenantStatus(deps, req.staff, tenantStatusInput.parse({ ...(req.body as object), tenantId: req.params.id })));
   app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/billing-rules', async (req) => adminSetBillingRules(deps, req.staff, z.string().uuid().parse(req.params.id), req.body));
   app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/ai-limit', async (req) => setAiLimit(deps, req.staff, aiLimitInput.parse({ ...(req.body as object), tenantId: req.params.id })));
+
+  // ------------------------------------------------------------ Kontoschließung (SA39)
+  app.get('/api/admin/closures', async (req) => adminClosureQueue(deps, req.staff));
+  app.get<{ Params: { id: string } }>('/api/admin/tenants/:id/closure', async (req) => adminTenantClosure(deps, req.staff, z.uuid().parse(req.params.id)));
+  app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/closure/execute', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => executeTenantClosure(deps, req.staff, { ...(req.body as object), tenantId: req.params.id }));
+  app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/closure/decline', async (req) => declineTenantClosure(deps, req.staff, { ...(req.body as object), tenantId: req.params.id }));
+  app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/closure/revert', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => revertTenantClosure(deps, req.staff, { ...(req.body as object), tenantId: req.params.id }));
 
   // ------------------------------------------------------------ Abrechnung
   app.get('/api/admin/billing/records', async (req) => adminBillingRecords(deps, req.staff, recordFilter.parse(req.query)));

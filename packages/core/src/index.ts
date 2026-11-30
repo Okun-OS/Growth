@@ -55,4 +55,5 @@ export * from './modules/integration-center.js';
 export * from './modules/admin-support.js';
 export * from './modules/privacy.js';
 export * from './modules/tenant-export.js';
+export * from './modules/tenant-closure.js';
 export * from './modules/setter-readiness.js';

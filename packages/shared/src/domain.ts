@@ -35,13 +35,14 @@ export const PERMISSIONS = [
   'automation:manage', // Autopilot-Regeln, Freigaben
   'ai:use',
   'privacy:manage', // Datenauskunft, Löschung, Aufbewahrungsfristen (nur Owner/Admin)
+  'account:close', // Kontoschließung beantragen oder zurückziehen (nur Owner)
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 /** Rollenmatrix (Vorschlag, in docs/ROLLENMATRIX.md dokumentiert; finale Freigabe offen). */
 export const ROLE_PERMISSIONS: Record<TenantRole, readonly Permission[]> = {
   owner: PERMISSIONS,
-  admin: PERMISSIONS,
+  admin: PERMISSIONS.filter((p) => p !== 'account:close'),
   marketing: [
     'tenant:read', 'billing:read', 'profile:read', 'profile:write', 'campaign:read', 'campaign:write',
     'campaign:publish', 'creative:write', 'creative:generate', 'lead:read', 'setter:read',

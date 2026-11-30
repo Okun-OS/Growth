@@ -12,6 +12,7 @@ import { apiGet, apiPost, errorMessage } from '../../app/api';
 import { Badge, Button, EmptyState, ErrorState, Field, Input, Modal, Notice, Select, Skeleton, Textarea, useToast } from '../../components/ui';
 import { eur, hasRole, usd, useStaff } from './AdminApp';
 import { CreateCustomerButton, SupportSessionsPanel, TenantSupportCard } from './AdminSupportPages';
+import { ClosureQueueNotice, TenantClosureCard } from './AdminClosure';
 
 export function useAdmin<T>(key: unknown[], path: string, params?: Record<string, string | number | undefined>) {
   return useQuery({ queryKey: ['admin', ...key], queryFn: () => apiGet<T>(path, params) });
@@ -91,6 +92,12 @@ const ACTION_LABEL: Record<string, string> = {
   'billing.dispute_rejected': 'Reklamation abgelehnt',
   'tenant.suspended': 'Kunde gesperrt',
   'tenant.reactivated': 'Kunde reaktiviert',
+  'tenant.closed': 'Konto geschlossen',
+  'tenant.closure_declined': 'Schließungsantrag nicht ausgeführt',
+  'tenant.closure_reverted': 'Geschlossenes Konto wieder aktiviert',
+  'tenant.purged': 'Kontodaten endgültig gelöscht',
+  'privacy.export.ready': 'Komplettexport erstellt',
+  'privacy.export.downloaded': 'Komplettexport heruntergeladen',
   'job.retried': 'Job wiederholt',
   'system.global_stop': 'Globaler Stopp aktiviert',
   'system.global_resume': 'Globaler Stopp aufgehoben',
@@ -312,6 +319,7 @@ export function AdminTenantsPage() {
   return (
     <div className="stack" style={{ gap: 16 }}>
       <PageHead icon={<Building2 size={28} />} title="Kundenunternehmen" subtitle="Suchen, filtern, Details – Kundenkontext immer eindeutig sichtbar." actions={<CreateCustomerButton />} />
+      <ClosureQueueNotice />
       <form
         className="toolbar"
         onSubmit={(e) => {
@@ -462,6 +470,7 @@ export function AdminTenantDetailPage() {
         }
       />
       <TenantSupportCard tenantId={d.tenant.id} tickets={d.tickets.map((t) => ({ id: t.id, subject: t.subject }))} />
+      <TenantClosureCard tenantId={d.tenant.id} />
       <div className="admin-grid">
         <section className="card">
           <h2 className="card__title">Vertrag & Tarif</h2>

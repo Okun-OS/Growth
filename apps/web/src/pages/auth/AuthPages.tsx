@@ -4,6 +4,7 @@
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { MailCheck, ShieldCheck } from 'lucide-react';
 import { apiPost, ApiError, errorMessage } from '../../app/api';
 import { useSession } from '../../app/session';
@@ -235,6 +236,53 @@ export function VerifyPendingPage() {
   return (
     <AuthLayout title="Bitte bestätige deine E-Mail" subtitle="Bevor du loslegen kannst, bestätige bitte deine E-Mail-Adresse.">
       <CheckEmailInner email={session?.email ?? ''} />
+    </AuthLayout>
+  );
+}
+
+/** Gesperrtes oder geschlossenes Unternehmenskonto (SA14, SA39): kein Zugriff auf den Kundenbereich. */
+export function TenantInactivePage() {
+  const { session, refresh } = useSession();
+  const qc = useQueryClient();
+  const current = session?.memberships.find((m) => m.tenantId === session.activeTenantId);
+  const others = session?.memberships.filter((m) => m.tenantId !== session.activeTenantId && m.tenantStatus === 'active') ?? [];
+  const closed = current?.tenantStatus === 'cancelled';
+  return (
+    <AuthLayout
+      title={closed ? 'Dein Unternehmenskonto ist geschlossen' : 'Dein Unternehmenskonto ist gesperrt'}
+      subtitle={current ? `Kein Zugriff auf „${current.tenantName}“.` : undefined}
+    >
+      <div className="stack">
+        {closed ? (
+          <p>
+            Die Daten werden nach Ablauf der vereinbarten Frist endgültig gelöscht. Rechnungen und Abrechnungsnachweise bewahrt OKUN im Rahmen der gesetzlichen Pflichten auf. Bei Fragen wende dich an den OKUN-Support.
+          </p>
+        ) : (
+          <p>Der Zugriff ist derzeit gesperrt, automatische Abläufe sind pausiert. Bitte wende dich an den OKUN-Support.</p>
+        )}
+        {others.map((m) => (
+          <Button
+            key={m.tenantId}
+            variant="primary"
+            onClick={async () => {
+              await apiPost('/api/workspaces/switch', { tenantId: m.tenantId });
+              qc.clear();
+              await refresh();
+            }}
+          >
+            Zu „{m.tenantName}“ wechseln
+          </Button>
+        ))}
+        <Button
+          variant="ghost"
+          onClick={async () => {
+            await apiPost('/api/auth/logout');
+            window.location.assign('/login');
+          }}
+        >
+          Abmelden
+        </Button>
+      </div>
     </AuthLayout>
   );
 }

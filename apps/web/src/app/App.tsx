@@ -17,6 +17,7 @@ import {
   ResetPasswordPage,
   VerifyEmailPage,
   VerifyPendingPage,
+  TenantInactivePage,
 } from '../pages/auth/AuthPages';
 import { WorkspacePage } from '../pages/onboarding/WorkspacePage';
 
@@ -86,6 +87,8 @@ function RequireApp() {
   if (session.mfaEnabled && !session.mfaVerified) return <Navigate to="/auth/mfa" replace />;
   if (!session.emailVerified) return <Navigate to="/verify-pending" replace />;
   if (!session.activeTenantId) return <Navigate to="/onboarding/workspace" replace />;
+  const active = session.memberships.find((m) => m.tenantId === session.activeTenantId);
+  if (active && active.tenantStatus !== 'active') return <TenantInactivePage />;
   return (
     <AppShell>
       <Suspense fallback={<div className="page"><Skeleton height={300} /></div>}>

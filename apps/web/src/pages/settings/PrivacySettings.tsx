@@ -13,6 +13,7 @@ import { useActionMutation } from '../../app/hooks';
 import { useSession } from '../../app/session';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Notice, Skeleton, Toggle } from '../../components/ui';
 import { TenantExportCard } from './TenantExportCard';
+import { AccountClosureCard } from './AccountClosureCard';
 
 interface Settings {
   leadRetentionMonths: number | null;
@@ -221,6 +222,8 @@ export default function PrivacySettings() {
           <li>Protokolle (Audit-Log, Ausführungsprotokoll) enthalten keine Kontaktdaten oder Notiztexte, sondern nur Vorgang, Zeitpunkt und handelnde Person.</li>
         </ul>
       </Card>
+
+      <AccountClosureCard />
     </div>
   );
 }

@@ -6349,3 +6349,13 @@ tr.is-changed td {
     justify-items: start;
   }
 }
+
+/* Kontoschließung im Superadmin (SA39) */
+.closure-quote {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--brand-line);
+  background: var(--surface-2);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  white-space: pre-wrap;
+}

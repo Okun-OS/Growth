@@ -18,6 +18,8 @@ Technische Quelle: `packages/shared/src/domain.ts` (`ROLE_PERMISSIONS`). Prüfun
 | Growth AI nutzen | ✓ | ✓ | ✓ | ✓ | – |
 | Datenauskunft, Löschung, Aufbewahrungsfristen (`privacy:manage`; nie durch Growth AI) | ✓ | ✓ | – | – | – |
 | Lead-Anhänge hochladen/entfernen (`lead:write`) – ansehen mit `lead:read` | ✓ | ✓ | ansehen | ✓ | ansehen |
+| Komplettexport der Unternehmensdaten (`privacy:manage`; nie durch Growth AI) | ✓ | ✓ | – | – | – |
+| Kontoschließung beantragen/zurückziehen (`account:close`; nie durch Growth AI) | ✓ | – | – | – | – |
 
 Growth AI handelt immer mit den Rechten des chattenden Nutzers; externe Aktionen (Veröffentlichung, Nachrichtenversand, Zahlungen) bereitet sie nur vor – die Ausführung erfordert eine ausdrückliche Freigabe.
 
@@ -29,6 +31,8 @@ Rollen: Geschäftsführung, Finance, Support, Technik, Audit. Supportzugriff nur
 |---|---|---|---|---|---|
 | Übersicht, Kundenliste, Kundendetail (Metadaten) | ✓ | ✓ | ✓ | ✓ | ✓ (lesend) |
 | Kunde sperren/reaktivieren | ✓ | – | – | – | – |
+| Kontoschließung ausführen, wieder aktivieren | ✓ | – | – | – | – |
+| Schließungsantrag nicht ausführen (mit Begründung an den Kunden) | ✓ | ✓ | ✓ | – | – |
 | Abrechnungsregeln je Kunde, KI-Kostenlimit | ✓ | ✓ | – | – | – |
 | Lead-Abrechnungsregister | ✓ | ✓ | – | – | ✓ (lesend) |
 | Reklamationen entscheiden (inkl. Kontaktdaten des reklamierten Leads) | ✓ | ✓ | – | – | lesend ohne Kontaktdaten |

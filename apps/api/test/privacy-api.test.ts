@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
-import { emailOutbox } from '@okun/db';
+import { emailOutbox, tenants } from '@okun/db';
 import { buildServer } from '../src/server.js';
 import { createUserWithTenant, latestMailLink, testCore, uniqueEmail, TEST_PASSWORD } from '../../../packages/core/test/helpers.js';
 import { buildTenantExport, registerUser, verifyEmail } from '../../../packages/core/src/index.js';
@@ -115,5 +115,23 @@ describe('Datenschutz-API', () => {
     const strangerCookie = await loginCookie(stranger.email);
     expect((await app.inject({ method: 'GET', url: `/api/privacy/exports/${exportId}/download`, headers: { cookie: strangerCookie } })).statusCode).toBe(404);
     expect((await app.inject({ method: 'GET', url: '/api/privacy/exports', headers: { cookie: strangerCookie } })).json()).toEqual([]);
+  });
+
+  it('Kontoschließung: Antrag über die Aktionsroute, Status, Rücknahme; geschlossenes Konto sperrt den Kundenbereich', async () => {
+    const owner = await createUserWithTenant(deps);
+    const cookie = await loginCookie(owner.email);
+    const [t] = await deps.db.system.select({ name: tenants.name }).from(tenants).where(eq(tenants.id, owner.tenantId));
+    let res = await action(cookie, 'account.requestClosure', { reason: 'too_expensive', comment: '', confirmName: t!.name, acknowledge: true });
+    expect(res.statusCode).toBe(200);
+    res = await app.inject({ method: 'GET', url: '/api/account/closure', headers: { cookie } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ current: { status: 'requested', reason: 'too_expensive' }, blockers: [], graceDays: deps.config.TENANT_PURGE_GRACE_DAYS });
+    expect((await action(cookie, 'account.withdrawClosure', {})).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: '/api/account/closure', headers: { cookie } })).json()).toMatchObject({ current: null });
+
+    await deps.db.system.update(tenants).set({ status: 'cancelled' }).where(eq(tenants.id, owner.tenantId));
+    res = await app.inject({ method: 'GET', url: '/api/leads', headers: { cookie } });
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toMatchObject({ error: { details: { reason: 'tenant_suspended' } } });
   });
 });

@@ -12,7 +12,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { apiKeys, appointments, campaigns, contacts, leads, webhookDeliveries, webhookEndpoints, type Tx } from '@okun/db';
+import { apiKeys, appointments, campaigns, contacts, leads, tenants, webhookDeliveries, webhookEndpoints, type Tx } from '@okun/db';
 import type { Permission } from '@okun/shared';
 import { checkTargetUrl, isPrivateAddress, safeRequest } from '@okun/integrations';
 import { defineAction, CONTACT_PERSONAL_FIELDS } from '../actions/framework.js';
@@ -114,6 +114,9 @@ export async function authenticateApiKey(deps: CoreDeps, header: string | undefi
   const [k] = await deps.db.system.select().from(apiKeys).where(eq(apiKeys.keyHash, deps.crypto.hashToken(m[1]!)));
   if (!k || k.revokedAt) throw new AppError('unauthenticated', 'Der API-Schlüssel ist ungültig oder widerrufen.');
   if (k.expiresAt && k.expiresAt < new Date()) throw new AppError('unauthenticated', 'Der API-Schlüssel ist abgelaufen.');
+  // Gesperrte oder geschlossene Konten nehmen keine Daten über die API an (SA14, SA39)
+  const [t] = await deps.db.system.select({ status: tenants.status }).from(tenants).where(eq(tenants.id, k.tenantId));
+  if (t?.status !== 'active') throw new AppError('forbidden', 'Dieses Unternehmenskonto ist gesperrt oder geschlossen.', { reason: 'tenant_inactive' });
   if (!k.lastUsedAt || Date.now() - k.lastUsedAt.getTime() > 60_000) {
     await deps.db.system.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, k.id));
   }

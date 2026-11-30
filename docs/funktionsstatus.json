@@ -1446,9 +1446,9 @@
     "SA39": {
       "module": "Datenschutz & Lebenszyklus",
       "status": "teilweise",
-      "impl": "modules/privacy.ts: Datenauskunft je Kontakt (JSON), zulässige Löschung per Anonymisierung (Abrechnungsnachweis ohne Personenbezug bleibt), vom Kunden festgelegte Aufbewahrungsfristen mit Vorschau und täglichem Lauf, Register der Anfragen, endgültige Dateilöschung im Bereinigungsjob, Protokolle ohne Kontaktdaten (personalData im Aktionsregister). modules/tenant-export.ts: Komplettexport aller Mandantendaten als ZIP (JSON je Tabelle, Mitglieder, optional Dateien bis TENANT_EXPORT_MAX_FILE_MB) im Worker mit Mandantenkontext (RLS), Geheimnisse ausgelassen, Download-Fenster TENANT_EXPORT_DOWNLOAD_DAYS mit Audit je Download, automatische Löschung der Exportdatei",
-      "tests": "privacy.test.ts, privacy-api.test.ts, tenant-export.test.ts, e2e/leads.spec.ts",
-      "note": "Backups/Wiederherstellung hängen an der Hosting-Entscheidung; Schließung und Löschung eines ganzen Kundenkontos folgt"
+      "impl": "modules/privacy.ts: Datenauskunft je Kontakt (JSON), zulässige Löschung per Anonymisierung (Abrechnungsnachweis ohne Personenbezug bleibt), vom Kunden festgelegte Aufbewahrungsfristen mit Vorschau und täglichem Lauf, Register der Anfragen, endgültige Dateilöschung im Bereinigungsjob, Protokolle ohne Kontaktdaten (personalData im Aktionsregister). modules/tenant-export.ts: Komplettexport aller Mandantendaten als ZIP (JSON je Tabelle, Mitglieder, optional Dateien bis TENANT_EXPORT_MAX_FILE_MB) im Worker mit Mandantenkontext (RLS), Geheimnisse ausgelassen, Download-Fenster TENANT_EXPORT_DOWNLOAD_DAYS mit Audit je Download, automatische Löschung der Exportdatei. modules/tenant-closure.ts: Kontoschließung – Antrag/Rücknahme durch Owner (account:close, nicht Growth AI), Bearbeitung im Superadmin (ausführen nur Geschäftsführung mit Namensbestätigung und ohne laufende Kampagnen/offene Reklamationen; nicht ausführen mit Begründung für den Kunden; Wiederaktivierung in der Karenzzeit), Sperre aller Zugänge (Kundenbereich, API-Schlüssel, Worker), Löschlauf nach TENANT_PURGE_GRACE_DAYS mit aufbewahrten, anonymisierten Abrechnungsnachweisen",
+      "tests": "privacy.test.ts, privacy-api.test.ts, tenant-export.test.ts, tenant-closure.test.ts, e2e/leads.spec.ts, e2e/account.spec.ts",
+      "note": "Backups/Wiederherstellung hängen an der Hosting-Entscheidung; Aufbewahrungsdauer der Nachweise und Karenzzeit mit OKUN Legal abzustimmen (OFFENE_PUNKTE)"
     },
     "SA40": {
       "module": "Notfallmechanismen",
@@ -2041,9 +2041,9 @@
     "U39": {
       "module": "Sicherheit und Datenschutz",
       "status": "teilweise",
-      "impl": "Mandantentrennung (RLS), Rollen, importierte Inhalte als Daten, Zugriffsprotokoll (Audit); Frist für archivierte Importquellen (Rohtexte, Originaldatei) durch den Kunden; Komplettexport der Unternehmensdaten (Datenschutz & Aufbewahrung, nur Owner/Admin, nicht durch Growth AI)",
-      "tests": "packages/core/test/knowledge.test.ts, privacy.test.ts, tenant-export.test.ts, apps/api/test/privacy-api.test.ts",
-      "note": "Löschung eines ganzen Kundenkontos folgt mit der Kontoschließung (SA39)"
+      "impl": "Mandantentrennung (RLS), Rollen, importierte Inhalte als Daten, Zugriffsprotokoll (Audit); Frist für archivierte Importquellen (Rohtexte, Originaldatei) durch den Kunden; Komplettexport der Unternehmensdaten (Datenschutz & Aufbewahrung, nur Owner/Admin, nicht durch Growth AI); Löschung des gesamten Kontos über die Kontoschließung (SA39)",
+      "tests": "packages/core/test/knowledge.test.ts, privacy.test.ts, tenant-export.test.ts, tenant-closure.test.ts, apps/api/test/privacy-api.test.ts",
+      "note": "Dokumentierte Verarbeitungsgrundlagen (Verzeichnis von Verarbeitungstätigkeiten, AV-Vertrag) stellt OKUN als Rechtstexte bereit (O06)"
     },
     "U40": {
       "module": "Wissensverarbeitung und Fehler",

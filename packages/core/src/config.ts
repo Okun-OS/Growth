@@ -89,6 +89,8 @@ const envSchema = z.object({
   TENANT_EXPORT_MAX_FILE_MB: z.coerce.number().int().min(0).max(4000).default(500),
   /** Komplettexport (SA39): Tage, die eine fertige Exportdatei herunterladbar bleibt */
   TENANT_EXPORT_DOWNLOAD_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  /** Kontoschließung (SA39): Tage zwischen Schließung und endgültiger Löschung (Karenzzeit; Wert mit OKUN Legal abzustimmen) */
+  TENANT_PURGE_GRACE_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 
   SENTRY_DSN: optional,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),

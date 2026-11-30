@@ -7,7 +7,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { assets, withTenant, type Tx } from '@okun/db';
-import { AppError, downloadTenantExport, exportContactData, listTenantExports, privacyOverview, privacySettingsInput, retentionPreview, runAction, storeLeadAttachment, type CoreDeps } from '@okun/core';
+import { AppError, closureOverview, downloadTenantExport, exportContactData, listTenantExports, privacyOverview, privacySettingsInput, retentionPreview, runAction, storeLeadAttachment, type CoreDeps } from '@okun/core';
 import { roleHas, type Permission } from '@okun/shared';
 import { requireTenant, type TenantAuth } from '../server.js';
 
@@ -52,6 +52,9 @@ export async function registerPrivacyRoutes(app: FastifyInstance, deps: CoreDeps
       .header('cache-control', 'no-store')
       .send(out.buffer);
   });
+
+  /** Kontoschließung (SA39): Status des Antrags und Voraussetzungen. Antrag/Rücknahme über account.* (nur Owner). */
+  app.get('/api/account/closure', async (req) => scoped(deps, req, 'privacy:manage', (tx) => closureOverview(deps, tx)));
 
   /** Lead-Anhang hochladen und anhängen (LC28): Typ- und Schadsoftwareprüfung, dann Aktion lead.attachFile. */
   app.post('/api/leads/:id/attachments', { config: { rateLimit: { max: 30, timeWindow: '5 minutes' } } }, async (req) => {
