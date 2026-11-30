@@ -188,6 +188,26 @@ verfügbar, und Zugriffe auf das Projekt klein halten.
 - **Entwicklungsrouten** (z. B. die öffentliche Entwicklungs-Outbox `/api/dev/mail`) existieren bei `NODE_ENV=production`
   nicht. Die Testumgebung startet nur mit `NODE_ENV=production`.
 
+## Eigene Domain (z. B. bei Squarespace registriert)
+
+1. **Subdomain wählen**, z. B. `app.deinedomain.de`. Die Hauptdomain bleibt für die bestehende Website frei.
+   Hinweis: Für die Hauptdomain selbst (ohne Subdomain) verlangt Railway einen DNS-Anbieter mit CNAME-Flattening bzw.
+   ALIAS-Einträgen. Squarespace-DNS bietet das nicht (dann DNS z. B. zu Cloudflare umziehen).
+2. **Railway**: App-Service → *Settings* → *Networking* → *Custom Domain* → Subdomain eintragen, Port **8080**. Railway
+   zeigt die nötigen DNS-Einträge an (CNAME, ggf. zusätzlich einen TXT-Eintrag zur Bestätigung).
+3. **Squarespace**: *Domains* → Domain wählen → *DNS* → *DNS Settings* → *Add record*: genau die Einträge von Railway
+   übernehmen (Typ `CNAME`, Host z. B. `app`, Wert = Ziel von Railway). Bestehende Einträge (Website, `www`, E-Mail/MX)
+   nicht ändern. Nutzt die Domain fremde Nameserver, die Einträge dort setzen.
+4. **Warten**, bis Railway die Domain als verifiziert zeigt (meist Minuten, selten bis 72 Stunden). Das
+   HTTPS-Zertifikat stellt Railway automatisch aus.
+5. **Variablen umstellen** (danach baut Railway neu):
+   `APP_BASE_URL=https://app.deinedomain.de`, `API_BASE_URL=https://app.deinedomain.de`,
+   `PAGES_BASE_URL=https://app.deinedomain.de/p`.
+   Wichtig: Die API nimmt Formulare und Anmeldungen nur von der Adresse in `APP_BASE_URL`/`API_BASE_URL` an
+   (CSRF-Schutz). Ab der Umstellung also nur noch die eigene Domain nutzen; Links in E-Mails zeigen dann ebenfalls dorthin.
+6. **Prüfen**: `https://app.deinedomain.de/api/health` liefert `{"ok":true,…,"stage":"staging"}`. Die Testumgebung
+   bleibt auch unter eigener Domain für Suchmaschinen gesperrt (`noindex`).
+
 ## Lokal nachstellen (optional)
 
 ```bash
