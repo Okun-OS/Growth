@@ -20,7 +20,8 @@ import {
   qcol,
 } from '@okun/db';
 import { defineAction } from '../actions/framework.js';
-import { notFound } from '../errors.js';
+import { diffSnapshots, OFFER_VERSION_FIELDS, PROFILE_VERSION_FIELDS } from '@okun/shared';
+import { notFound, precondition } from '../errors.js';
 import { detectKnowledgeConflicts } from './knowledge-conflicts.js';
 
 const claimInput = z.object({ id: z.string().max(64).optional(), title: z.string().trim().max(120), text: z.string().trim().max(600), confirmed: z.boolean().default(false) });
@@ -244,4 +245,110 @@ export async function campaignsUsingOffer(tx: Tx, offerId: string) {
   return tx.select({ id: campaigns.id, name: campaigns.name, status: campaigns.status }).from(campaigns).where(and(eq(campaigns.offerId, offerId), isNull(campaigns.archivedAt)));
 }
 
-export const companyActions = [updateCompanyProfile, createOffer, updateOffer, createPersona, updatePersona];
+// ---------------------------------------------------------------- Versionsverlauf & Wiederherstellung (U37)
+
+const PROFILE_CONTENT_KEYS = [...PROFILE_FIELDS, 'usps', 'references'] as const;
+const OFFER_CONTENT_KEYS = ['name', 'description', 'services', 'benefits', 'priceText', 'conditions', 'targetAudienceText', 'exclusions', 'sellingPoints'] as const;
+const pick = (o: Record<string, unknown>, keys: readonly string[]) => Object.fromEntries(keys.map((k) => [k, o[k] ?? null]));
+
+interface VersionState {
+  version: number;
+  content: Record<string, unknown>;
+  savedAt: string | null;
+  changedBy: string | null;
+  changedByType: string | null;
+}
+
+/** Stände in aufsteigender Reihenfolge; je Stand die Änderungen gegenüber dem Vorgänger und wer sie gemacht hat. */
+function historyEntries(states: VersionState[], fields: typeof PROFILE_VERSION_FIELDS, currentVersion: number) {
+  return states
+    .map((st, i) => ({
+      version: st.version,
+      isCurrent: st.version === currentVersion,
+      // Die Änderung zu diesem Stand speichert der Vorgänger (Zeitpunkt und Person der Änderung)
+      changedAt: i > 0 ? states[i - 1]!.savedAt : null,
+      changedBy: i > 0 ? states[i - 1]!.changedBy : null,
+      changedByType: i > 0 ? states[i - 1]!.changedByType : null,
+      changes: diffSnapshots(i > 0 ? states[i - 1]!.content : null, st.content, fields),
+    }))
+    .reverse();
+}
+
+export async function companyProfileHistory(tx: Tx, tenantId: string) {
+  const current = await getCompanyProfile(tx, tenantId);
+  const rows = await tx
+    .select({ version: companyProfileVersions.version, snapshot: companyProfileVersions.snapshot, createdAt: companyProfileVersions.createdAt, changedByType: companyProfileVersions.changedByType, changedBy: sql<string | null>`(select u.display_name from users u where u.id = ${qcol(companyProfileVersions.changedBy)})` })
+    .from(companyProfileVersions)
+    .orderBy(desc(companyProfileVersions.version))
+    .limit(50);
+  const states: VersionState[] = [...rows].reverse().filter((r) => r.version < current.version).map((r) => ({ version: r.version, content: pick(r.snapshot, PROFILE_CONTENT_KEYS), savedAt: r.createdAt.toISOString(), changedBy: r.changedBy, changedByType: r.changedByType }));
+  states.push({ version: current.version, content: pick(current as unknown as Record<string, unknown>, PROFILE_CONTENT_KEYS), savedAt: null, changedBy: null, changedByType: null });
+  return { currentVersion: current.version, entries: historyEntries(states, PROFILE_VERSION_FIELDS, current.version) };
+}
+
+export async function offerHistory(tx: Tx, offerId: string) {
+  const [cur] = await tx.select().from(offers).where(eq(offers.id, offerId));
+  if (!cur) throw notFound('Angebot');
+  const rows = await tx
+    .select({ version: offerVersions.version, snapshot: offerVersions.snapshot, createdAt: offerVersions.createdAt, changedBy: sql<string | null>`(select u.display_name from users u where u.id = ${qcol(offerVersions.changedBy)})` })
+    .from(offerVersions)
+    .where(eq(offerVersions.offerId, offerId))
+    .orderBy(desc(offerVersions.version))
+    .limit(50);
+  const states: VersionState[] = [...rows].reverse().filter((r) => r.version < cur.version).map((r) => ({ version: r.version, content: pick(r.snapshot, OFFER_CONTENT_KEYS), savedAt: r.createdAt.toISOString(), changedBy: r.changedBy, changedByType: null }));
+  states.push({ version: cur.version, content: pick(cur as unknown as Record<string, unknown>, OFFER_CONTENT_KEYS), savedAt: null, changedBy: null, changedByType: null });
+  const [usage] = await tx.select({ n: sql<number>`count(*)::int` }).from(campaigns).where(and(eq(campaigns.offerId, offerId), ne(campaigns.status, 'archived')));
+  return { currentVersion: cur.version, campaignsUsingOffer: usage?.n ?? 0, entries: historyEntries(states, OFFER_VERSION_FIELDS, cur.version) };
+}
+
+export const restoreCompanyVersion = defineAction({
+  name: 'company.restoreVersion',
+  title: 'Profilstand wiederherstellen',
+  description: 'Stellt einen früheren Stand des Unternehmensprofils als neue Version wieder her. Der aktuelle Stand bleibt im Verlauf erhalten.',
+  input: z.object({ version: z.number().int().positive() }),
+  permission: 'profile:write',
+  effect: 'internal',
+  aiExposed: false,
+  async handler(ctx, input) {
+    const current = await getCompanyProfile(ctx.tx, ctx.tenantId);
+    if (input.version >= current.version) throw precondition('Dieser Stand ist bereits aktuell.');
+    const [row] = await ctx.tx.select().from(companyProfileVersions).where(eq(companyProfileVersions.version, input.version));
+    if (!row) throw notFound('Version');
+    await ctx.tx.insert(companyProfileVersions).values({ tenantId: ctx.tenantId, version: current.version, snapshot: current as unknown as Record<string, unknown>, changedBy: ctx.actor.userId, changedByType: 'user' }).onConflictDoNothing();
+    const snap = row.snapshot;
+    const [updated] = await ctx.tx
+      .update(companyProfiles)
+      .set({ ...(pick(snap, PROFILE_CONTENT_KEYS) as Partial<typeof companyProfiles.$inferInsert>), confirmedFields: Array.isArray(snap.confirmedFields) ? (snap.confirmedFields as string[]) : current.confirmedFields, version: current.version + 1, updatedBy: ctx.actor.userId, updatedAt: new Date() })
+      .where(eq(companyProfiles.tenantId, ctx.tenantId))
+      .returning({ version: companyProfiles.version });
+    await detectKnowledgeConflicts(ctx.tx, ctx.tenantId);
+    return { data: { version: updated!.version }, summary: `Stand von Version ${input.version} als Version ${updated!.version} wiederhergestellt`, object: { type: 'company_profile', id: ctx.tenantId, linkPath: '/settings/company' } };
+  },
+});
+
+export const restoreOfferVersion = defineAction({
+  name: 'offer.restoreVersion',
+  title: 'Angebotsstand wiederherstellen',
+  description: 'Stellt einen früheren Stand eines Angebots als neue Version wieder her. Status und laufende Kampagnen (feste Angebotsversion) bleiben unverändert.',
+  input: z.object({ offerId: z.uuid(), version: z.number().int().positive() }),
+  permission: 'profile:write',
+  effect: 'internal',
+  aiExposed: false,
+  async handler(ctx, input) {
+    const [cur] = await ctx.tx.select().from(offers).where(eq(offers.id, input.offerId)).for('update');
+    if (!cur) throw notFound('Angebot');
+    if (input.version >= cur.version) throw precondition('Dieser Stand ist bereits aktuell.');
+    const [row] = await ctx.tx.select().from(offerVersions).where(and(eq(offerVersions.offerId, cur.id), eq(offerVersions.version, input.version)));
+    if (!row) throw notFound('Version');
+    await ctx.tx.insert(offerVersions).values({ tenantId: ctx.tenantId, offerId: cur.id, version: cur.version, snapshot: cur as unknown as Record<string, unknown>, changedBy: ctx.actor.userId }).onConflictDoNothing();
+    const [updated] = await ctx.tx
+      .update(offers)
+      .set({ ...(pick(row.snapshot, OFFER_CONTENT_KEYS) as Partial<typeof offers.$inferInsert>), version: cur.version + 1, updatedAt: new Date() })
+      .where(eq(offers.id, cur.id))
+      .returning({ version: offers.version, name: offers.name });
+    await detectKnowledgeConflicts(ctx.tx, ctx.tenantId);
+    return { data: { version: updated!.version }, summary: `„${updated!.name}“: Stand von Version ${input.version} als Version ${updated!.version} wiederhergestellt`, object: { type: 'offer', id: cur.id, linkPath: `/settings/company/offers?offer=${cur.id}` } };
+  },
+});
+
+export const companyActions = [updateCompanyProfile, createOffer, updateOffer, createPersona, updatePersona, restoreCompanyVersion, restoreOfferVersion];

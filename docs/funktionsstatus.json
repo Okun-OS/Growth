@@ -2026,10 +2026,10 @@
     },
     "U37": {
       "module": "Versionsverwaltung",
-      "status": "teilweise",
-      "impl": "Wissenseinträge und KI-Profile: Historie, Diff, Wiederherstellung als Entwurf; Profil-/Angebotsversionen werden gespeichert",
-      "tests": "packages/core/test/knowledge.test.ts",
-      "note": "Diff/Wiederherstellung für Stammdaten und Angebote in der Oberfläche folgt"
+      "status": "umgesetzt",
+      "impl": "Wissenseinträge und KI-Profile: Historie, Diff, Wiederherstellung als Entwurf. Unternehmensprofil und Angebote: Verlauf je Version mit Feld-Änderungen (alt → neu, hinzugefügt/entfernt), Urheber (Person oder Growth AI) und Zeitpunkt; Wiederherstellen legt eine neue Version an, der vorherige Stand bleibt erhalten (company.restoreVersion, offer.restoreVersion – nur Menschen mit Profilrecht, nicht durch Growth AI). Kampagnen behalten ihre festgehaltene Angebotsversion; Konfliktprüfung des Wissens läuft nach der Wiederherstellung erneut",
+      "tests": "packages/core/test/knowledge.test.ts, packages/core/test/versions.test.ts, packages/shared/test/versions.test.ts",
+      "note": ""
     },
     "U38": {
       "module": "Growth AI Aktionszugriff",

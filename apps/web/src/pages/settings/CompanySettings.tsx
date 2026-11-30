@@ -5,11 +5,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { CheckCircle2, History, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { apiGet } from '../../app/api';
 import { useActionMutation } from '../../app/hooks';
 import { useSession } from '../../app/session';
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, ProgressBar, Skeleton, Textarea } from '../../components/ui';
+import { VersionHistoryPanel } from '../../components/VersionHistoryPanel';
 
 interface Claim {
   id: string;
@@ -105,6 +106,7 @@ export function ProfileSection() {
   const q = useQuery({ queryKey: ['company'], queryFn: () => apiGet<CompanyData>('/api/company') });
   const [form, setForm] = useState<CompanyData['profile'] | null>(null);
   const save = useActionMutation('company.updateProfile', { invalidate: [['company'], ['onboarding'], ['company-overview']] });
+  const [historyOpen, setHistoryOpen] = useState(false);
   useEffect(() => {
     if (q.data) setForm(q.data.profile);
   }, [q.data]);
@@ -116,6 +118,17 @@ export function ProfileSection() {
 
   return (
     <div className="stack" style={{ gap: 16 }}>
+      <VersionHistoryPanel
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        title="Verlauf des Unternehmensprofils"
+        queryKey={['company-history']}
+        url="/api/company/history"
+        restoreAction="company.restoreVersion"
+        restoreInput={(version) => ({ version })}
+        invalidate={[['company'], ['onboarding'], ['company-overview'], ['knowledge-conflicts']]}
+        canWrite={canWrite}
+      />
       <Card>
         <div className="row row--between" style={{ flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 300px' }}>
@@ -124,7 +137,9 @@ export function ProfileSection() {
               <ProgressBar value={q.data.status.percent} label="Profilvollständigkeit" />
             </div>
           </div>
-          <span className="muted small">Version {p.version}</span>
+          <button type="button" className="link-btn small" onClick={() => setHistoryOpen(true)} aria-label={`Version ${p.version} – Verlauf anzeigen`}>
+            Version {p.version} · Verlauf
+          </button>
         </div>
         {unconfirmed.length ? (
           <div style={{ marginTop: 12 }}>
@@ -230,6 +245,7 @@ export function OffersSection() {
   const [params, setParams] = useSearchParams();
   const q = useQuery({ queryKey: ['offers'], queryFn: () => apiGet<Offer[]>('/api/offers') });
   const [editing, setEditing] = useState<Partial<Offer> | null>(null);
+  const [historyOf, setHistoryOf] = useState<Offer | null>(null);
   const selected = params.get('offer');
   useEffect(() => {
     if (selected && q.data) {
@@ -276,12 +292,31 @@ export function OffersSection() {
             ) : (
               <Badge tone="success">Aktiv</Badge>
             )}
+            {o.version > 1 ? (
+              <Button size="sm" variant="ghost" icon={<History size={14} />} onClick={() => setHistoryOf(o)}>
+                Verlauf
+              </Button>
+            ) : null}
             <Button size="sm" onClick={() => setEditing(o)}>
               Bearbeiten
             </Button>
           </div>
         ))}
       </div>
+      {historyOf ? (
+        <VersionHistoryPanel
+          open
+          onClose={() => setHistoryOf(null)}
+          title={`Verlauf: ${historyOf.name}`}
+          queryKey={['offer-history', historyOf.id]}
+          url={`/api/offers/${historyOf.id}/history`}
+          restoreAction="offer.restoreVersion"
+          restoreInput={(version) => ({ offerId: historyOf.id, version })}
+          invalidate={inv.invalidate}
+          canWrite
+          notice={(d) => (d.campaignsUsingOffer ? `${d.campaignsUsingOffer} Kampagne(n) nutzen dieses Angebot. Sie behalten ihre festgelegte Angebotsversion, bis du sie in der Kampagne bewusst aktualisierst.` : null)}
+        />
+      ) : null}
       {editing ? (
         <Modal
           open

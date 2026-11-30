@@ -36,6 +36,8 @@ import {
   listLeads,
   listMembers,
   listOffers,
+  companyProfileHistory,
+  offerHistory,
   listPersonas,
   listInvitations,
   notificationSettings,
@@ -82,6 +84,8 @@ const READ_PERMISSIONS: Record<string, Permission> = {
   '/api/pages/:id': 'campaign:read',
   '/api/onboarding': 'tenant:read',
   '/api/company': 'profile:read',
+  '/api/company/history': 'profile:read',
+  '/api/offers/:id/history': 'profile:read',
   '/api/offers': 'profile:read',
   '/api/personas': 'profile:read',
   '/api/team': 'tenant:read',
@@ -343,6 +347,12 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
     }),
   );
   app.get('/api/offers', async (req) => scoped(deps, req, (tx) => listOffers(tx)));
+  // Versionsverlauf mit Änderungen je Stand (U37)
+  app.get('/api/company/history', async (req) => scoped(deps, req, (tx, auth) => companyProfileHistory(tx, auth.tenantId)));
+  app.get<{ Params: { id: string } }>('/api/offers/:id/history', async (req) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    return scoped(deps, req, (tx) => offerHistory(tx, id));
+  });
   app.get('/api/personas', async (req) => scoped(deps, req, (tx) => listPersonas(tx)));
   app.get('/api/team', async (req) => scoped(deps, req, (tx) => listMembers(tx)));
   app.get('/api/team/invitations', async (req) => scoped(deps, req, (tx) => listInvitations(tx)));

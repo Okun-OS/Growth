@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 350 · 🟡 teilweise: 116 · 🧪 Testadapter: 21 · ⬜ offen: 43 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 351 · 🟡 teilweise: 115 · 🧪 Testadapter: 21 · ⬜ offen: 43 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -24,7 +24,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 32 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 |
 | KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 33 · 🟡 teilweise: 3 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
-| Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 34 · 🟡 teilweise: 5 · ⛔ blockiert: 1 |
+| Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 35 · 🟡 teilweise: 4 · ⛔ blockiert: 1 |
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · ⛔ blockiert: 4 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 9 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 23 · ⛔ blockiert: 3 · 🟡 teilweise: 8 · 🧪 Testadapter: 4 · ⬜ offen: 2 |
@@ -480,7 +480,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | U34 | KI-Profile testen | 89 | KI-Profile testen | ✅ umgesetzt | aiProfile.test: isolierte Szenarien mit Quellen, Unsicherheiten und Prüfung nicht belegter Aussagen; Übernahme als Beispiel in den Entwurf | packages/core/test/knowledge.test.ts | Keine Nachrichten, keine Jobs (Abnahmetest) |
 | U35 | Marketingerfahrungen | 90 | Marketingerfahrungen | 🟡 teilweise | marketing_learnings aus der Wirkungskontrolle der Optimization Engine (Stichprobe, Zeitraum, Datenqualität) | optimization.test.ts | Anzeige im Unternehmensprofil folgt |
 | U36 | Proaktive Wissenspflege | 90 | Proaktive Wissenspflege | ✅ umgesetzt | knowledgeHealth + täglicher Job knowledge.maintenance (Meldung höchstens wöchentlich): Lücken, abgelaufene/ungeprüfte Einträge, fehlende Preise/FAQs je Angebot, Widersprüche, fehlgeschlagene Importe | packages/core/test/knowledge.test.ts | Prüfintervall vorläufig 180 Tage (OFFENE_PUNKTE) |
-| U37 | Versionsverwaltung | 90 | Versionsverwaltung | 🟡 teilweise | Wissenseinträge und KI-Profile: Historie, Diff, Wiederherstellung als Entwurf; Profil-/Angebotsversionen werden gespeichert | packages/core/test/knowledge.test.ts | Diff/Wiederherstellung für Stammdaten und Angebote in der Oberfläche folgt |
+| U37 | Versionsverwaltung | 90 | Versionsverwaltung | ✅ umgesetzt | Wissenseinträge und KI-Profile: Historie, Diff, Wiederherstellung als Entwurf. Unternehmensprofil und Angebote: Verlauf je Version mit Feld-Änderungen (alt → neu, hinzugefügt/entfernt), Urheber (Person oder Growth AI) und Zeitpunkt; Wiederherstellen legt eine neue Version an, der vorherige Stand bleibt erhalten (company.restoreVersion, offer.restoreVersion – nur Menschen mit Profilrecht, nicht durch Growth AI). Kampagnen behalten ihre festgehaltene Angebotsversion; Konfliktprüfung des Wissens läuft nach der Wiederherstellung erneut | packages/core/test/knowledge.test.ts, packages/core/test/versions.test.ts, packages/shared/test/versions.test.ts |  |
 | U38 | Growth AI Aktionszugriff | 91 | Growth AI Aktionszugriff | ✅ umgesetzt | Gleiche Aktionen wie UI (Rollen, Mandantengrenzen, Kosten/Freigaben); Bestätigen/Freigeben nur durch Menschen | packages/core/test/knowledge.test.ts |  |
 | U39 | Sicherheit und Datenschutz | 91 | Sicherheit und Datenschutz | 🟡 teilweise | Mandantentrennung (RLS), Rollen, importierte Inhalte als Daten, Zugriffsprotokoll (Audit); Frist für archivierte Importquellen (Rohtexte, Originaldatei) durch den Kunden | packages/core/test/knowledge.test.ts, privacy.test.ts | Export der Unternehmensdaten folgt mit dem Komplettexport (SA39) |
 | U40 | Wissensverarbeitung und Fehler | 91 | Wissensverarbeitung und Fehler | ✅ umgesetzt | Strukturierte Einträge + quellengebundene Rohabschnitte; Importfehler, Dubletten (Inhaltsfingerabdruck), Versionskonflikte und archivierte Quellen sichtbar behandelt | packages/core/test/knowledge.test.ts |  |
