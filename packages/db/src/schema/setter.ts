@@ -4,24 +4,13 @@
  */
 import { sql } from 'drizzle-orm';
 import { boolean, index, integer, jsonb, pgTable, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import type { MessageStatus, SetterAiState, WaTemplateStatus } from '@okun/shared';
+import type { MessagePurpose, MessageStatus, SetterAiState, SetterDefinition, Slot, WaTemplateStatus } from '@okun/shared';
 import { createdAt, pk, ts, updatedAt } from './_helpers.js';
 import { tenants, users } from './identity.js';
 import { campaigns } from './campaigns.js';
 import { contacts, leads } from './leads.js';
 
-export interface SetterDefinition {
-  identity: { name: string; role: string; address: 'du' | 'sie'; language: string; emoji: 'none' | 'sparse' | 'normal'; maxLength: number; style: string; discloseAi: true };
-  firstMessage: { mode: 'fixed' | 'personalized' | 'ai'; templateId: string | null; text: string; fallbacks: Record<string, string> };
-  timing: { mode: 'immediate' | 'delay'; delayMinutes: number; businessHours: { days: number[]; from: string; to: string }; timezone: string; dailyLimit: number };
-  triggers: { sources: ('meta' | 'google' | 'okun' | 'crm' | 'inbound_whatsapp')[] };
-  phases: { key: string; label: string; goal: string; enabled: boolean }[];
-  rules: { mustAsk: string[]; allowed: string[]; forbidden: string[]; priceLimits: string; abortConditions: string[]; escalation: string[] };
-  qualification: { questions: { key: string; label: string; required: boolean; weight: number }[]; qualifiedThreshold: number };
-  objections: { objection: string; response: string }[];
-  followups: { afterHours: number; templateId: string | null; text: string }[];
-  booking: { enabled: boolean; connectionId: string | null; durationMinutes: number; bufferMinutes: number; leadTimeHours: number; businessHours: { days: number[]; from: string; to: string }; requireQualified: boolean; staffUserId: string | null };
-}
+export type { SetterDefinition };
 
 export const setterConfigs = pgTable(
   'setter_configs',
@@ -103,12 +92,24 @@ export const conversations = pgTable(
     optOutAt: ts('opt_out_at'),
     followupStep: integer('followup_step').notNull().default(0),
     collected: jsonb('collected').$type<Record<string, string>>().notNull().default({}),
+    /** Auslöser/Quelle des Gesprächs (Filter WA27) */
+    source: text('source').$type<'meta' | 'google' | 'okun' | 'crm' | 'inbound_whatsapp' | 'manual'>().notNull().default('manual'),
+    /** Tatsächlich angebotene, frei geprüfte Termine – nur daraus darf gebucht werden (WA24) */
+    offeredSlots: jsonb('offered_slots').$type<(Slot & { id: string; label?: string })[]>().notNull().default([]),
+    /** Beginn der unbeantworteten Phase (Bezugspunkt der Follow-ups, WA20) */
+    awaitingReplySince: ts('awaiting_reply_since'),
+    lastOutboundAt: ts('last_outbound_at'),
+    handoverReason: text('handover_reason'),
     isSimulation: boolean('is_simulation').notNull().default(false),
     status: text('status').$type<'open' | 'closed'>().notNull().default('open'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index('conversations_tenant_last_idx').on(t.tenantId, t.lastMessageAt)],
+  (t) => [
+    index('conversations_tenant_last_idx').on(t.tenantId, t.lastMessageAt),
+    // Ein WhatsApp-Chat je Rufnummer: höchstens ein offenes Gespräch je Kontakt
+    uniqueIndex('conversations_open_contact_uq').on(t.tenantId, t.contactId).where(sql`${t.status} = 'open' and ${t.isSimulation} = false`),
+  ],
 );
 
 export const messages = pgTable(
@@ -124,6 +125,9 @@ export const messages = pgTable(
     templateId: uuid('template_id'),
     templateParams: jsonb('template_params').$type<string[]>(),
     kind: text('kind').$type<'text' | 'template' | 'media' | 'booking'>().notNull().default('text'),
+    purpose: text('purpose').$type<MessagePurpose>().notNull().default('reply'),
+    /** Zusatzinformationen (Phase, Absicht, Modell, Testmodus, Entwurf bei Übergabe) */
+    meta: jsonb('meta').$type<Record<string, unknown>>().notNull().default({}),
     status: text('status').$type<MessageStatus>().notNull(),
     blockReason: text('block_reason'),
     externalMessageId: text('external_message_id'),

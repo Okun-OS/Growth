@@ -39,3 +39,8 @@ export * from './modules/lead-webhooks.js';
 export * from './modules/pages.js';
 export * from './staff/staff-auth.js';
 export * from './modules/admin.js';
+export * from './modules/knowledge.js';
+export * from './modules/setter-ai.js';
+export * from './modules/setter-runtime.js';
+export * from './modules/setter.js';
+export * from './modules/setter-sim.js';

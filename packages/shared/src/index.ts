@@ -4,3 +4,4 @@ export * from './labels.js';
 export * from './contracts.js';
 export * from './forms.js';
 export * from './pages.js';
+export * from './setter.js';

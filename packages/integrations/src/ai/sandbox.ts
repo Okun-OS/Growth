@@ -267,15 +267,46 @@ const SANDBOX_JSON: Record<string, (input: Record<string, unknown>) => unknown> 
     metaDescription: 'Testmodus-Entwurf – Beschreibung bitte anpassen.',
     openPoints: ['Testmodus: Es ist kein Sprachmodell verbunden – alle Texte sind Platzhalter.', 'Referenzen nur mit echten, belegbaren Kundenstimmen ergänzen.'],
   }),
-  setter_reply: () => ({
-    reply: 'Danke für deine Nachricht! (Testmodus – keine echte KI-Antwort.) Darf ich dir kurz ein paar Fragen stellen?',
-    intent: 'continue',
-    extracted: {},
-    handover: false,
-  }),
+  setter_reply: (i) => sandboxSetterReply(i),
   knowledge_answer: () => ({ answer: 'Testmodus: Antworten aus der Wissensbasis werden ohne Sprachmodell nur als Quellenliste angezeigt.', usedSources: [], uncertainty: 'hoch' }),
   offer_extraction: () => ({ offers: [], notes: 'Testmodus: Website-/Dokumentanalyse erfordert ein Sprachmodell.' }),
 };
+
+/**
+ * Regelbasierte Testantwort des Setters (keine KI): erkennt einfache Muster, damit Abläufe wie
+ * Qualifizierung, Terminangebot, Buchung, Übergabe und Opt-out ohne Sprachmodell prüfbar sind.
+ * Jede Antwort ist als Testmodus gekennzeichnet.
+ */
+function sandboxSetterReply(i: Record<string, unknown>) {
+  const msg = str(i.lastLeadMessage, '').toLowerCase();
+  const sie = i.address === 'sie';
+  const booking = (i.booking ?? {}) as { eligible?: boolean; available?: { id: string }[]; offered?: { id: string }[] };
+  const missing = Array.isArray(i.missingQuestions) ? (i.missingQuestions as { key: string; label: string }[]) : [];
+  const pending = typeof i.pendingQuestionKey === 'string' ? i.pendingQuestionKey : null;
+  const phase = str(i.phase, 'greeting');
+  const base = { reply: '', intent: 'continue', phase, extracted: [] as { key: string; value: string }[], askedKey: null as string | null, bookSlotId: null as string | null, handoverReason: null as string | null };
+  if (/(stop|abmelden|keine (weiteren )?nachrichten)/.test(msg)) return { ...base, intent: 'opt_out' };
+  if (/(mensch|mitarbeiter|beschwerde|echte person)/.test(msg)) return { ...base, intent: 'handover', handoverReason: 'Testmodus: Wunsch nach einem Menschen erkannt' };
+  const extracted = pending && msg.trim() ? [{ key: pending, value: str(i.lastLeadMessage, '').slice(0, 300) }] : [];
+  const offered = booking.offered ?? [];
+  if (offered.length && /(passt|nehme|ja|gerne|erste|zweite|dritte|\b[123]\b)/.test(msg)) {
+    const idx = /(zweite|\b2\b)/.test(msg) ? 1 : /(dritte|\b3\b)/.test(msg) ? 2 : 0;
+    const slot = offered[Math.min(idx, offered.length - 1)]!;
+    return { ...base, intent: 'book_slot', bookSlotId: slot.id, phase: 'appointment', extracted };
+  }
+  if (/(preis|kost|rabatt|budget)/.test(msg)) {
+    return { ...base, intent: 'handover', extracted, handoverReason: 'Testmodus: Preisfrage – ohne freigegebene Preisinformation übernimmt ein Mensch' };
+  }
+  const stillMissing = missing.filter((q) => q.key !== pending);
+  if (stillMissing.length) {
+    const q = stillMissing[0]!;
+    return { ...base, reply: `[Testmodus – regelbasierte Antwort, keine KI] ${sie ? 'Danke für Ihre Nachricht!' : 'Danke dir!'} ${q.label}`, phase: 'qualification', askedKey: q.key, extracted };
+  }
+  if (booking.eligible && (booking.available ?? []).length) {
+    return { ...base, intent: 'offer_slots', reply: `[Testmodus – regelbasierte Antwort, keine KI] ${sie ? 'Gern schlage ich Ihnen freie Termine vor:' : 'Gern schlage ich dir freie Termine vor:'}`, phase: 'appointment', extracted };
+  }
+  return { ...base, reply: `[Testmodus – regelbasierte Antwort, keine KI] ${sie ? 'Vielen Dank für Ihre Nachricht! Eine Kollegin bzw. ein Kollege meldet sich bei Bedarf.' : 'Danke für deine Nachricht! Eine Kollegin bzw. ein Kollege meldet sich bei Bedarf.'}`, extracted };
+}
 
 // ---------------------------------------------------------------- Testbilder
 

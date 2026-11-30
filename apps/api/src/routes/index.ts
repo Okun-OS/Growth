@@ -10,6 +10,7 @@ import { registerSandboxRoutes } from './sandbox.js';
 import { registerPublicFormRoutes } from './public-forms.js';
 import { registerWebhookRoutes } from './webhooks.js';
 import { registerPublicPageRoutes } from './public-pages.js';
+import { registerSetterRoutes } from './setter.js';
 
 export async function registerAppRoutes(app: FastifyInstance, deps: CoreDeps) {
   await registerNotificationRoutes(app, deps);
@@ -19,4 +20,5 @@ export async function registerAppRoutes(app: FastifyInstance, deps: CoreDeps) {
   await registerPublicFormRoutes(app, deps);
   await registerWebhookRoutes(app, deps);
   await registerPublicPageRoutes(app, deps);
+  await registerSetterRoutes(app, deps);
 }

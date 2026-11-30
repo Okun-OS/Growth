@@ -1,11 +1,10 @@
 /**
- * Folgeprozesse nach Lead-Eingang (LC33, LC35, S-Modul): CRM-Synchronisierung und Setter-Start.
- * Beide laufen im Worker mandantengebunden (withTenant/RLS) und melden nur tatsächlich Erfolgtes.
+ * Folgeprozesse nach Lead-Eingang (LC33, LC35): CRM-Synchronisierung. Der Setter-Start liegt in
+ * setter-runtime.ts. Beide laufen im Worker mandantengebunden (withTenant/RLS) und melden nur tatsächlich Erfolgtes.
  */
 import { createHash } from 'node:crypto';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
-  campaigns,
   contacts,
   externalRefs,
   fieldMappings,
@@ -13,7 +12,6 @@ import {
   integrationLogs,
   leadEvents,
   leads,
-  setterConfigs,
   withTenant,
   type Tx,
 } from '@okun/db';
@@ -147,37 +145,6 @@ async function syncInTx(deps: CoreDeps, tx: Tx, tenantId: string, leadId: string
   return { synced: true, mode: conn.mode };
 }
 
-/**
- * Setter-Start nach Lead-Eingang. Startet nur bei aktivem Setter, gültigem WhatsApp-Opt-in, ohne
- * Kontaktstopp und nie für Testleads (Simulation erfolgt isoliert). Gründe werden protokolliert.
- */
-export async function evaluateSetterStart(deps: CoreDeps, tenantId: string, leadId: string) {
-  return withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
-    const [lead] = await tx.select().from(leads).where(eq(leads.id, leadId));
-    if (!lead) return { started: false, reason: 'lead_not_found' };
-    const [campaign] = lead.campaignId ? await tx.select({ leadProcess: campaigns.leadProcess }).from(campaigns).where(eq(campaigns.id, lead.campaignId)) : [];
-    if (!campaign?.leadProcess.setterEnabled) return { started: false, reason: 'setter_disabled' };
-    let reason: string;
-    if (lead.isTest) reason = 'test_lead';
-    else if (lead.contactStop) reason = 'contact_stop';
-    else if (!lead.consent.whatsapp?.granted) reason = 'no_opt_in';
-    else {
-      const configs = await tx.select({ status: setterConfigs.status }).from(setterConfigs);
-      reason = configs.some((c) => c.status === 'active') ? 'setter_runtime_unavailable' : 'setter_not_active';
-    }
-    const text: Record<string, string> = {
-      test_lead: 'WhatsApp-Setter nicht gestartet: Testlead (nur isolierte Simulation).',
-      contact_stop: 'WhatsApp-Setter nicht gestartet: Kontaktstopp aktiv.',
-      no_opt_in: 'WhatsApp-Setter nicht gestartet: kein WhatsApp-Opt-in vorhanden.',
-      setter_not_active: 'WhatsApp-Setter nicht gestartet: kein aktiver Setter eingerichtet.',
-      setter_runtime_unavailable: 'WhatsApp-Setter nicht gestartet: Versand ist in diesem Entwicklungsstand noch nicht verfügbar – keine Nachricht gesendet.',
-    };
-    await tx.insert(leadEvents).values({ tenantId, leadId, type: 'message', actorType: 'system', summary: text[reason]!, payload: { reason } });
-    return { started: false, reason };
-  });
-}
-
 registerJobHandlers((deps) => ({
   'crm.syncLead': async (job) => syncLeadToCrm(deps, String(job.tenantId), String(job.payload.leadId)),
-  'setter.leadReceived': async (job) => evaluateSetterStart(deps, String(job.tenantId), String(job.payload.leadId)),
 }));

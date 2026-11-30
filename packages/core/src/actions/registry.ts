@@ -19,9 +19,12 @@ import { creativeActions } from '../modules/creatives.js';
 import { formActions } from '../modules/forms.js';
 import { leadWebhookActions } from '../modules/lead-webhooks.js';
 import { pageActions } from '../modules/pages.js';
+import { knowledgeActions } from '../modules/knowledge.js';
+import { setterActions } from '../modules/setter.js';
+import { setterSimActions } from '../modules/setter-sim.js';
 
 export function buildRegistry(): ActionRegistry {
   const registry = new ActionRegistry();
-  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...pageActions, ...extraActions());
+  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...pageActions, ...knowledgeActions, ...setterActions, ...setterSimActions, ...extraActions());
   return registry;
 }
