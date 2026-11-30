@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, CalendarCheck, ChevronRight, CircleCheck, Filter, FlaskConical, MessagesSquare, Settings2, Timer, TrendingUp, Workflow } from 'lucide-react';
+import { BookOpen, CalendarCheck, ChevronRight, Filter, Flame, FlaskConical, MessagesSquare, Settings2, TrendingUp, UserCheck, Workflow, Zap } from 'lucide-react';
 import { formatDateDe, formatNumber, formatPercent } from '@okun/shared';
 import { apiGet } from '../../../app/api';
 import { usePeriod } from '../../../app/hooks';
@@ -103,7 +103,10 @@ export default function SetterPage() {
           </span>
           <div className="page-header__title">
             <h1>KI-WhatsApp-Setter</h1>
-            <p>Qualifiziert Leads, beantwortet Fragen, behandelt Einwände und vereinbart Termine – nur mit Einwilligung, genehmigten Vorlagen und echter Kalenderverfügbarkeit.</p>
+            <p>
+              Meldet sich in Sekunden bei neuen Leads (Speed-to-Lead), qualifiziert vor, behandelt Einwände, bucht Termine im Kalender deines Vertriebs, fasst nach, erinnert und
+              reterminiert No-Shows – nur mit Einwilligung, genehmigten Vorlagen und als KI-Assistent gekennzeichnet.
+            </p>
           </div>
         </div>
         <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
@@ -121,32 +124,42 @@ export default function SetterPage() {
             <div className="setter-kpi" title={k.definitions.cohort}>
               <MessagesSquare size={26} aria-hidden className="setter-kpi__icon" />
               <span className="setter-kpi__value num">{formatNumber(k.conversations)}</span>
-              <span className="setter-kpi__label">Konversationen</span>
+              <span className="setter-kpi__label">Bearbeitete Leads</span>
             </div>
-            <div className="setter-kpi" title="Leads der Kohorte mit Qualifizierungsstatus „qualifiziert“">
-              <CircleCheck size={26} aria-hidden className="setter-kpi__icon" />
-              <span className="setter-kpi__value num">{formatNumber(k.qualified)}</span>
-              <span className="setter-kpi__label">Qualifiziert</span>
+            <div className="setter-kpi" title={k.definitions.speedToLead}>
+              <Zap size={26} aria-hidden className="setter-kpi__icon" />
+              <span className="setter-kpi__value num">{secondsLabel(k.speedToLeadSeconds)}</span>
+              <span className="setter-kpi__label">Speed-to-Lead (Median)</span>
+            </div>
+            <div className="setter-kpi" title={k.definitions.hotLeads}>
+              <Flame size={26} aria-hidden className="setter-kpi__icon" />
+              <span className="setter-kpi__value num">{formatNumber(k.hotLeads)}</span>
+              <span className="setter-kpi__label">Hot Leads ohne Termin</span>
             </div>
             <div className="setter-kpi" title="Vom Setter gebuchte und vom Kalender bestätigte Termine (Kohorte)">
               <CalendarCheck size={26} aria-hidden className="setter-kpi__icon" />
               <span className="setter-kpi__value num">{formatNumber(k.booked)}</span>
               <span className="setter-kpi__label">Termine gebucht</span>
             </div>
-            <div className="setter-kpi" title={k.definitions.appointmentRate}>
+            <div className="setter-kpi" title={k.definitions.settingRate}>
               <TrendingUp size={26} aria-hidden className="setter-kpi__icon" />
-              <span className="setter-kpi__value num">{k.appointmentRate.value === null ? '–' : formatPercent(k.appointmentRate.value * 100)}</span>
+              <span className="setter-kpi__value num">{k.settingRate.value === null ? '–' : formatPercent(k.settingRate.value * 100)}</span>
               <span className="setter-kpi__label">
-                Terminquote{' '}
+                Setting-Rate{' '}
                 <span className="muted">
-                  ({k.appointmentRate.num}/{k.appointmentRate.den})
+                  ({k.settingRate.num}/{k.settingRate.den})
                 </span>
               </span>
             </div>
-            <div className="setter-kpi" title={k.definitions.responseTime}>
-              <Timer size={26} aria-hidden className="setter-kpi__icon" />
-              <span className="setter-kpi__value num">{secondsLabel(k.medianResponseSeconds)}</span>
-              <span className="setter-kpi__label">Reaktionszeit (Median)</span>
+            <div className="setter-kpi" title={k.definitions.showRate}>
+              <UserCheck size={26} aria-hidden className="setter-kpi__icon" />
+              <span className="setter-kpi__value num">{k.showRate.value === null ? '–' : formatPercent(k.showRate.value * 100)}</span>
+              <span className="setter-kpi__label">
+                Show-Rate{' '}
+                <span className="muted">
+                  ({k.showRate.num}/{k.showRate.den})
+                </span>
+              </span>
             </div>
             <button type="button" className="setter-kpi setter-kpi--action" onClick={() => setFunnelOpen(true)}>
               <Filter size={26} aria-hidden className="setter-kpi__icon" />

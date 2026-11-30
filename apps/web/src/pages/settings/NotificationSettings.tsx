@@ -26,6 +26,8 @@ const LABEL: Record<NotificationType, { title: string; text: string }> = {
   billing: { title: 'Abrechnung', text: 'Rechnungen, Zahlungsstatus, Reklamationsentscheidungen' },
   publish_status: { title: 'Veröffentlichungsstatus', text: 'Übermittlung, Prüfung und Aktivierung je Plattform' },
   system: { title: 'Systemhinweise', text: 'Wartung, wichtige Änderungen' },
+  hot_lead: { title: 'Hot Leads', text: 'Vom KI-Setter qualifizierte Leads ohne Termin – priorisiert nachfassen' },
+  setter_report: { title: 'Wochenbericht KI-Setter', text: 'Bearbeitete Leads, Termine, Setting- und Show-Rate der letzten Woche' },
 };
 
 export default function NotificationSettings() {

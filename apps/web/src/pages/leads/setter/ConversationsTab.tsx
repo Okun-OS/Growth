@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Bot, Building2, CalendarCheck, Check, CheckCircle2, ChevronLeft, ChevronRight, Circle, ClipboardCheck, Filter, Globe, Link2, MessageCircle, Repeat, Search, Sparkles, Star, Target, UserRound } from 'lucide-react';
+import { ArrowRight, Bot, Building2, CalendarCheck, Check, CheckCircle2, ChevronLeft, ChevronRight, Circle, ClipboardCheck, Filter, Flame, Globe, Link2, MessageCircle, Repeat, Search, Sparkles, Star, Target, UserRound } from 'lucide-react';
 import { formatNumber, formatPercent, formatRelative, roleHas } from '@okun/shared';
 import { apiGet } from '../../../app/api';
 import { useActionMutation } from '../../../app/hooks';
@@ -210,7 +210,7 @@ function FlowCard({ overview }: { overview: SetterOverview }) {
 
 function PerformanceCard({ overview }: { overview: SetterOverview }) {
   const k = overview.kpis;
-  const rate = k.appointmentRate.value;
+  const rate = k.settingRate.value;
   const pct = rate === null ? 0 : Math.min(1, rate);
   const r = 46;
   const c = 2 * Math.PI * r;
@@ -220,33 +220,41 @@ function PerformanceCard({ overview }: { overview: SetterOverview }) {
         Setter-Performance <span className="muted small">({overview.period.days} Tage)</span>
       </h2>
       <div className="setter-perf">
-        <figure className="setter-ring" aria-label={`Terminquote ${rate === null ? 'nicht berechenbar' : formatPercent(rate * 100)}`}>
+        <figure className="setter-ring" aria-label={`Setting-Rate ${rate === null ? 'nicht berechenbar' : formatPercent(rate * 100)}`}>
           <svg viewBox="0 0 110 110" width="120" height="120" aria-hidden>
             <circle cx="55" cy="55" r={r} stroke="var(--surface-3)" strokeWidth="10" fill="none" />
             <circle cx="55" cy="55" r={r} stroke="var(--success)" strokeWidth="10" fill="none" strokeDasharray={`${c * pct} ${c}`} strokeLinecap="round" transform="rotate(-90 55 55)" />
           </svg>
           <figcaption>
             <strong className="num">{rate === null ? '–' : formatPercent(rate * 100)}</strong>
-            <span className="muted small">Terminquote</span>
+            <span className="muted small">Setting-Rate</span>
           </figcaption>
         </figure>
         <dl className="setter-perf__list">
-          <dt>Konversationen</dt>
+          <dt>Bearbeitete Leads</dt>
           <dd className="num">{formatNumber(k.conversations)}</dd>
+          <dt title={k.definitions.touchpoints}>Touchpoints</dt>
+          <dd className="num">{formatNumber(k.touchpoints)}</dd>
           <dt>Antwortquote</dt>
           <dd className="num">{k.responseRate.value === null ? '–' : `${formatPercent(k.responseRate.value * 100)}`}</dd>
           <dt>Qualifizierte Leads</dt>
           <dd className="num">{formatNumber(k.qualified)}</dd>
+          <dt title={k.definitions.hotLeads}>Hot Leads ohne Termin</dt>
+          <dd className="num">{formatNumber(k.hotLeads)}</dd>
           <dt>Gebuchte Termine</dt>
           <dd className="num">{formatNumber(k.booked)}</dd>
+          <dt title={k.definitions.appointmentRate}>Terminquote (qualifiziert → Termin)</dt>
+          <dd className="num">{k.appointmentRate.value === null ? '–' : formatPercent(k.appointmentRate.value * 100)}</dd>
+          <dt title={k.definitions.showRate}>Show-Rate</dt>
+          <dd className="num">{k.showRate.value === null ? '–' : formatPercent(k.showRate.value * 100)}</dd>
+          <dt>No-Shows</dt>
+          <dd className="num">{formatNumber(k.noShows)}</dd>
           <dt>Zustellquote</dt>
           <dd className="num">{k.delivery.value === null ? '–' : formatPercent(k.delivery.value * 100)}</dd>
-          <dt>No-shows</dt>
-          <dd className="num">{formatNumber(k.noShows)}</dd>
         </dl>
       </div>
       <p className="muted small">
-        Terminquote = {k.definitions.appointmentRate}. Kohorte: {k.definitions.cohort}.
+        Setting-Rate = {k.definitions.settingRate}. Kohorte: {k.definitions.cohort}.
       </p>
     </section>
   );
@@ -258,6 +266,7 @@ function ConversationList({ selected, onSelect }: { selected: string | null; onS
   const [source, setSource] = useState('');
   const [unread, setUnread] = useState(false);
   const [human, setHuman] = useState(false);
+  const [hot, setHot] = useState(false);
   const [page, setPage] = useState(1);
   const [showFilter, setShowFilter] = useState(false);
   const params = {
@@ -266,6 +275,7 @@ function ConversationList({ selected, onSelect }: { selected: string | null; onS
     source: source || undefined,
     unread: unread ? 'true' : undefined,
     human: human ? 'true' : undefined,
+    hot: hot ? 'true' : undefined,
     page,
   };
   const list = useQuery({
@@ -284,9 +294,23 @@ function ConversationList({ selected, onSelect }: { selected: string | null; onS
     <section className="card setter-list" aria-label="Konversationen">
       <div className="setter-list__head">
         <h2 className="setter-card-title">Konversationen {list.data ? <span className="muted">({formatNumber(list.data.total)})</span> : null}</h2>
-        <button type="button" className={`icon-btn ${showFilter ? 'is-active' : ''}`} aria-label="Filter anzeigen" aria-expanded={showFilter} onClick={() => setShowFilter(!showFilter)}>
-          <Filter size={18} />
-        </button>
+        <span className="row" style={{ gap: 6 }}>
+          <button
+            type="button"
+            className={`chip setter-hot-chip ${hot ? 'is-active' : ''}`}
+            aria-pressed={hot}
+            title="Qualifiziert, aber noch kein Termin – priorisiert nachfassen"
+            onClick={() => {
+              setHot(!hot);
+              setPage(1);
+            }}
+          >
+            <Flame size={14} aria-hidden /> Hot Leads
+          </button>
+          <button type="button" className={`icon-btn ${showFilter ? 'is-active' : ''}`} aria-label="Filter anzeigen" aria-expanded={showFilter} onClick={() => setShowFilter(!showFilter)}>
+            <Filter size={18} />
+          </button>
+        </span>
       </div>
       <label className="setter-search">
         <Search size={16} aria-hidden />
@@ -365,7 +389,7 @@ function ConversationList({ selected, onSelect }: { selected: string | null; onS
         <EmptyState
           icon={<MessageCircle size={28} />}
           title="Keine Gespräche"
-          text={q || state || source || unread || human ? 'Keine Treffer für diese Filter.' : 'Sobald der Setter Leads anschreibt oder Kontakte schreiben, erscheinen die Gespräche hier.'}
+          text={hot ? 'Aktuell keine Hot Leads – qualifizierte Leads ohne Termin erscheinen hier.' : q || state || source || unread || human ? 'Keine Treffer für diese Filter.' : 'Sobald der Setter Leads anschreibt oder Kontakte schreiben, erscheinen die Gespräche hier.'}
         />
       ) : (
         <ul className="setter-convs">
@@ -389,7 +413,13 @@ function ConversationList({ selected, onSelect }: { selected: string | null; onS
                   <span className="setter-conv__preview">{r.lastMessagePreview || '—'}</span>
                   <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                     {r.aiState === 'paused' ? <Badge tone="warning">Mensch</Badge> : r.aiState === 'stopped' ? <Badge tone="error">Opt-out</Badge> : null}
-                    {r.qualificationStatus === 'qualified' ? <Badge tone="success">Qualifiziert</Badge> : null}
+                    {r.hotSince ? (
+                      <Badge tone="orange">
+                        <Flame size={11} aria-hidden /> Hot Lead
+                      </Badge>
+                    ) : r.qualificationStatus === 'qualified' ? (
+                      <Badge tone="success">Qualifiziert</Badge>
+                    ) : null}
                     {r.unreadCount ? <Badge tone="orange">{r.unreadCount} neu</Badge> : null}
                   </span>
                 </span>

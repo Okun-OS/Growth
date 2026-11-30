@@ -28,6 +28,7 @@ import {
   renderTemplate,
   serviceWindow,
   SETTER_TRIGGER_SOURCES,
+  WA_TEMPLATE_PURPOSES,
   templateFamilyBase,
   templateFamilyPattern,
   validateSetterDefinition,
@@ -60,7 +61,7 @@ export const setterDefinitionSchema = z.object({
     discloseAi: z.literal(true),
   }),
   firstMessage: z.object({ mode: z.enum(['fixed', 'personalized', 'ai']), templateId: z.uuid().nullable(), text: z.string().trim().max(1024), fallbacks: z.record(z.string().regex(/^[a-z_]{1,30}$/), z.string().max(80)) }),
-  timing: z.object({ mode: z.enum(['immediate', 'delay']), delayMinutes: z.number().int().min(0).max(1440), businessHours: hours, timezone: z.string().min(1).max(60), dailyLimit: z.number().int().min(1).max(10_000) }),
+  timing: z.object({ mode: z.enum(['immediate', 'delay']), delayMinutes: z.number().int().min(0).max(1440), businessHours: hours, timezone: z.string().min(1).max(60), dailyLimit: z.number().int().min(1).max(10_000), firstMessageAnyTime: z.boolean().optional() }),
   triggers: z.object({ sources: z.array(z.enum(SETTER_TRIGGER_SOURCES)).max(5) }),
   phases: z.array(z.object({ key: z.string().regex(/^[a-z0-9_]{1,40}$/), label: z.string().trim().min(1).max(60), goal: z.string().trim().max(300), enabled: z.boolean(), condition: z.string().trim().max(300).optional() })).min(1).max(12),
   rules: z.object({ mustAsk: shortList(), allowed: shortList(), forbidden: shortList(), priceLimits: z.string().trim().max(500), abortConditions: shortList(), escalation: shortList() }),
@@ -82,6 +83,8 @@ export const setterDefinitionSchema = z.object({
   }),
   objections: z.array(z.object({ objection: z.string().trim().min(1).max(200), response: z.string().trim().min(1).max(800) })).max(30),
   followups: z.array(z.object({ afterHours: z.number().int().min(1).max(720), templateId: z.uuid().nullable(), text: z.string().trim().max(1024) })).max(5),
+  handoff: z.object({ atScore: z.number().int().min(1).max(100).nullable(), notifyHotLeads: z.boolean() }).optional(),
+  noShow: z.object({ enabled: z.boolean(), delayHours: z.number().int().min(0).max(168), templateId: z.uuid().nullable(), text: z.string().trim().max(1024) }).optional(),
   booking: z.object({
     enabled: z.boolean(),
     connectionId: z.uuid().nullable(),
@@ -276,7 +279,7 @@ export const createTemplate = defineAction({
     name: z.string().trim().max(100),
     language: z.string().regex(/^[a-z]{2}(_[A-Z]{2})?$/).default('de'),
     category: z.enum(['marketing', 'utility']),
-    purpose: z.enum(['first_message', 'followup', 'reminder', 'booking_confirmation']),
+    purpose: z.enum(WA_TEMPLATE_PURPOSES),
     body: z.string().trim().max(1024),
   }),
   permission: 'setter:manage',
@@ -581,7 +584,15 @@ export async function setterKpis(tx: Tx, from: Date, to: Date) {
   let qualified = 0;
   let booked = 0;
   let noShows = 0;
+  let completed = 0;
+  let hotLeads = 0;
   const responseTimes: number[] = [];
+  const speedToLead: number[] = [];
+  // Touchpoints: alle tatsächlich gesendeten Nachrichten an Leads im Zeitraum (ohne Simulation)
+  const [touch] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(messages)
+    .where(and(eq(messages.direction, 'out'), inArray(messages.status, ['sent', 'delivered', 'read']), gte(messages.sentAt, from), lt(messages.sentAt, to), eq(messages.isSimulation, false)));
   if (ids.length) {
     const [r] = await tx.select({ n: sql<number>`count(distinct ${messages.conversationId})::int` }).from(messages).where(and(inArray(messages.conversationId, ids), eq(messages.direction, 'in')));
     responded = r?.n ?? 0;
@@ -591,12 +602,29 @@ export async function setterKpis(tx: Tx, from: Date, to: Date) {
       const [q] = await tx.select({ n: sql<number>`count(*)::int` }).from(leads).where(and(inArray(leads.id, leadIds), eq(leads.qualificationStatus, 'qualified')));
       qualified = q?.n ?? 0;
       const [a] = await tx
-        .select({ booked: sql<number>`count(distinct ${appointments.leadId}) filter (where ${appointments.status} in ('confirmed','completed','no_show'))::int`, noShow: sql<number>`count(*) filter (where ${appointments.status} = 'no_show')::int` })
+        .select({
+          booked: sql<number>`count(distinct ${appointments.leadId}) filter (where ${appointments.status} in ('confirmed','completed','no_show'))::int`,
+          noShow: sql<number>`count(*) filter (where ${appointments.status} = 'no_show')::int`,
+          completed: sql<number>`count(*) filter (where ${appointments.status} = 'completed')::int`,
+        })
         .from(appointments)
         .where(and(inArray(appointments.leadId, leadIds), eq(appointments.bookedBy, 'setter')));
       booked = a?.booked ?? 0;
       noShows = a?.noShow ?? 0;
+      completed = a?.completed ?? 0;
     }
+    const [h] = await tx.select({ n: sql<number>`count(*)::int` }).from(conversations).where(and(inArray(conversations.id, ids), sql`${conversations.hotSince} is not null`));
+    hotLeads = h?.n ?? 0;
+    // Speed-to-Lead: Eingang des Leads → gesendete Erstnachricht
+    const stl = await tx.execute<{ secs: number }>(sql`
+      select extract(epoch from (m.sent_at - l.created_at))::float as secs
+      from messages m
+      join conversations c on c.id = m.conversation_id
+      join leads l on l.id = c.lead_id
+      where m.purpose = 'first_message' and m.sent_at is not null and not m.is_simulation
+        and m.conversation_id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})
+      limit 5000`);
+    for (const r of stl.rows) if (Number.isFinite(r.secs) && r.secs >= 0) speedToLead.push(r.secs);
     // Reaktionszeit: eingehende Nachricht → nächste gesendete Antwort (KI oder Mensch)
     const rows = await tx.execute<{ secs: number }>(sql`
       select extract(epoch from (o.sent_at - i.created_at))::float as secs
@@ -610,13 +638,21 @@ export async function setterKpis(tx: Tx, from: Date, to: Date) {
       limit 5000`);
     for (const r of rows.rows) if (Number.isFinite(r.secs) && r.secs >= 0) responseTimes.push(r.secs);
   }
-  responseTimes.sort((a, b) => a - b);
-  const median = responseTimes.length ? responseTimes[Math.floor(responseTimes.length / 2)]! : null;
+  const medianOf = (xs: number[]) => {
+    xs.sort((a, b) => a - b);
+    return xs.length ? xs[Math.floor(xs.length / 2)]! : null;
+  };
+  const median = medianOf(responseTimes);
   const rate = (num: number, den: number) => ({ num, den, value: den > 0 ? num / den : null });
   return {
     from: from.toISOString(),
     to: to.toISOString(),
     conversations: ids.length,
+    touchpoints: touch?.n ?? 0,
+    speedToLeadSeconds: medianOf(speedToLead),
+    hotLeads,
+    settingRate: rate(booked, ids.length),
+    showRate: rate(completed, completed + noShows),
     contactAttempts: attempts?.n ?? 0,
     delivery: rate(attempts?.delivered ?? 0, attempts?.n ?? 0),
     failed: attempts?.failed ?? 0,
@@ -632,6 +668,11 @@ export async function setterKpis(tx: Tx, from: Date, to: Date) {
       responseRate: 'Gespräche der Kohorte mit mindestens einer Antwort / Gespräche der Kohorte',
       appointmentRate: 'Leads der Kohorte mit vom Setter bestätigtem Termin / qualifizierte Leads der Kohorte',
       responseTime: 'Median der Zeit zwischen eingehender Nachricht und der nächsten gesendeten Antwort',
+      touchpoints: 'Alle im Zeitraum gesendeten Nachrichten an Leads (Erstnachricht, Antworten, Follow-ups, Erinnerungen)',
+      speedToLead: 'Median der Zeit vom Eingang des Leads bis zur gesendeten Erstnachricht (Kohorte)',
+      hotLeads: 'Gespräche der Kohorte, deren Lead qualifiziert wurde, aber (noch) keinen Termin hatte',
+      settingRate: 'Leads der Kohorte mit vom Setter bestätigtem Termin / bearbeitete Leads der Kohorte',
+      showRate: 'Stattgefundene Setter-Termine / (stattgefundene + nicht erschienene) Setter-Termine der Kohorte',
     },
   };
 }
@@ -786,6 +827,8 @@ export const conversationFilter = z.object({
   source: z.enum(['meta', 'google', 'okun', 'crm', 'inbound_whatsapp', 'manual']).optional(),
   unread: z.stringbool().optional(),
   human: z.stringbool().optional(),
+  /** Nur Hot Leads: qualifiziert, aber noch ohne Termin */
+  hot: z.stringbool().optional(),
   status: z.enum(['open', 'closed']).default('open'),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
@@ -800,6 +843,7 @@ export async function listSetterConversations(tx: Tx, f: z.infer<typeof conversa
     f.source ? eq(conversations.source, f.source) : undefined,
     f.unread ? sql`${conversations.unreadCount} > 0` : undefined,
     f.human ? or(eq(conversations.aiState, 'paused'), sql`${conversations.humanOwnerUserId} is not null`) : undefined,
+    f.hot ? sql`${conversations.hotSince} is not null` : undefined,
     f.q
       ? or(
           ilike(contacts.firstName, `%${f.q}%`),
@@ -829,6 +873,7 @@ export async function listSetterConversations(tx: Tx, f: z.infer<typeof conversa
       lastMessagePreview: conversations.lastMessagePreview,
       lastInboundAt: conversations.lastInboundAt,
       qualificationStatus: leads.qualificationStatus,
+      hotSince: conversations.hotSince,
       createdAt: conversations.createdAt,
     })
     .from(conversations)

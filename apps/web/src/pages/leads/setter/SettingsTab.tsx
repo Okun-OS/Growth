@@ -309,6 +309,7 @@ const DIFF_FIELDS: [string, (d: SetterDefinition) => string][] = [
   ['Stil', (d) => d.identity.style],
   ['Erstnachricht-Vorlage', (d) => d.firstMessage.templateId ?? '–'],
   ['Zeitpunkt', (d) => (d.timing.mode === 'delay' ? `nach ${d.timing.delayMinutes} Min.` : 'sofort')],
+  ['Speed-to-Lead', (d) => (d.timing.firstMessageAnyTime ? 'auch außerhalb der Geschäftszeiten (Nachtruhe 22–7 Uhr)' : 'nur in den Geschäftszeiten')],
   ['Auslöser', (d) => d.triggers.sources.join(', ')],
   [
     'Phasen',
@@ -323,7 +324,10 @@ const DIFF_FIELDS: [string, (d: SetterDefinition) => string][] = [
   ['Einwände', (d) => d.objections.map((o) => o.objection).join(' | ') || '–'],
   ['Follow-ups', (d) => d.followups.map((f) => `${f.afterHours} h`).join(', ') || '–'],
   ['Verbotene Aussagen', (d) => d.rules.forbidden.join(' | ')],
-  ['Buchung', (d) => (d.booking.enabled ? `${d.booking.durationMinutes} Min., Puffer ${d.booking.bufferMinutes} Min.` : 'aus')],
+  ['Buchung', (d) => (d.booking.enabled ? `${d.booking.durationMinutes} Min., Puffer ${d.booking.bufferMinutes} Min., ${d.booking.slotsToOffer ?? 3} Vorschläge` : 'aus')],
+  ['Übergabepunkt', (d) => (d.handoff?.atScore ? `ab Score ${d.handoff.atScore}` : 'KI bucht selbst')],
+  ['Hot Leads melden', (d) => ((d.handoff?.notifyHotLeads ?? true) ? 'ja' : 'nein')],
+  ['No-Show-Nachfassen', (d) => (d.noShow?.enabled ? `nach ${d.noShow.delayHours} h` : 'aus')],
 ];
 
 function VersionDiff({ a, b }: { a: SetterDefinition; b: SetterDefinition }) {

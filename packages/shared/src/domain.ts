@@ -161,7 +161,7 @@ export type ActionEffect = (typeof ACTION_EFFECTS)[number];
 
 export const NOTIFICATION_TYPES = [
   'lead_new', 'appointment_booked', 'approval_required', 'ai_activity', 'ad_rejected', 'budget_alert',
-  'integration_error', 'billing', 'publish_status', 'system',
+  'integration_error', 'billing', 'publish_status', 'system', 'hot_lead', 'setter_report',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

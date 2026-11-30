@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Bot, CalendarCheck, Check, CheckCheck, Clock, FlaskConical, Hand, MoreHorizontal, Send, ShieldOff, UserRound, XCircle } from 'lucide-react';
+import { AlertCircle, Bot, CalendarCheck, Check, CheckCheck, Clock, Flame, FlaskConical, Hand, MoreHorizontal, Send, ShieldOff, UserRound, XCircle } from 'lucide-react';
 import { formatDateTimeDe, MESSAGE_PURPOSE_LABEL, MESSAGE_STATUS_LABEL, roleHas, SEND_BLOCK_REASONS, SETTER_AI_STATE_LABEL, type MessagePurpose, type SendBlockReason } from '@okun/shared';
 import { apiGet, runAction } from '../../../app/api';
 import { useActionMutation } from '../../../app/hooks';
@@ -344,7 +344,13 @@ export function ChatPanel({ id, overview }: { id: string; overview: SetterOvervi
           <span className="muted small">{d.contact?.company || d.campaign?.name || '—'}</span>
         </div>
         <span className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          {d.lead?.qualificationStatus === 'qualified' ? (
+          {c.hotSince ? (
+            <span title={c.hotReason ?? 'Qualifiziert, aber noch kein Termin'}>
+              <Badge tone="orange">
+                <Flame size={11} aria-hidden /> Hot Lead
+              </Badge>
+            </span>
+          ) : d.lead?.qualificationStatus === 'qualified' ? (
             <Badge tone="success">Qualifiziert</Badge>
           ) : d.lead?.qualificationStatus === 'not_qualified' ? (
             <Badge tone="neutral">Nicht qualifiziert</Badge>

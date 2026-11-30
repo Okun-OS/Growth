@@ -22,7 +22,8 @@ export function defaultSetterDefinition(companyName: string): SetterDefinition {
       text: `Hallo {{vorname}}, danke für dein Interesse an {{angebot}}! Ich bin der digitale Assistent von ${companyName}. Darf ich dir kurz ein paar Fragen stellen, damit wir das Gespräch optimal vorbereiten können?`,
       fallbacks: { vorname: '', angebot: 'unserem Angebot' },
     },
-    timing: { mode: 'delay', delayMinutes: 5, businessHours: { days: [1, 2, 3, 4, 5], from: '08:00', to: '19:00' }, timezone: 'Europe/Berlin', dailyLimit: 200 },
+    // Speed-to-Lead: Erstnachricht sofort nach Eingang – auch abends, nie in der Nachtruhe (22–7 Uhr)
+    timing: { mode: 'immediate', delayMinutes: 0, businessHours: { days: [1, 2, 3, 4, 5], from: '08:00', to: '19:00' }, timezone: 'Europe/Berlin', dailyLimit: 200, firstMessageAnyTime: true },
     triggers: { sources: ['meta', 'google', 'okun'] },
     phases: [
       { key: 'greeting', label: 'Begrüßung', goal: 'Kontakt herstellen und Erlaubnis für Fragen einholen', enabled: true },
@@ -55,6 +56,15 @@ export function defaultSetterDefinition(companyName: string): SetterDefinition {
       businessHours: { days: [1, 2, 3, 4, 5], from: '09:00', to: '17:00' },
       requireQualified: true,
       staffUserId: null,
+      // Zwei konkrete Terminvorschläge statt einer langen Liste
+      slotsToOffer: 2,
+    },
+    handoff: { atScore: null, notifyHotLeads: true },
+    noShow: {
+      enabled: false,
+      delayHours: 2,
+      templateId: null,
+      text: 'Hallo {{vorname}}, schade, dass es mit unserem Termin nicht geklappt hat. Sollen wir einen neuen Termin finden?',
     },
   };
 }

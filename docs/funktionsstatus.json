@@ -1476,7 +1476,7 @@
       "status": "umgesetzt",
       "impl": "SettingsTab, setterDefinitionSchema (discloseAi fest)",
       "tests": "setter.test.ts",
-      "note": "KI-Kennzeichnung nicht abschaltbar"
+      "note": "KI-Kennzeichnung nicht abschaltbar · Anders als manche Anbieter bleibt die Kennzeichnung als digitaler Assistent bestehen (Produktvorgabe WA07/WA39, Transparenzpflicht KI-Verordnung)"
     },
     "WA08": {
       "module": "Erstnachricht",
@@ -1495,8 +1495,8 @@
     "WA10": {
       "module": "Versandzeitpunkt",
       "status": "umgesetzt",
-      "impl": "startSetterForLead, checkSend (Geschäftszeiten/Zeitzone, Tageslimit, Opt-in, Sperrliste)",
-      "tests": "setter.test.ts, shared setter.test.ts",
+      "impl": "startSetterForLead, checkSend (Geschäftszeiten/Zeitzone, Tageslimit, Opt-in, Sperrliste); Speed-to-Lead: Erstnachricht sofort auch außerhalb der Geschäftszeiten (timing.firstMessageAnyTime, Nachtruhe 22–7 Uhr)",
+      "tests": "setter.test.ts, shared setter.test.ts, setter-vertrieb.test.ts",
       "note": "Tageslimit ist Betriebsparameter (Standard 200)"
     },
     "WA11": {
@@ -1530,8 +1530,8 @@
     "WA15": {
       "module": "Qualifizierungsfragen",
       "status": "umgesetzt",
-      "impl": "qualification (Gewichtung, Pflicht, Ausschluss), Übernahme vorhandener Antworten",
-      "tests": "setter.test.ts",
+      "impl": "qualification (Gewichtung, Pflicht, Ausschluss), Übernahme vorhandener Antworten; Hot Leads (qualifiziert ohne Termin) markiert und gemeldet",
+      "tests": "setter.test.ts, setter-vertrieb.test.ts",
       "note": "Score = erfüllte Gewichtungen / Summe × 100"
     },
     "WA16": {
@@ -1558,8 +1558,8 @@
     "WA19": {
       "module": "Unsicherheit & Übergabe",
       "status": "umgesetzt",
-      "impl": "planReply/handOver (KI pausiert, Benachrichtigung)",
-      "tests": "setter.test.ts",
+      "impl": "planReply/handOver (KI pausiert, Benachrichtigung); Übergabepunkt an den Vertrieb ab einstellbarem Score (handoff.atScore), KI pausiert",
+      "tests": "setter.test.ts, setter-vertrieb.test.ts",
       "note": ""
     },
     "WA20": {
@@ -1572,8 +1572,8 @@
     "WA21": {
       "module": "Stopp & Ruhezeiten",
       "status": "umgesetzt",
-      "impl": "Antwort/Opt-out/Buchung/Übernahme stoppen Sequenz; Sperrliste, Widerruf",
-      "tests": "setter.test.ts",
+      "impl": "Antwort/Opt-out/Buchung/Übernahme stoppen Sequenz; Sperrliste, Widerruf; No-Show-Nachfassen (noShow) und Reaktivierung zählen auf das Tageslimit; keine Follow-up-Sequenz danach",
+      "tests": "setter.test.ts, setter-vertrieb.test.ts",
       "note": ""
     },
     "WA22": {
@@ -1600,22 +1600,22 @@
     "WA25": {
       "module": "Erinnerungen & Umbuchung",
       "status": "umgesetzt",
-      "impl": "Terminbestätigung, Erinnerung per Vorlage; Absage und Umbuchung im Chat bei bestätigtem Termin: Kalenderstornierung vor Bestätigung, Umbuchung mit Alternativen (alter Termin bleibt bis zur neuen Buchung), Erinnerungen werden gestoppt, CRM/Webhooks informiert; ohne Kalender oder bei Fehlern Übergabe; No-show im Lead Center",
-      "tests": "setter.test.ts",
+      "impl": "Terminbestätigung, Erinnerung per Vorlage; Absage und Umbuchung im Chat bei bestätigtem Termin: Kalenderstornierung vor Bestätigung, Umbuchung mit Alternativen (alter Termin bleibt bis zur neuen Buchung), Erinnerungen werden gestoppt, CRM/Webhooks informiert; ohne Kalender oder bei Fehlern Übergabe; No-show im Lead Center; No-Show-Nachfassen: nach Markierung „nicht erschienen“ genehmigte Vorlage, neuer Termin im Chat (Reterminierung)",
+      "tests": "setter.test.ts, setter-vertrieb.test.ts",
       "note": "Erkennung der Absage-/Umbuchungswünsche regelbasiert (OFFENE_PUNKTE)"
     },
     "WA26": {
       "module": "Leadstatus & CRM",
       "status": "umgesetzt",
-      "impl": "Antworten, Score, Termin und Status strukturiert am Lead; bei Übergabe strukturierte Zusammenfassung (erfasste Angaben, offene Kriterien, Qualifizierung, Termin, letzte Nachrichten) im Chat und als Lead-Notiz",
-      "tests": "setter.test.ts",
+      "impl": "Antworten, Score, Termin und Status strukturiert am Lead; bei Übergabe strukturierte Zusammenfassung (erfasste Angaben, offene Kriterien, Qualifizierung, Termin, letzte Nachrichten) im Chat und als Lead-Notiz; Reaktivierung von Bestandsleads (nie erreicht, ohne Termin, No-Show) nur mit Opt-in und genehmigter Vorlage, Vorschau ohne Versand, Läufe protokolliert (setter.startReactivation)",
+      "tests": "setter.test.ts, setter-vertrieb.test.ts",
       "note": "Zusammenfassung deterministisch aus Gesprächsdaten, keine KI-Interpretation"
     },
     "WA27": {
       "module": "Konversationsliste",
       "status": "umgesetzt",
-      "impl": "listSetterConversations (Suche, Filter, Seiten)",
-      "tests": "setter-api.test.ts",
+      "impl": "listSetterConversations (Suche, Filter, Seiten); Filter „Hot Leads“ und Kennzeichnung in Liste und Chat",
+      "tests": "setter-api.test.ts, setter-vertrieb.test.ts, e2e/setter.spec.ts",
       "note": ""
     },
     "WA28": {
@@ -1656,9 +1656,9 @@
     "WA33": {
       "module": "Setter-Kennzahlen",
       "status": "umgesetzt",
-      "impl": "setterKpis (Kohorte, Zähler/Nenner, Definitionen)",
-      "tests": "setter-api.test.ts",
-      "note": "Terminquote = bestätigte Setter-Termine / qualifizierte Leads der Kohorte"
+      "impl": "setterKpis (Kohorte, Zähler/Nenner, Definitionen); Bearbeitete Leads, Touchpoints, Speed-to-Lead, Hot Leads, Setting-Rate, Show-Rate; Wochenbericht montags (setter.weeklyReport)",
+      "tests": "setter-api.test.ts, setter-vertrieb.test.ts, e2e/setter.spec.ts",
+      "note": "Terminquote = bestätigte Setter-Termine / qualifizierte Leads der Kohorte · Setting-Rate = Setter-Termine / bearbeitete Leads; Show-Rate = stattgefunden / (stattgefunden + No-Show)"
     },
     "WA34": {
       "module": "Gesprächs-Funnel",

@@ -155,6 +155,13 @@
       "when": 1796075837351,
       "tag": "0021_generation_results",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796076799184,
+      "tag": "0022_setter_hot_leads",
+      "breakpoints": true
     }
   ]
 }

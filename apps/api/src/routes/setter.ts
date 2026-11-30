@@ -14,6 +14,7 @@ import {
   listSetterVersions,
   listSimulationRuns,
   metaVerifyChallenge,
+  reactivationPreview,
   receiveWhatsAppWebhook,
   resolveTenantPeriod,
   setterFunnel,
@@ -55,6 +56,19 @@ export async function registerSetterRoutes(app: FastifyInstance, deps: CoreDeps)
       const weakPoints = await setterWeakPoints(tx, r.from, r.to, funnel);
       return { ...overview, kpis, funnel, weakPoints, period };
     });
+  });
+
+  // Reaktivierung von Bestandsleads: Vorschau ohne Versand (wer würde angeschrieben, wer ist warum ausgeschlossen)
+  app.get('/api/setter/reactivation/preview', async (req) => {
+    const q = z
+      .object({
+        campaignId: z.uuid().optional(),
+        segment: z.enum(['not_reached', 'no_appointment', 'no_show']).default('not_reached'),
+        minAgeDays: z.coerce.number().int().min(7).max(730).default(14),
+        maxLeads: z.coerce.number().int().min(1).max(500).default(100),
+      })
+      .parse(req.query);
+    return scoped(deps, req, 'setter:manage', (tx) => reactivationPreview(tx, { ...q, campaignId: q.campaignId ?? null }));
   });
 
   app.get('/api/setter/conversations', async (req) => {

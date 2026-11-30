@@ -28,6 +28,7 @@ import { conflict, notFound, precondition } from '../errors.js';
 import { enqueueJob } from '../jobs.js';
 import { registerJobHandlers } from '../worker/handlers.js';
 import { calendarFor } from './setter-runtime.js';
+import { scheduleNoShowFollowup } from './setter-reengage.js';
 import { eventActor } from './leads.js';
 import { appointmentPayload, emitWebhookEvent } from './api-access.js';
 
@@ -168,10 +169,16 @@ export const setAppointmentStatus = defineAction({
       await enqueueJob(ctx.tx, 'appointments.cancelExternal', { tenantId: ctx.tenantId, payload: { appointmentId: a.id }, singletonKey: `appt-cancel:${a.id}` });
     }
     await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: a.leadId, type: 'appointment', actorType: eventActor(ctx.actor), actorId: ctx.actor.userId, summary: `Termin ${APPT_STATUS_LABEL[input.status]}${input.note ? ` – ${input.note}` : ''}`, payload: { appointmentId: a.id, status: input.status } });
+    // No-Show: KI-Setter fasst nach der eingestellten Wartezeit nach und bietet einen neuen Termin an (falls aktiviert)
+    const noShowFollowup = input.status === 'no_show' && a.status !== 'no_show' ? await scheduleNoShowFollowup(ctx.tx, ctx.tenantId, { id: a.id, campaignId: a.campaignId }) : false;
     await enqueueJob(ctx.tx, 'crm.syncLead', { tenantId: ctx.tenantId, payload: { leadId: a.leadId }, singletonKey: `crm-lead:${a.leadId}` });
     const ap = await appointmentPayload(ctx.tx, a.id);
     if (ap) await emitWebhookEvent(ctx.tx, ctx.tenantId, 'appointment.updated', ap);
-    return { data: input, summary: `Termin als ${APPT_STATUS_LABEL[input.status]} markiert${input.status === 'cancelled' && a.externalEventId ? ' – Kalenderstornierung beauftragt' : ''}`, object: { type: 'appointment', id: a.id, linkPath: '/leads/appointments' } };
+    return {
+      data: { ...input, noShowFollowup },
+      summary: `Termin als ${APPT_STATUS_LABEL[input.status]} markiert${input.status === 'cancelled' && a.externalEventId ? ' – Kalenderstornierung beauftragt' : ''}${noShowFollowup ? ' – der KI-Setter fasst nach und bietet einen neuen Termin an' : ''}`,
+      object: { type: 'appointment', id: a.id, linkPath: '/leads/appointments' },
+    };
   },
 });
 

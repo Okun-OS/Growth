@@ -4,7 +4,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { boolean, index, integer, jsonb, pgTable, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import type { MessagePurpose, MessageStatus, SetterAiState, SetterDefinition, Slot, WaTemplateStatus } from '@okun/shared';
+import type { MessagePurpose, MessageStatus, SetterAiState, SetterDefinition, Slot, WaTemplatePurpose, WaTemplateStatus } from '@okun/shared';
 import { createdAt, pk, ts, updatedAt } from './_helpers.js';
 import { tenants, users } from './identity.js';
 import { campaigns } from './campaigns.js';
@@ -54,7 +54,7 @@ export const waTemplates = pgTable(
     name: text('name').notNull(),
     language: text('language').notNull().default('de'),
     category: text('category').$type<'marketing' | 'utility' | 'authentication'>().notNull(),
-    purpose: text('purpose').$type<'first_message' | 'followup' | 'reminder' | 'booking_confirmation'>().notNull(),
+    purpose: text('purpose').$type<WaTemplatePurpose>().notNull(),
     body: text('body').notNull(),
     variables: jsonb('variables').$type<string[]>().notNull().default([]),
     status: text('status').$type<WaTemplateStatus>().notNull().default('draft'),
@@ -116,6 +116,9 @@ export const conversations = pgTable(
     phaseHistory: jsonb('phase_history').$type<{ phase: string; at: string }[]>().notNull().default([]),
     /** Offener Umbuchungswunsch: bisheriger Termin bleibt bis zur neuen Buchung bestehen (WA25) */
     rescheduleAppointmentId: uuid('reschedule_appointment_id'),
+    /** Hot Lead seit: qualifiziert, aber noch ohne bestätigten Termin – Vertrieb priorisiert */
+    hotSince: ts('hot_since'),
+    hotReason: text('hot_reason'),
     isSimulation: boolean('is_simulation').notNull().default(false),
     status: text('status').$type<'open' | 'closed'>().notNull().default('open'),
     createdAt: createdAt(),
@@ -176,3 +179,27 @@ export const simulationRuns = pgTable('simulation_runs', {
   createdBy: uuid('created_by'),
   createdAt: createdAt(),
 });
+
+/**
+ * Reaktivierung von Bestandsleads (wie „Termine aus dem Bestand“): ausgewählte Leads mit gültigem WhatsApp-Opt-in
+ * erhalten eine genehmigte Vorlage; Antworten führt der Setter weiter. Jeder Lauf ist nachvollziehbar protokolliert.
+ */
+export const setterReactivations = pgTable(
+  'setter_reactivations',
+  {
+    id: pk(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
+    campaignId: uuid('campaign_id'),
+    segment: text('segment').$type<'not_reached' | 'no_appointment' | 'no_show'>().notNull(),
+    minAgeDays: integer('min_age_days').notNull(),
+    templateId: uuid('template_id').notNull(),
+    status: text('status').$type<'running' | 'completed' | 'cancelled'>().notNull().default('running'),
+    selected: integer('selected').notNull().default(0),
+    queued: integer('queued').notNull().default(0),
+    skipped: jsonb('skipped').$type<Record<string, number>>().notNull().default({}),
+    createdBy: uuid('created_by'),
+    createdAt: createdAt(),
+    finishedAt: ts('finished_at'),
+  },
+  (t) => [index('setter_reactivations_tenant_idx').on(t.tenantId, t.createdAt)],
+);

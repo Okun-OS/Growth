@@ -69,6 +69,7 @@ const SCHEDULES = [
   { name: 'tenant-purge', queue: 'lifecycle.purgeClosedTenants', intervalSeconds: 3600 },
   { name: 'onboarding-track', queue: 'onboarding.track', intervalSeconds: 3600 },
   { name: 'creative-stale-sweep', queue: 'creative.staleSweep', intervalSeconds: 900 },
+  { name: 'setter-weekly-report', queue: 'setter.weeklyReport', intervalSeconds: 3600 },
 ];
 
 const FLAGS = [

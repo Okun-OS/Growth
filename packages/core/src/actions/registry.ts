@@ -23,6 +23,7 @@ import { leadWebhookActions } from '../modules/lead-webhooks.js';
 import { pageActions } from '../modules/pages.js';
 import { knowledgeActions } from '../modules/knowledge.js';
 import { setterActions } from '../modules/setter.js';
+import { setterReengageActions } from '../modules/setter-reengage.js';
 import { setterSimActions } from '../modules/setter-sim.js';
 import { optimizationActions } from '../modules/optimization.js';
 import { leadCenterActions } from '../modules/lead-center.js';
@@ -40,6 +41,6 @@ import { integrationCenterActions } from '../modules/integration-center.js';
 
 export function buildRegistry(): ActionRegistry {
   const registry = new ActionRegistry();
-  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...liveConnectActions, ...accessActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...pageActions, ...knowledgeActions, ...setterActions, ...setterSimActions, ...optimizationActions, ...leadCenterActions, ...apiAccessActions, ...knowledgeImportActions, ...aiProfileActions, ...integrationCenterActions, ...privacyActions, ...tenantExportActions, ...tenantClosureActions, ...campaignChangeActions, guidanceAction, setterWeakPointsAction, proposeTemplateRevision, explainBillingAction, ...extraActions());
+  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...liveConnectActions, ...accessActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...pageActions, ...knowledgeActions, ...setterActions, ...setterReengageActions, ...setterSimActions, ...optimizationActions, ...leadCenterActions, ...apiAccessActions, ...knowledgeImportActions, ...aiProfileActions, ...integrationCenterActions, ...privacyActions, ...tenantExportActions, ...tenantClosureActions, ...campaignChangeActions, guidanceAction, setterWeakPointsAction, proposeTemplateRevision, explainBillingAction, ...extraActions());
   return registry;
 }

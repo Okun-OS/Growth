@@ -3,7 +3,7 @@ import type { ResolvedPeriod, SetterDefinition, SetterIssue } from '@okun/shared
 export type AiState = 'active' | 'paused' | 'stopped';
 export type ConfigStatus = 'draft' | 'active' | 'paused';
 export type TemplateStatus = 'draft' | 'submitted' | 'approved' | 'rejected' | 'paused' | 'disabled';
-export type TemplatePurpose = 'first_message' | 'followup' | 'reminder' | 'booking_confirmation';
+export type TemplatePurpose = 'first_message' | 'followup' | 'reminder' | 'booking_confirmation' | 'no_show' | 'reactivation';
 
 export interface Rate {
   num: number;
@@ -24,7 +24,15 @@ export interface SetterKpis {
   appointmentRate: Rate;
   noShows: number;
   medianResponseSeconds: number | null;
-  definitions: Record<'cohort' | 'delivery' | 'responseRate' | 'appointmentRate' | 'responseTime', string>;
+  /** Alle gesendeten Nachrichten an Leads im Zeitraum */
+  touchpoints: number;
+  /** Median Eingang des Leads → Erstnachricht (Sekunden) */
+  speedToLeadSeconds: number | null;
+  /** Qualifiziert, aber (noch) ohne Termin */
+  hotLeads: number;
+  settingRate: Rate;
+  showRate: Rate;
+  definitions: Record<'cohort' | 'delivery' | 'responseRate' | 'appointmentRate' | 'responseTime' | 'touchpoints' | 'speedToLead' | 'hotLeads' | 'settingRate' | 'showRate', string>;
 }
 
 export interface WaTemplate {
@@ -146,6 +154,8 @@ export interface HandoverSummary {
 export interface ConversationRow {
   id: string;
   leadId: string | null;
+  /** Hot Lead seit (qualifiziert, aber noch kein Termin) */
+  hotSince?: string | null;
   firstName: string | null;
   lastName: string | null;
   company: string | null;
@@ -193,6 +203,9 @@ export interface ConversationDetail {
     handoverReason: string | null;
     handoverSummary: HandoverSummary | null;
     rescheduleAppointmentId: string | null;
+    /** Hot Lead seit (qualifiziert, aber noch kein Termin) */
+    hotSince?: string | null;
+    hotReason?: string | null;
     optOutAt: string | null;
     lastInboundAt: string | null;
     awaitingReplySince: string | null;

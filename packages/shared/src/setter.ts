@@ -39,7 +39,15 @@ export interface SetterQualificationQuestion {
 export interface SetterDefinition {
   identity: { name: string; role: string; address: 'du' | 'sie'; language: string; emoji: 'none' | 'sparse' | 'normal'; maxLength: number; style: string; discloseAi: true };
   firstMessage: { mode: 'fixed' | 'personalized' | 'ai'; templateId: string | null; text: string; fallbacks: Record<string, string> };
-  timing: { mode: 'immediate' | 'delay'; delayMinutes: number; businessHours: BusinessHours; timezone: string; dailyLimit: number };
+  timing: {
+    mode: 'immediate' | 'delay';
+    delayMinutes: number;
+    businessHours: BusinessHours;
+    timezone: string;
+    dailyLimit: number;
+    /** Speed-to-Lead: Erstnachricht sofort nach Eingang, auch außerhalb der Geschäftszeiten – nur nicht in der Nachtruhe (22–7 Uhr) */
+    firstMessageAnyTime?: boolean;
+  };
   triggers: { sources: SetterTriggerSource[] };
   phases: { key: string; label: string; goal: string; enabled: boolean; condition?: string }[];
   rules: { mustAsk: string[]; allowed: string[]; forbidden: string[]; priceLimits: string; abortConditions: string[]; escalation: string[] };
@@ -63,7 +71,26 @@ export interface SetterDefinition {
     reminderHoursBefore?: number | null;
     reminderTemplateId?: string | null;
   };
+  /**
+   * Übergabe an den Vertrieb (Closer): ab welchem Score ein Mensch übernimmt und ob Hot Leads (qualifiziert, aber noch
+   * ohne Termin) sofort gemeldet werden.
+   */
+  handoff?: { atScore: number | null; notifyHotLeads: boolean };
+  /** No-Show: nach einem verpassten Termin automatisch nachfassen und einen neuen Termin anbieten (Reterminierung) */
+  noShow?: { enabled: boolean; delayHours: number; templateId: string | null; text: string };
 }
+
+/** Standardwerte für Erweiterungen, die ältere Setter-Versionen noch nicht enthalten */
+export const DEFAULT_SETTER_HANDOFF: NonNullable<SetterDefinition['handoff']> = { atScore: null, notifyHotLeads: true };
+export const DEFAULT_SETTER_NO_SHOW: NonNullable<SetterDefinition['noShow']> = {
+  enabled: false,
+  delayHours: 2,
+  templateId: null,
+  text: 'Hallo {{vorname}}, schade, dass es mit unserem Termin nicht geklappt hat. Sollen wir einen neuen Termin finden?',
+};
+
+/** Nachtruhe für Speed-to-Lead: keine Nachrichten zwischen 22 und 7 Uhr (lokale Zeit) */
+export const QUIET_HOURS: BusinessHours = { days: [1, 2, 3, 4, 5, 6, 7], from: '07:00', to: '22:00' };
 
 export const SETTER_AI_STATE_LABEL: Record<'active' | 'paused' | 'stopped', string> = {
   active: 'KI aktiv',
@@ -93,14 +120,19 @@ export const WA_TEMPLATE_STATUS_LABEL: Record<'draft' | 'submitted' | 'approved'
   disabled: 'Deaktiviert',
 };
 
-export const WA_TEMPLATE_PURPOSE_LABEL: Record<'first_message' | 'followup' | 'reminder' | 'booking_confirmation', string> = {
+export const WA_TEMPLATE_PURPOSES = ['first_message', 'followup', 'reminder', 'booking_confirmation', 'no_show', 'reactivation'] as const;
+export type WaTemplatePurpose = (typeof WA_TEMPLATE_PURPOSES)[number];
+
+export const WA_TEMPLATE_PURPOSE_LABEL: Record<WaTemplatePurpose, string> = {
   first_message: 'Erstnachricht',
   followup: 'Follow-up',
   reminder: 'Terminerinnerung',
   booking_confirmation: 'Terminbestätigung',
+  no_show: 'No-Show-Nachfassen',
+  reactivation: 'Reaktivierung',
 };
 
-export const MESSAGE_PURPOSES = ['first_message', 'followup', 'reply', 'manual', 'booking_confirmation', 'reminder', 'handover', 'inbound'] as const;
+export const MESSAGE_PURPOSES = ['first_message', 'followup', 'reply', 'manual', 'booking_confirmation', 'reminder', 'handover', 'inbound', 'no_show_followup', 'reactivation'] as const;
 export type MessagePurpose = (typeof MESSAGE_PURPOSES)[number];
 
 export const MESSAGE_PURPOSE_LABEL: Record<MessagePurpose, string> = {
@@ -112,6 +144,8 @@ export const MESSAGE_PURPOSE_LABEL: Record<MessagePurpose, string> = {
   reminder: 'Erinnerung',
   handover: 'Übergabe an Mensch',
   inbound: 'Eingang',
+  no_show_followup: 'No-Show-Nachfassen',
+  reactivation: 'Reaktivierung',
 };
 
 /** Gründe, aus denen eine Nachricht nicht gesendet wird – jede Sperre ist nachvollziehbar (WA10, WA21, WA40). */
@@ -140,6 +174,8 @@ export const SEND_BLOCK_REASONS = {
   tenant_suspended: 'Unternehmenskonto gesperrt',
   conversation_closed: 'Gespräch geschlossen',
   appointment_changed: 'Termin abgesagt oder umgebucht',
+  quiet_hours: 'Nachtruhe (22–7 Uhr) – wird am Morgen gesendet',
+  appointment_upcoming: 'Lead hat bereits einen neuen Termin',
 } as const;
 export type SendBlockReason = keyof typeof SEND_BLOCK_REASONS;
 
@@ -545,7 +581,34 @@ export function validateSetterDefinition(def: SetterDefinition, ctx: SetterValid
   if (def.qualification.qualifiedThreshold < 0 || def.qualification.qualifiedThreshold > 100) {
     issues.push({ level: 'error', field: 'qualification.qualifiedThreshold', message: 'Die Qualifizierungsschwelle muss zwischen 0 und 100 liegen.' });
   }
+  const atScore = def.handoff?.atScore;
+  if (atScore !== null && atScore !== undefined) {
+    if (atScore < 1 || atScore > 100) issues.push({ level: 'error', field: 'handoff.atScore', message: 'Der Übergabepunkt muss zwischen 1 und 100 liegen.' });
+    if (!def.qualification.questions.length) issues.push({ level: 'warning', field: 'handoff.atScore', message: 'Ohne Qualifizierungsfragen entsteht kein Score – der Übergabepunkt greift nicht.' });
+  }
+  if (def.noShow?.enabled) {
+    const t = tpl(def.noShow.templateId);
+    if (!def.booking.enabled) issues.push({ level: 'warning', field: 'noShow', message: 'No-Show-Nachfassen bietet neue Termine an – dafür muss die Terminbuchung aktiv sein.' });
+    if (!t) issues.push({ level: 'error', field: 'noShow.templateId', message: 'Für das No-Show-Nachfassen ist eine genehmigte WhatsApp-Vorlage nötig (das 24-Stunden-Fenster ist meist abgelaufen).' });
+    else if (t.status !== 'approved') issues.push({ level: 'error', field: 'noShow.templateId', message: `Die Vorlage „${t.name}“ für das No-Show-Nachfassen ist nicht genehmigt.` });
+  }
   return issues;
+}
+
+// ---------------------------------------------------------------- Hot Leads & Übergabepunkt
+
+/**
+ * Hot Lead: qualifiziert (Score erreicht, nicht ausgeschlossen), aber noch ohne bestätigten Termin. Der Vertrieb soll
+ * diese Leads priorisiert nachfassen. Rein beobachtbare Kriterien – keine Kaufwahrscheinlichkeit.
+ */
+export function isHotLead(input: { qualificationStatus: string; hasConfirmedAppointment: boolean; optedOut: boolean }): boolean {
+  return input.qualificationStatus === 'qualified' && !input.hasConfirmedAppointment && !input.optedOut;
+}
+
+/** Übergabepunkt erreicht: Score mindestens so hoch wie eingestellt (und nicht ausgeschlossen). */
+export function handoffReached(def: Pick<SetterDefinition, 'handoff'>, score: number | null, status: string): boolean {
+  const at = def.handoff?.atScore;
+  return at !== null && at !== undefined && score !== null && score >= at && status !== 'not_qualified';
 }
 
 // ---------------------------------------------------------------- Simulation (WA31)

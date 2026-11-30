@@ -3,8 +3,21 @@
  * Gesprächsphasen, Qualifizierung, Follow-ups, Übergaben und Vorlagenverwaltung (Plattformprüfung).
  */
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
-import { renderTemplate, SETTER_TRIGGER_LABEL, SETTER_TRIGGER_SOURCES, TEMPLATE_VARIABLES, WA_TEMPLATE_PURPOSE_LABEL, WA_TEMPLATE_STATUS_LABEL, type SetterDefinition } from '@okun/shared';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowDown, ArrowUp, Plus, RefreshCw, RotateCcw, Send, Trash2 } from 'lucide-react';
+import {
+  DEFAULT_SETTER_HANDOFF,
+  DEFAULT_SETTER_NO_SHOW,
+  formatDateTimeDe,
+  renderTemplate,
+  SETTER_TRIGGER_LABEL,
+  SETTER_TRIGGER_SOURCES,
+  TEMPLATE_VARIABLES,
+  WA_TEMPLATE_PURPOSE_LABEL,
+  WA_TEMPLATE_STATUS_LABEL,
+  type SetterDefinition,
+} from '@okun/shared';
+import { apiGet, errorMessage } from '../../../app/api';
 import { useActionMutation } from '../../../app/hooks';
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Notice, Segmented, Select, Textarea } from '../../../components/ui';
 import { ConfigPicker, IssueList, SetterDraft, SwitchRow, useCanManageSetter, type DraftApi } from './SetterDraft';
@@ -274,8 +287,15 @@ function TimingSection({ api }: { api: DraftApi }) {
   const { def, update, canEdit } = api;
   return (
     <Card>
-      <CardHeader title="Versandzeitpunkt" subtitle="Geschäftszeiten, Zeitzone und Tageslimit gelten für Erstnachrichten und Follow-ups." />
+      <CardHeader title="Versandzeitpunkt" subtitle="Speed-to-Lead: Je schneller die Erstnachricht, desto höher die Erreichbarkeit. Geschäftszeiten und Tageslimit gelten für Follow-ups und weitere Kontaktaufnahmen." />
       <div className="stack" style={{ gap: 12 }}>
+        <SwitchRow
+          label="Speed-to-Lead: Erstnachricht sofort – auch abends und am Wochenende"
+          hint="nie in der Nachtruhe von 22 bis 7 Uhr"
+          checked={Boolean(def.timing.firstMessageAnyTime)}
+          disabled={!canEdit}
+          onChange={(v) => update((d) => ({ ...d, timing: { ...d.timing, firstMessageAnyTime: v } }))}
+        />
         <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <Segmented
             label="Zeitpunkt"
@@ -827,9 +847,38 @@ function FollowupSection({ api, templates }: { api: DraftApi; templates: WaTempl
 
 function HandoverSection({ api }: { api: DraftApi }) {
   const { def, update, canEdit } = api;
+  const handoff = def.handoff ?? DEFAULT_SETTER_HANDOFF;
+  const setHandoff = (patch: Partial<typeof handoff>) => update((d) => ({ ...d, handoff: { ...(d.handoff ?? DEFAULT_SETTER_HANDOFF), ...patch } }));
   return (
     <Card>
-      <CardHeader title="Übergaben & Abbruch" subtitle="Bei Unsicherheit übergibt die KI an einen Menschen und pausiert (WA19)." />
+      <CardHeader title="Übergabe an den Vertrieb & Abbruch" subtitle="Hot Leads, Übergabepunkt und Übergabe bei Unsicherheit – die KI pausiert dann für diesen Chat (WA19)." />
+      <div className="stack" style={{ gap: 12, marginBottom: 12 }}>
+        <SwitchRow
+          label="Hot Leads sofort melden"
+          hint="qualifiziert, aber noch kein Termin – der Vertrieb fasst priorisiert nach"
+          checked={handoff.notifyHotLeads}
+          disabled={!canEdit}
+          onChange={(v) => setHandoff({ notifyHotLeads: v })}
+        />
+        <Field
+          label="Übergabepunkt: Vertrieb übernimmt ab Score"
+          hint={handoff.atScore ? `Ab ${handoff.atScore} von 100 Punkten übergibt die KI an den Vertrieb (Closer) und pausiert.` : 'Leer lassen: Die KI qualifiziert und bucht den Termin selbst.'}
+        >
+          {(p) => (
+            <Input
+              {...p}
+              type="number"
+              min={1}
+              max={100}
+              placeholder="z. B. 70"
+              disabled={!canEdit}
+              value={handoff.atScore ?? ''}
+              onChange={(e) => setHandoff({ atScore: e.target.value ? Math.max(1, Math.min(100, Number(e.target.value) || 1)) : null })}
+              style={{ maxWidth: 160 }}
+            />
+          )}
+        </Field>
+      </div>
       <div className="grid grid--2">
         <ListEditor
           label="Übergabe an Mensch bei"
@@ -846,6 +895,133 @@ function HandoverSection({ api }: { api: DraftApi }) {
           onChange={(v) => update((d) => ({ ...d, rules: { ...d.rules, abortConditions: v } }))}
         />
       </div>
+    </Card>
+  );
+}
+
+/** No-Show-Nachfassen: verpasster Termin → genehmigte Vorlage, neuer Termin im Chat (Reterminierung) */
+function NoShowSection({ api, templates }: { api: DraftApi; templates: WaTemplate[] }) {
+  const { def, update, canEdit } = api;
+  const ns = def.noShow ?? DEFAULT_SETTER_NO_SHOW;
+  const set = (patch: Partial<typeof ns>) => update((d) => ({ ...d, noShow: { ...(d.noShow ?? DEFAULT_SETTER_NO_SHOW), ...patch } }));
+  return (
+    <Card>
+      <CardHeader title="No-Show-Nachfassen" subtitle="Ist ein Lead nicht zum Termin erschienen, meldet sich der Setter und bietet einen neuen Termin an." />
+      <div className="stack" style={{ gap: 12 }}>
+        <SwitchRow label="Nach verpasstem Termin automatisch nachfassen" checked={ns.enabled} disabled={!canEdit} onChange={(v) => set({ enabled: v })} hint="startet, sobald der Termin als „nicht erschienen“ markiert ist" />
+        <div className="grid grid--2">
+          <Field label="Wartezeit (Stunden)">
+            {(p) => <Input {...p} type="number" min={0} max={168} disabled={!canEdit || !ns.enabled} value={ns.delayHours} onChange={(e) => set({ delayHours: Math.max(0, Math.min(168, Number(e.target.value) || 0)) })} />}
+          </Field>
+          <TemplateSelect templates={templates} purpose="no_show" value={ns.templateId} disabled={!canEdit || !ns.enabled} onChange={(templateId) => set({ templateId })} label="Vorlage (Zweck „No-Show-Nachfassen“)" />
+        </div>
+        {!def.booking.enabled && ns.enabled ? <Notice tone="warning">Für neue Terminvorschläge muss die Terminbuchung (Einstellungen) aktiv sein.</Notice> : null}
+      </div>
+    </Card>
+  );
+}
+
+interface ReactivationPreview {
+  matched: number;
+  eligible: number;
+  willContact: number;
+  skipped: { reason: string; label: string; count: number }[];
+  runs: { id: string; segment: 'not_reached' | 'no_appointment' | 'no_show'; queued: number; selected: number; status: string; createdAt: string }[];
+}
+
+const SEGMENTS = {
+  not_reached: { label: 'Nie erreicht', text: 'Angeschrieben, aber nie geantwortet' },
+  no_appointment: { label: 'Ohne Termin', text: 'Bisher kein Termin vereinbart' },
+  no_show: { label: 'No-Show', text: 'Letzten Termin verpasst, seitdem kein neuer' },
+} as const;
+
+/** Reaktivierung von Bestandsleads („Termine aus dem Bestand“) – nur mit Opt-in und genehmigter Vorlage */
+function ReactivationCard({ overview }: { overview: SetterOverview }) {
+  const canManage = useCanManageSetter();
+  const [segment, setSegment] = useState<keyof typeof SEGMENTS>('not_reached');
+  const [minAgeDays, setMinAgeDays] = useState(14);
+  const [maxLeads, setMaxLeads] = useState(100);
+  const [templateId, setTemplateId] = useState<string>('');
+  const [confirm, setConfirm] = useState(false);
+  const approved = overview.templates.filter((t) => t.status === 'approved' && (t.purpose === 'reactivation' || t.purpose === 'first_message'));
+  const query = new URLSearchParams({ segment, minAgeDays: String(minAgeDays), maxLeads: String(maxLeads) }).toString();
+  const preview = useQuery({ queryKey: ['setter-reactivation', query], queryFn: () => apiGet<ReactivationPreview>(`/api/setter/reactivation/preview?${query}`), enabled: canManage });
+  const start = useActionMutation<{ segment: string; minAgeDays: number; maxLeads: number; templateId: string; confirm: true }>('setter.startReactivation', { invalidate: [['setter-reactivation'], ['setter-overview']], onSuccess: () => setConfirm(false) });
+  if (!canManage) return null;
+  const p = preview.data;
+  return (
+    <Card>
+      <CardHeader title="Reaktivierung von Bestandsleads" subtitle="Der Setter schreibt Leads aus deinem Bestand erneut an – nur mit dokumentiertem WhatsApp-Opt-in und genehmigter Vorlage. Antworten führt die KI weiter." />
+      <div className="stack" style={{ gap: 12 }}>
+        <Segmented label="Zielgruppe" value={segment} onChange={setSegment} options={(Object.keys(SEGMENTS) as (keyof typeof SEGMENTS)[]).map((k) => ({ value: k, label: SEGMENTS[k].label }))} />
+        <p className="muted small" style={{ margin: 0 }}>
+          {SEGMENTS[segment].text}. Ausgeschlossen sind Leads ohne Opt-in, mit Opt-out, Kontaktstopp oder Sperrliste, mit künftigem Termin und Kunden.
+        </p>
+        <div className="grid grid--3">
+          <Field label="Letzter Kontakt vor mindestens (Tagen)">{(f) => <Input {...f} type="number" min={7} max={730} value={minAgeDays} onChange={(e) => setMinAgeDays(Math.max(7, Math.min(730, Number(e.target.value) || 7)))} />}</Field>
+          <Field label="Höchstens Leads">{(f) => <Input {...f} type="number" min={1} max={500} value={maxLeads} onChange={(e) => setMaxLeads(Math.max(1, Math.min(500, Number(e.target.value) || 1)))} />}</Field>
+          <Field label="Genehmigte Vorlage" hint={approved.length ? undefined : 'Lege eine Vorlage mit Zweck „Reaktivierung“ an und reiche sie zur Prüfung ein.'}>
+            {(f) => (
+              <Select {...f} value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+                <option value="">Bitte wählen</option>
+                {approved.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} · {WA_TEMPLATE_PURPOSE_LABEL[t.purpose]}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
+        <div className="reactivation-preview" aria-live="polite">
+          {preview.isLoading ? (
+            <span className="muted small">Prüfe Bestand …</span>
+          ) : preview.isError ? (
+            <Notice tone="error">{errorMessage(preview.error)}</Notice>
+          ) : p ? (
+            <>
+              <strong className="num">{p.willContact}</strong> <span>Lead{p.willContact === 1 ? '' : 's'} würden angeschrieben</span>
+              {p.eligible > p.willContact ? <span className="muted small"> (von {p.eligible} passenden – Höchstgrenze)</span> : null}
+              {p.skipped.length ? <span className="muted small"> · ausgeschlossen: {p.skipped.map((s) => `${s.count}× ${s.label}`).join(', ')}</span> : null}
+            </>
+          ) : null}
+        </div>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <Button variant="primary" icon={<RotateCcw size={16} />} disabled={!templateId || !p?.willContact} onClick={() => setConfirm(true)}>
+            Reaktivierung starten
+          </Button>
+          {overview.whatsapp?.mode === 'sandbox' ? <Badge tone="warning">Testverbindung – keine echte Zustellung</Badge> : null}
+        </div>
+        {p?.runs.length ? (
+          <ul className="setter-runs small">
+            {p.runs.map((r) => (
+              <li key={r.id}>
+                {formatDateTimeDe(r.createdAt)} · {SEGMENTS[r.segment]?.label ?? r.segment} · {r.queued} eingeplant
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      <Modal
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        title="Bestandsleads jetzt anschreiben?"
+        footer={
+          <>
+            <Button onClick={() => setConfirm(false)}>Abbrechen</Button>
+            <Button variant="primary" loading={start.isPending} onClick={() => start.mutate({ segment, minAgeDays, maxLeads, templateId, confirm: true })}>
+              {p?.willContact ?? 0} Leads anschreiben
+            </Button>
+          </>
+        }
+      >
+        <p style={{ marginTop: 0 }}>
+          Der Setter sendet die gewählte Vorlage an {p?.willContact ?? 0} Lead{p?.willContact === 1 ? '' : 's'} mit WhatsApp-Opt-in – innerhalb der Versandzeiten und höchstens {overview.publishedDefinition?.timing.dailyLimit ?? '–'} Kontaktaufnahmen pro Tag.
+        </p>
+        <p className="muted small" style={{ marginBottom: 0 }}>
+          Für Vorlagennachrichten berechnet Meta Gebühren je Gespräch. Wer widerspricht, wird nicht erneut angeschrieben.
+        </p>
+      </Modal>
     </Card>
   );
 }
@@ -1062,11 +1238,13 @@ export function AutomationTab({ overview, configId, onConfigChange }: { overview
               <PhasesSection api={api} />
               <QualificationSection api={api} />
               <FollowupSection api={api} templates={overview.templates} />
+              <NoShowSection api={api} templates={overview.templates} />
               <HandoverSection api={api} />
             </div>
           </>
         )}
       </SetterDraft>
+      <ReactivationCard overview={overview} />
       <TemplatesSection overview={overview} />
     </div>
   );

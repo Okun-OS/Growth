@@ -36,7 +36,7 @@ export function buildJobHandlers(deps: CoreDeps): HandlerRegistry {
       let sent = 0;
       for (const r of recipients) {
         // Standard: E-Mail nur für Freigaben, Integrationsfehler und Budgetwarnungen; sonst nur bei aktivierter Präferenz
-        const defaultOn = ['approval_required', 'integration_error', 'budget_alert', 'ad_rejected'].includes(n.type);
+        const defaultOn = ['approval_required', 'integration_error', 'budget_alert', 'ad_rejected', 'hot_lead', 'setter_report'].includes(n.type);
         if (r.pref === false || (r.pref === null && !defaultOn)) continue;
         await sendEmail(deps, {
           tenantId: n.tenantId,

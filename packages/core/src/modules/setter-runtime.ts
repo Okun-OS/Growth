@@ -37,11 +37,15 @@ import {
 } from '@okun/db';
 import {
   computeFreeSlots,
+  DEFAULT_SETTER_NO_SHOW,
   detectAppointmentChange,
   detectOptOut,
   formatDateTimeDe,
   formatSlot,
+  handoffReached,
+  isHotLead,
   nextBusinessTime,
+  QUIET_HOURS,
   renderTemplate,
   SEND_BLOCK_REASONS,
   serviceWindow,
@@ -65,7 +69,7 @@ import { notify } from './notifications.js';
 import { searchKnowledge } from './knowledge.js';
 import { activeProfile } from './ai-profiles.js';
 import { appointmentPayload, emitWebhookEvent } from './api-access.js';
-import { composeReply, handoverText, openQuestions, planReply, slotListText, toSlotOffers, type ReplyContext, type SlotOffer } from './setter-ai.js';
+import { composeReply, handoffText, handoverText, openQuestions, planReply, slotListText, toSlotOffers, type ReplyContext, type SlotOffer } from './setter-ai.js';
 import { connectionUsageAllowed } from './integrations.js';
 
 type ConversationRow = typeof conversations.$inferSelect;
@@ -211,7 +215,7 @@ export async function templateValues(tx: Tx, tenantId: string, contact: Pick<Con
   return { vorname: contact?.firstName ?? '', nachname: contact?.lastName ?? '', angebot: o?.name ?? '', kampagne: c?.name ?? '', unternehmen: await companyName(tx, tenantId) };
 }
 
-async function leadEvent(tx: Tx, tenantId: string, leadId: string | null, summary: string, payload: Record<string, unknown> = {}, actorType: 'system' | 'ai' | 'user' | 'integration' = 'system', actorId: string | null = null) {
+export async function leadEvent(tx: Tx, tenantId: string, leadId: string | null, summary: string, payload: Record<string, unknown> = {}, actorType: 'system' | 'ai' | 'user' | 'integration' = 'system', actorId: string | null = null) {
   if (!leadId) return;
   await tx.insert(leadEvents).values({ tenantId, leadId, type: 'message', actorType, actorId, summary, payload });
 }
@@ -235,7 +239,7 @@ export async function cancelQueuedAiMessages(tx: Tx, conversationIds: string[] |
   return rows.length;
 }
 
-async function consentGranted(tx: Tx, lead: LeadRow | null, contactId: string | null): Promise<boolean> {
+export async function consentGranted(tx: Tx, lead: LeadRow | null, contactId: string | null): Promise<boolean> {
   if (!contactId) return false;
   const [revoked] = await tx
     .select({ id: contactConsents.id })
@@ -252,7 +256,7 @@ async function consentGranted(tx: Tx, lead: LeadRow | null, contactId: string | 
   return Boolean(granted);
 }
 
-async function isSuppressed(tx: Tx, phone: string | null): Promise<boolean> {
+export async function isSuppressed(tx: Tx, phone: string | null): Promise<boolean> {
   if (!phone) return false;
   const [s] = await tx.select({ id: suppressionList.id }).from(suppressionList).where(and(eq(suppressionList.channel, 'whatsapp'), eq(suppressionList.valueNormalized, phone)));
   return Boolean(s);
@@ -337,7 +341,8 @@ export async function startSetterForLead(deps: CoreDeps, tenantId: string, leadI
     const values = await templateValues(tx, tenantId, contact ?? null, lead.campaignId);
     const rendered = renderTemplate(tpl.body, values, def.firstMessage.fallbacks);
     const base = def.timing.mode === 'delay' ? new Date(Date.now() + def.timing.delayMinutes * 60_000) : new Date();
-    const scheduledFor = nextBusinessTime(base, def.timing.businessHours, def.timing.timezone) ?? base;
+    // Speed-to-Lead: sofort, auch außerhalb der Geschäftszeiten – nur nicht in der Nachtruhe
+    const scheduledFor = nextBusinessTime(base, def.timing.firstMessageAnyTime ? QUIET_HOURS : def.timing.businessHours, def.timing.timezone) ?? base;
     const [msg] = await tx
       .insert(messages)
       .values({
@@ -369,9 +374,11 @@ export async function startSetterForLead(deps: CoreDeps, tenantId: string, leadI
 
 // ---------------------------------------------------------------- Versand mit erneuter Prüfung (WA29, WA30, WA40)
 
-type SendCheck = { ok: true; wa: WaConnection; template: typeof waTemplates.$inferSelect | null; phone: string } | { ok: false; reason: SendBlockReason; cancel?: boolean } | { ok: false; reschedule: Date; reason: 'business_hours' | 'daily_limit' };
+type SendCheck = { ok: true; wa: WaConnection; template: typeof waTemplates.$inferSelect | null; phone: string } | { ok: false; reason: SendBlockReason; cancel?: boolean } | { ok: false; reschedule: Date; reason: 'business_hours' | 'daily_limit' | 'quiet_hours' };
 
-const BUSINESS_INITIATED: MessagePurpose[] = ['first_message', 'followup', 'reminder'];
+const BUSINESS_INITIATED: MessagePurpose[] = ['first_message', 'followup', 'reminder', 'no_show_followup', 'reactivation'];
+/** Kontaktaufnahmen, die auf das Tageslimit angerechnet werden */
+const CONTACT_ATTEMPTS: MessagePurpose[] = ['first_message', 'followup', 'no_show_followup', 'reactivation'];
 
 async function checkSend(deps: CoreDeps, tx: Tx, tenantId: string, msg: MessageRow, conv: ConversationRow): Promise<SendCheck> {
   const isAi = msg.author === 'ai';
@@ -427,16 +434,23 @@ async function checkSend(deps: CoreDeps, tx: Tx, tenantId: string, msg: MessageR
   }
   if (isAi && def && BUSINESS_INITIATED.includes(msg.purpose)) {
     const now = new Date();
-    if (!withinBusinessHours(now, def.timing.businessHours, def.timing.timezone)) {
-      const next = nextBusinessTime(now, def.timing.businessHours, def.timing.timezone);
-      if (next) return { ok: false, reschedule: next, reason: 'business_hours' };
+    // Speed-to-Lead: Erstnachricht rund um die Uhr außer in der Nachtruhe; alles andere nur in den Geschäftszeiten
+    const anyTime = msg.purpose === 'first_message' && def.timing.firstMessageAnyTime;
+    const hours = anyTime ? QUIET_HOURS : def.timing.businessHours;
+    if (!withinBusinessHours(now, hours, def.timing.timezone)) {
+      const next = nextBusinessTime(now, hours, def.timing.timezone);
+      if (next) return { ok: false, reschedule: next, reason: anyTime ? 'quiet_hours' : 'business_hours' };
+    }
+    if (msg.purpose === 'no_show_followup' && conv.leadId) {
+      const [booked] = await tx.select({ id: appointments.id }).from(appointments).where(and(eq(appointments.leadId, conv.leadId), eq(appointments.status, 'confirmed'), gt(appointments.startsAt, now))).limit(1);
+      if (booked) return { ok: false, reason: 'appointment_upcoming', cancel: true };
     }
     const p = zonedParts(now, def.timing.timezone);
     const dayStart = zonedTimeToUtc(p.y, p.m, p.d, 0, 0, def.timing.timezone);
     const [sent] = await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(messages)
-      .where(and(inArray(messages.purpose, ['first_message', 'followup']), inArray(messages.status, ['sending', 'sent', 'delivered', 'read']), gte(messages.sentAt, dayStart), eq(messages.isSimulation, false)));
+      .where(and(inArray(messages.purpose, CONTACT_ATTEMPTS), inArray(messages.status, ['sending', 'sent', 'delivered', 'read']), gte(messages.sentAt, dayStart), eq(messages.isSimulation, false)));
     if ((sent?.n ?? 0) >= def.timing.dailyLimit) {
       const tomorrow = zonedTimeToUtc(p.y, p.m, p.d + 1, 0, 0, def.timing.timezone);
       return { ok: false, reschedule: nextBusinessTime(tomorrow, def.timing.businessHours, def.timing.timezone) ?? tomorrow, reason: 'daily_limit' };
@@ -517,13 +531,18 @@ export async function sendQueuedMessage(deps: CoreDeps, tenantId: string, messag
     await tx.update(messages).set({ status: 'sent', externalMessageId, sentAt: now, error: null }).where(and(eq(messages.id, msg.id), eq(messages.status, 'sending')));
     if (!c) return;
     const startsWaiting = msg.author === 'ai' && ['first_message', 'reply'].includes(msg.purpose);
-    const since = c.awaitingReplySince ?? (startsWaiting || msg.purpose === 'followup' ? now : null);
+    // Nachfassen nach No-Show und Reaktivierung warten auf eine Antwort, starten aber keine weitere Follow-up-Sequenz
+    const reengage = msg.purpose === 'no_show_followup' || msg.purpose === 'reactivation';
+    const since = c.awaitingReplySince ?? (startsWaiting || reengage || msg.purpose === 'followup' ? now : null);
     await tx
       .update(conversations)
       .set({ lastMessageAt: now, lastOutboundAt: now, lastMessagePreview: msg.body.slice(0, 160), awaitingReplySince: since, updatedAt: now })
       .where(eq(conversations.id, c.id));
+    const sandboxNote = wa.mode === 'sandbox' ? ' (Testmodus – keine echte Zustellung)' : '';
     if (msg.purpose === 'first_message') {
-      await leadEvent(tx, tenantId, c.leadId, `WhatsApp-Setter: Erstnachricht gesendet${wa.mode === 'sandbox' ? ' (Testmodus – keine echte Zustellung)' : ''}.`, { messageId: msg.id }, 'ai');
+      await leadEvent(tx, tenantId, c.leadId, `WhatsApp-Setter: Erstnachricht gesendet${sandboxNote}.`, { messageId: msg.id }, 'ai');
+    } else if (reengage) {
+      await leadEvent(tx, tenantId, c.leadId, `WhatsApp-Setter: ${msg.purpose === 'no_show_followup' ? 'No-Show-Nachfassen' : 'Reaktivierung'} gesendet${sandboxNote}.`, { messageId: msg.id }, 'ai');
     }
     if (startsWaiting && since && !c.awaitingReplySince && c.aiState === 'active') await scheduleFollowup(tx, tenantId, c, 0, since);
   });
@@ -940,6 +959,8 @@ async function loadReplySnapshot(deps: CoreDeps, tx: Tx, tenantId: string, conve
   const answers = (lead?.answers ?? []).map((a) => ({ key: a.key, label: a.label, value: Array.isArray(a.value) ? a.value.join(', ') : a.value === null ? '' : String(a.value) })).filter((a) => a.value);
   const lastSetter = [...history].reverse().find((h) => h.direction === 'out' && h.author === 'ai');
   const pendingQuestionKey = typeof lastSetter?.meta.askedKey === 'string' ? lastSetter.meta.askedKey : null;
+  // Wiederaufnahme nach verpasstem Termin bzw. Reaktivierung: die KI knüpft daran an
+  const reengagement = lastSetter?.purpose === 'no_show_followup' ? 'no_show' : lastSetter?.purpose === 'reactivation' ? 'reactivation' : null;
   const known = { ...Object.fromEntries(answers.map((a) => [a.key, a.value])), ...conv.collected };
   const scored = scoreFromAnswers(def, known);
   const qualified = lead?.qualificationStatus === 'qualified' || scored?.status === 'qualified';
@@ -958,6 +979,7 @@ async function loadReplySnapshot(deps: CoreDeps, tx: Tx, tenantId: string, conve
     collected: conv.collected,
     pendingQuestionKey,
     now: new Date().toISOString(),
+    reengagement,
   };
   const [up] = lead
     ? await tx.select().from(appointments).where(and(eq(appointments.leadId, lead.id), eq(appointments.status, 'confirmed'), gt(appointments.startsAt, new Date()))).orderBy(asc(appointments.startsAt)).limit(1)
@@ -1211,6 +1233,39 @@ export async function processReply(deps: CoreDeps, tenantId: string, conversatio
     if (plan.kind === 'opt_out') {
       await applyOptOut(tx, tenantId, cur);
       return { optOut: true };
+    }
+
+    // Hot Lead: qualifiziert, aber noch ohne Termin → markieren und dem Vertrieb melden (priorisiert nachfassen)
+    if (leadId) {
+      const [lq] = await tx.select({ q: leads.qualificationStatus, score: leads.score, assignee: leads.assigneeUserId }).from(leads).where(eq(leads.id, leadId));
+      const [appt] = await tx.select({ id: appointments.id }).from(appointments).where(and(eq(appointments.leadId, leadId), eq(appointments.status, 'confirmed'), gt(appointments.startsAt, new Date()))).limit(1);
+      const hasAppt = Boolean(appt) || Boolean(booking?.ok);
+      const hot = lq ? isHotLead({ qualificationStatus: lq.q, hasConfirmedAppointment: hasAppt, optedOut: Boolean(cur.optOutAt) }) : false;
+      if (hot && !cur.hotSince) {
+        const reason = `Qualifiziert (Score ${lq!.score ?? '–'}), noch kein Termin`;
+        await tx.update(conversations).set({ hotSince: new Date(), hotReason: reason }).where(eq(conversations.id, cur.id));
+        await leadEvent(tx, tenantId, leadId, `Hot Lead: ${reason} – Vertrieb kann priorisiert nachfassen.`, { conversationId: cur.id }, 'ai');
+        if (def.handoff?.notifyHotLeads ?? true) {
+          await notify(tx, {
+            tenantId,
+            userId: cur.humanOwnerUserId ?? lq?.assignee ?? def.booking.staffUserId ?? null,
+            type: 'hot_lead',
+            title: `Hot Lead: ${ctx.lead.firstName ?? 'Lead'}${ctx.lead.company ? ` (${ctx.lead.company})` : ''}`,
+            body: `${reason}. Jetzt priorisiert nachfassen.`,
+            linkPath: `/leads/setter?c=${cur.id}`,
+            dedupeKey: `hot:${cur.id}`,
+          });
+        }
+      } else if (!hot && cur.hotSince && hasAppt) {
+        await tx.update(conversations).set({ hotSince: null, hotReason: null }).where(eq(conversations.id, cur.id));
+      }
+      // Übergabepunkt: ab dem eingestellten Score übernimmt der Vertrieb (Closer), die KI pausiert bewusst
+      if (lq && !booking?.ok && plan.kind !== 'handover' && handoffReached(def, lq.score, lq.q)) {
+        await tx.update(conversations).set({ collected, ...phasePatch(cur, plan.phase), offeredSlots: [], updatedAt: new Date() }).where(eq(conversations.id, cur.id));
+        const id = await queue(handoffText(def), 'handover');
+        await handOver(tx, tenantId, cur, `Übergabepunkt erreicht (Score ${lq.score} von mindestens ${def.handoff!.atScore}) – Übergabe an den Vertrieb`);
+        return { handover: true, handoffAtScore: true, messageId: id };
+      }
     }
     if (plan.kind === 'book') {
       if (booking?.ok) {
