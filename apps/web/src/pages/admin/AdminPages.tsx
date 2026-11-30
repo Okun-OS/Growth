@@ -842,37 +842,39 @@ export function AdminAiPage() {
         <section className="card admin-grid__wide">
           <h2 className="card__title">Nach Kunde</h2>
           {d.byTenant.length ? (
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Kunde</th>
-                  <th className="num">Aufrufe</th>
-                  <th className="num">Kosten</th>
-                  <th className="num">Limit</th>
-                  <th>Auslastung</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.byTenant.map((t) => (
-                  <tr key={t.tenantId}>
-                    <td>
-                      <Link to={`/admin/tenants/${t.tenantId}`}>{t.tenantName}</Link>
-                    </td>
-                    <td className="num">{t.events}</td>
-                    <td className="num">
-                      {usd(t.usd)}
-                      {t.unknownCostEvents ? <span className="muted small"> (+{t.unknownCostEvents} unbekannt)</span> : null}
-                    </td>
-                    <td className="num">{usd(t.limitUsd)}</td>
-                    <td>
-                      <span className="fb-bar__track" style={{ display: 'block', minWidth: 120 }}>
-                        <span className="fb-bar__fill" style={{ width: `${Math.min(100, (t.usd / Math.max(0.01, t.limitUsd)) * 100)}%` }} />
-                      </span>
-                    </td>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Kunde</th>
+                    <th className="num">Aufrufe</th>
+                    <th className="num">Kosten</th>
+                    <th className="num">Limit</th>
+                    <th>Auslastung</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {d.byTenant.map((t) => (
+                    <tr key={t.tenantId}>
+                      <td>
+                        <Link to={`/admin/tenants/${t.tenantId}`}>{t.tenantName}</Link>
+                      </td>
+                      <td className="num">{t.events}</td>
+                      <td className="num">
+                        {usd(t.usd)}
+                        {t.unknownCostEvents ? <span className="muted small"> (+{t.unknownCostEvents} unbekannt)</span> : null}
+                      </td>
+                      <td className="num">{usd(t.limitUsd)}</td>
+                      <td>
+                        <span className="fb-bar__track" style={{ display: 'block', minWidth: 120 }}>
+                          <span className="fb-bar__fill" style={{ width: `${Math.min(100, (t.usd / Math.max(0.01, t.limitUsd)) * 100)}%` }} />
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <EmptyState title="Noch keine KI-Nutzung in diesem Monat" />
           )}
@@ -968,32 +970,34 @@ export function AdminSystemPage() {
             ))}
           </div>
           {jobsQ.data?.length ? (
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Job</th>
-                  <th>Kunde</th>
-                  <th>Versuche</th>
-                  <th>Fehler</th>
-                  <th aria-label="Aktion" />
-                </tr>
-              </thead>
-              <tbody>
-                {jobsQ.data.map((j) => (
-                  <tr key={j.id}>
-                    <td className="small">
-                      #{j.id} · {j.queue}
-                    </td>
-                    <td className="small">{j.tenantName ?? '–'}</td>
-                    <td className="small">
-                      {j.attempts}/{j.maxAttempts}
-                    </td>
-                    <td className="small">{j.lastError?.slice(0, 160) ?? '–'}</td>
-                    <td>{canOperate && j.status !== 'queued' ? <Button size="sm" icon={<RotateCcw size={14} />} onClick={() => retry.mutate({ id: j.id })}>Wiederholen</Button> : null}</td>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Job</th>
+                    <th>Kunde</th>
+                    <th>Versuche</th>
+                    <th>Fehler</th>
+                    <th aria-label="Aktion" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {jobsQ.data.map((j) => (
+                    <tr key={j.id}>
+                      <td className="small">
+                        #{j.id} · {j.queue}
+                      </td>
+                      <td className="small">{j.tenantName ?? '–'}</td>
+                      <td className="small">
+                        {j.attempts}/{j.maxAttempts}
+                      </td>
+                      <td className="small">{j.lastError?.slice(0, 160) ?? '–'}</td>
+                      <td>{canOperate && j.status !== 'queued' ? <Button size="sm" icon={<RotateCcw size={14} />} onClick={() => retry.mutate({ id: j.id })}>Wiederholen</Button> : null}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <EmptyState title="Keine Jobs in diesem Status" />
           )}
@@ -1069,36 +1073,38 @@ export function AdminFlagsPage() {
       <PageHead icon={<Flag size={28} />} title="Feature-Management" subtitle="Funktionen für interne Tests oder ausgewählte Kunden aktivieren – mit Historie im Audit-Log." />
       <section className="card">
         {q.data?.length ? (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Schlüssel</th>
-                <th>Beschreibung</th>
-                <th>Standard</th>
-                <th>Kunden-Zuweisungen</th>
-              </tr>
-            </thead>
-            <tbody>
-              {q.data.map((f) => (
-                <tr key={f.key}>
-                  <td className="small">
-                    <code>{f.key}</code>
-                  </td>
-                  <td className="small">{f.description}</td>
-                  <td>
-                    {f.key === 'global_job_stop' ? (
-                      <Badge tone={f.defaultEnabled ? 'error' : 'neutral'}>{f.defaultEnabled ? 'aktiv' : 'aus'}</Badge>
-                    ) : (
-                      <Button size="sm" disabled={!can} onClick={() => save.mutate({ key: f.key, defaultEnabled: !f.defaultEnabled, reason: `Standard ${f.defaultEnabled ? 'aus' : 'ein'} (Superadmin)` })}>
-                        {f.defaultEnabled ? 'Ein' : 'Aus'}
-                      </Button>
-                    )}
-                  </td>
-                  <td className="small">{f.assignments.map((a) => `${a.tenantName}: ${a.enabled ? 'ein' : 'aus'}`).join(', ') || '–'}</td>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Schlüssel</th>
+                  <th>Beschreibung</th>
+                  <th>Standard</th>
+                  <th>Kunden-Zuweisungen</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {q.data.map((f) => (
+                  <tr key={f.key}>
+                    <td className="small">
+                      <code>{f.key}</code>
+                    </td>
+                    <td className="small">{f.description}</td>
+                    <td>
+                      {f.key === 'global_job_stop' ? (
+                        <Badge tone={f.defaultEnabled ? 'error' : 'neutral'}>{f.defaultEnabled ? 'aktiv' : 'aus'}</Badge>
+                      ) : (
+                        <Button size="sm" disabled={!can} onClick={() => save.mutate({ key: f.key, defaultEnabled: !f.defaultEnabled, reason: `Standard ${f.defaultEnabled ? 'aus' : 'ein'} (Superadmin)` })}>
+                          {f.defaultEnabled ? 'Ein' : 'Aus'}
+                        </Button>
+                      )}
+                    </td>
+                    <td className="small">{f.assignments.map((a) => `${a.tenantName}: ${a.enabled ? 'ein' : 'aus'}`).join(', ') || '–'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <EmptyState title="Noch keine Feature Flags" />
         )}

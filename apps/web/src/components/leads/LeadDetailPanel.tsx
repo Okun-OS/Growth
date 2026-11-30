@@ -331,19 +331,21 @@ function OverviewSection({ d }: { d: LeadDetail }) {
           ) : null}
         </dl>
         {l.answers.length ? (
-          <table className="table" style={{ marginTop: 10 }}>
-            <caption className="sr-only">Antworten</caption>
-            <tbody>
-              {l.answers.map((a) => (
-                <tr key={a.key}>
-                  <th scope="row" style={{ fontWeight: 400 }} className="muted">
-                    {a.label}
-                  </th>
-                  <td>{Array.isArray(a.value) ? a.value.join(', ') : a.value === null ? '–' : String(a.value)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="table" style={{ marginTop: 10 }}>
+              <caption className="sr-only">Antworten</caption>
+              <tbody>
+                {l.answers.map((a) => (
+                  <tr key={a.key}>
+                    <th scope="row" style={{ fontWeight: 400 }} className="muted">
+                      {a.label}
+                    </th>
+                    <td>{Array.isArray(a.value) ? a.value.join(', ') : a.value === null ? '–' : String(a.value)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <p className="muted small" style={{ marginTop: 8 }}>
             Keine Formularantworten.
@@ -423,29 +425,31 @@ function QualificationSection({ d }: { d: LeadDetail }) {
         {l.score !== null ? ` · Score ${l.score}` : ' · kein Score'}
       </p>
       {l.scoreDetails.length ? (
-        <table className="table">
-          <caption className="sr-only">Bewertungskriterien</caption>
-          <thead>
-            <tr>
-              <th scope="col">Kriterium</th>
-              <th scope="col" className="num">
-                Punkte
-              </th>
-              <th scope="col">Quelle</th>
-            </tr>
-          </thead>
-          <tbody>
-            {l.scoreDetails.map((s, i) => (
-              <tr key={i}>
-                <td>
-                  {s.criterion} {s.hypothesis ? <Badge tone="warning">KI-Hypothese</Badge> : null}
-                </td>
-                <td className="num">{s.points}</td>
-                <td>{s.source === 'ai' ? 'Growth AI' : s.source === 'form' ? 'Formular' : s.source === 'setter' ? 'Setter' : 'Manuell'}</td>
+        <div className="table-wrap">
+          <table className="table">
+            <caption className="sr-only">Bewertungskriterien</caption>
+            <thead>
+              <tr>
+                <th scope="col">Kriterium</th>
+                <th scope="col" className="num">
+                  Punkte
+                </th>
+                <th scope="col">Quelle</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {l.scoreDetails.map((s, i) => (
+                <tr key={i}>
+                  <td>
+                    {s.criterion} {s.hypothesis ? <Badge tone="warning">KI-Hypothese</Badge> : null}
+                  </td>
+                  <td className="num">{s.points}</td>
+                  <td>{s.source === 'ai' ? 'Growth AI' : s.source === 'form' ? 'Formular' : s.source === 'setter' ? 'Setter' : 'Manuell'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <p className="muted small">Noch keine Bewertungskriterien angewendet.</p>
       )}
@@ -591,27 +595,29 @@ function BillingSection({ d }: { d: LeadDetail }) {
       <p className="small">
         Tarif bei Eingang: {b.tariffAtEntry === 'performance' ? 'Growth Performance' : b.tariffAtEntry === 'subscription' ? 'Growth Subscription (keine Leadgebühr)' : 'kein Tarif aktiv'} · Betrag {formatCurrencyCents(b.priceCents)} · Regelstand {b.rulesVersion}
       </p>
-      <table className="table">
-        <caption className="sr-only">Prüfschritte</caption>
-        <thead>
-          <tr>
-            <th scope="col">Prüfung</th>
-            <th scope="col">Ergebnis</th>
-            <th scope="col">Detail</th>
-          </tr>
-        </thead>
-        <tbody>
-          {b.validation.map((v) => (
-            <tr key={v.check}>
-              <td>{v.check}</td>
-              <td>
-                <Badge tone={v.result === 'pass' ? 'success' : v.result === 'fail' ? 'error' : 'warning'}>{v.result === 'pass' ? 'erfüllt' : v.result === 'fail' ? 'nicht erfüllt' : 'Prüfung'}</Badge>
-              </td>
-              <td className="small">{v.detail}</td>
+      <div className="table-wrap">
+        <table className="table">
+          <caption className="sr-only">Prüfschritte</caption>
+          <thead>
+            <tr>
+              <th scope="col">Prüfung</th>
+              <th scope="col">Ergebnis</th>
+              <th scope="col">Detail</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {b.validation.map((v) => (
+              <tr key={v.check}>
+                <td>{v.check}</td>
+                <td>
+                  <Badge tone={v.result === 'pass' ? 'success' : v.result === 'fail' ? 'error' : 'warning'}>{v.result === 'pass' ? 'erfüllt' : v.result === 'fail' ? 'nicht erfüllt' : 'Prüfung'}</Badge>
+                </td>
+                <td className="small">{v.detail}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {d.disputes.map((x) => (
         <Notice key={x.id} tone={x.status === 'accepted' ? 'info' : x.status === 'rejected' ? 'warning' : 'info'} title={`Reklamation: ${x.status === 'open' ? 'eingereicht' : x.status === 'in_review' ? 'in Prüfung' : x.status === 'accepted' ? 'anerkannt' : 'abgelehnt'}`}>
           {x.description}

@@ -5,22 +5,7 @@
  */
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  Bell,
-  Building2,
-  ChevronDown,
-  CreditCard,
-  LifeBuoy,
-  LogOut,
-  Monitor,
-  Moon,
-  Palette,
-  PlugZap,
-  Sun,
-  UserRound,
-  UsersRound,
-  Repeat,
-} from 'lucide-react';
+import { Bell, Building2, ChevronDown, CreditCard, LifeBuoy, LogOut, Monitor, Moon, Palette, PlugZap, Repeat, ShieldCheck, Sun, UserRound, UsersRound } from 'lucide-react';
 import { ROLE_LABEL } from '@okun/shared';
 import { apiPost } from '../../app/api';
 import { initials, useSession } from '../../app/session';
@@ -34,6 +19,7 @@ const ITEMS = [
   { to: '/settings/integrations', label: 'Integrationen', icon: PlugZap },
   { to: '/settings/team', label: 'Team & Berechtigungen', icon: UsersRound },
   { to: '/settings/billing', label: 'Abrechnung & Preismodell', icon: CreditCard },
+  { to: '/settings/privacy', label: 'Datenschutz & Aufbewahrung', icon: ShieldCheck },
   { to: '/settings/notifications', label: 'Benachrichtigungseinstellungen', icon: Bell },
   { to: '/settings/help', label: 'Hilfe & Support', icon: LifeBuoy },
 ] as const;

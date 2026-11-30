@@ -291,28 +291,30 @@ const DIFF_FIELDS: [string, (d: SetterDefinition) => string][] = [
 
 function VersionDiff({ a, b }: { a: SetterDefinition; b: SetterDefinition }) {
   return (
-    <table className="table">
-      <thead>
-        <tr>
-          <th>Feld</th>
-          <th>Version</th>
-          <th>Entwurf</th>
-        </tr>
-      </thead>
-      <tbody>
-        {DIFF_FIELDS.map(([label, f]) => {
-          const x = f(a);
-          const y = f(b);
-          return (
-            <tr key={label} className={x !== y ? 'is-changed' : ''}>
-              <td>{label}</td>
-              <td className="small">{x}</td>
-              <td className="small">{x !== y ? <strong>{y}</strong> : y}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <div className="table-wrap">
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Feld</th>
+            <th>Version</th>
+            <th>Entwurf</th>
+          </tr>
+        </thead>
+        <tbody>
+          {DIFF_FIELDS.map(([label, f]) => {
+            const x = f(a);
+            const y = f(b);
+            return (
+              <tr key={label} className={x !== y ? 'is-changed' : ''}>
+                <td>{label}</td>
+                <td className="small">{x}</td>
+                <td className="small">{x !== y ? <strong>{y}</strong> : y}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

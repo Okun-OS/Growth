@@ -12,7 +12,7 @@ Voraussetzungen: Node ≥ 22.12, pnpm 10, PostgreSQL 16 (lokal, mit Superuser `p
 
 ```bash
 pnpm install
-pnpm db:setup          # legt Rollen okun_owner/okun_app/okun_system und DBs okun_growth(_test) an
+pnpm db:setup          # legt Rollen okun_owner/okun_app/okun_system und DBs okun_growth, okun_growth_test, okun_growth_e2e an
 cp .env.example .env   # Platzhalter durch lokale Werte ersetzen (siehe unten)
 pnpm db:reset          # Migrationen + RLS/Rechte
 pnpm db:seed           # Modellregister, Zeitpläne, Feature Flags
@@ -28,9 +28,15 @@ Ohne externe Zugänge laufen alle Integrationen im **Testmodus** (klar gekennzei
 ```bash
 pnpm test         # Vitest: Unit/Integration gegen okun_growth_test (inkl. RLS-Negativtests)
 pnpm typecheck    # alle Pakete
-pnpm test:e2e     # Playwright (startet gegen laufende Dev-Server)
+pnpm test:e2e     # Playwright: setzt okun_growth_e2e zurück, startet API :4100, Worker und Web :5174 selbst
 pnpm matrix       # Funktionsmatrix neu erzeugen
 ```
+
+Die E2E-Tests (`e2e/`) laufen unabhängig von einer laufenden Entwicklungsumgebung (eigene Datenbank und Ports) und
+ausschließlich mit Testadaptern: Registrierung und Bestätigung über die Entwicklungs-Outbox, Kampagnenentwurf
+Schritt für Schritt, veröffentlichtes OKUN-Formular mit öffentlicher Eintragung und Dublettenerkennung, Lead Center
+mit Anhang, Datenauskunft und Löschung, Mandantentrennung im Browser sowie eine Mobilprüfung aller Hauptseiten auf
+horizontalen Überlauf. Fehlerbilder landen unter `var/e2e-results/`.
 
 ## Struktur
 

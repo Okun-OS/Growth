@@ -88,6 +88,8 @@ const envSchema = z.object({
 
   SENTRY_DSN: optional,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  /** Anmelde-, Registrierungs- und Reset-Versuche je IP und Minute. Nur für automatisierte Tests erhöhen; in Produktion höchstens 10. */
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(10),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {
@@ -117,6 +119,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (c.STORAGE_DRIVER !== 'supabase') problems.push('STORAGE_DRIVER muss in Produktion "supabase" sein');
     if (c.PAYMENTS_PROVIDER !== 'stripe') problems.push('PAYMENTS_PROVIDER muss in Produktion "stripe" sein');
     if (!c.APP_BASE_URL.startsWith('https://')) problems.push('APP_BASE_URL muss HTTPS verwenden');
+    if (c.AUTH_RATE_LIMIT_MAX > 10) problems.push('AUTH_RATE_LIMIT_MAX darf in Produktion höchstens 10 sein');
     if (problems.length) throw new Error(`Produktionsstart verweigert: ${problems.join('; ')}`);
   }
 

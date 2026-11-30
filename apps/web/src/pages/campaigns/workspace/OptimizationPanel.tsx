@@ -89,24 +89,26 @@ function RecCard({ r, campaignId, highlight, canDecide }: { r: Rec; campaignId: 
       </header>
       <p className="small">{r.summary}</p>
       {r.rationale.metrics.length ? (
-        <table className="table opt-metrics">
-          <thead>
-            <tr>
-              <th>Kennzahl</th>
-              <th>Aktuell</th>
-              <th>Vergleich</th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.rationale.metrics.map((m) => (
-              <tr key={m.name}>
-                <td>{m.name}</td>
-                <td className="num">{fmtMetric(m.current, m.unit)}</td>
-                <td className="num">{fmtMetric(m.previous, m.unit)}</td>
+        <div className="table-wrap">
+          <table className="table opt-metrics">
+            <thead>
+              <tr>
+                <th>Kennzahl</th>
+                <th>Aktuell</th>
+                <th>Vergleich</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {r.rationale.metrics.map((m) => (
+                <tr key={m.name}>
+                  <td>{m.name}</td>
+                  <td className="num">{fmtMetric(m.current, m.unit)}</td>
+                  <td className="num">{fmtMetric(m.previous, m.unit)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
       <button type="button" className="rec__toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         Datengrundlage, Annahmen & Risiken <ChevronDown size={14} aria-hidden style={{ transform: open ? 'rotate(180deg)' : undefined }} />

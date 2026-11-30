@@ -35,7 +35,7 @@ DO \$\$ BEGIN
 END \$\$;
 SQL
 
-for DB in okun_growth okun_growth_test; do
+for DB in okun_growth okun_growth_test okun_growth_e2e; do
   EXISTS=$(echo "SELECT 1 FROM pg_database WHERE datname='${DB}'" | run_sql postgres -tA)
   if [ "${EXISTS}" != "1" ]; then
     echo "CREATE DATABASE ${DB} OWNER okun_owner" | run_sql postgres
@@ -48,4 +48,4 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 GRANT CONNECT ON DATABASE ${DB} TO okun_app, okun_system;
 SQL
 done
-echo "Datenbanken okun_growth und okun_growth_test bereit."
+echo "Datenbanken okun_growth, okun_growth_test und okun_growth_e2e bereit."

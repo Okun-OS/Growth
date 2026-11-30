@@ -125,6 +125,8 @@ a:hover {
 
 .sr-only {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   padding: 0;
@@ -501,10 +503,14 @@ a:hover {
 }
 .card__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 14px;
+}
+.card__header > div:first-child {
+  min-width: 0;
 }
 .card__title {
   display: flex;
@@ -1340,6 +1346,9 @@ button.kpi {
 
 .table-wrap {
   overflow-x: auto;
+  /* Containing Block für absolut positionierte Inhalte (z. B. .sr-only, Menüs) – sonst entkommen sie
+     dem Scrollbereich und verbreitern auf Mobilgeräten die ganze Seite */
+  position: relative;
 }
 .table {
   width: 100%;
@@ -5190,6 +5199,7 @@ tr.is-changed td {
   margin: 12px 0 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 .cp-folders a,

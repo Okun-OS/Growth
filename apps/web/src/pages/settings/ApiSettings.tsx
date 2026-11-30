@@ -233,46 +233,48 @@ function WebhooksCard({ d }: { d: Overview }) {
                   </Badge>
                 ))}
               </div>
-              <table className="table small" style={{ marginTop: 8 }}>
-                <thead>
-                  <tr>
-                    <th>Zeitpunkt</th>
-                    <th>Ereignis</th>
-                    <th>Status</th>
-                    <th>Versuche</th>
-                    <th>Antwort</th>
-                    <th aria-label="Aktionen" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.deliveries
-                    .filter((x) => x.endpointId === e.id)
-                    .slice(0, 10)
-                    .map((x) => (
-                      <tr key={x.id}>
-                        <td>{formatDateTimeDe(x.createdAt)}</td>
-                        <td>
-                          {x.eventType}
-                          <div className="muted">
-                            <code>{x.eventId}</code>
-                          </div>
-                        </td>
-                        <td>
-                          <Badge tone={DELIVERY[x.status]![1]}>{DELIVERY[x.status]![0]}</Badge>
-                        </td>
-                        <td className="num">{x.attempts}</td>
-                        <td>{x.responseCode ?? '–'}{x.lastError ? <div className="muted">{x.lastError}</div> : null}</td>
-                        <td>
-                          {x.status === 'failed' && x.hasPayload ? (
-                            <Button size="sm" variant="ghost" onClick={() => redeliver.mutate({ deliveryId: x.id })}>
-                              Erneut senden
-                            </Button>
-                          ) : null}
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
+              <div className="table-wrap">
+                <table className="table small" style={{ marginTop: 8 }}>
+                  <thead>
+                    <tr>
+                      <th>Zeitpunkt</th>
+                      <th>Ereignis</th>
+                      <th>Status</th>
+                      <th>Versuche</th>
+                      <th>Antwort</th>
+                      <th aria-label="Aktionen" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {d.deliveries
+                      .filter((x) => x.endpointId === e.id)
+                      .slice(0, 10)
+                      .map((x) => (
+                        <tr key={x.id}>
+                          <td>{formatDateTimeDe(x.createdAt)}</td>
+                          <td>
+                            {x.eventType}
+                            <div className="muted">
+                              <code>{x.eventId}</code>
+                            </div>
+                          </td>
+                          <td>
+                            <Badge tone={DELIVERY[x.status]![1]}>{DELIVERY[x.status]![0]}</Badge>
+                          </td>
+                          <td className="num">{x.attempts}</td>
+                          <td>{x.responseCode ?? '–'}{x.lastError ? <div className="muted">{x.lastError}</div> : null}</td>
+                          <td>
+                            {x.status === 'failed' && x.hasPayload ? (
+                              <Button size="sm" variant="ghost" onClick={() => redeliver.mutate({ deliveryId: x.id })}>
+                                Erneut senden
+                              </Button>
+                            ) : null}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           ))}
         </div>
@@ -318,24 +320,26 @@ function DocsCard({ base }: { base: string }) {
         <p>
           Basis-URL: <code>{base}</code> · Kopfzeile: <code>Authorization: Bearer okg_live_…</code> · Limit: 300 Anfragen je Minute und Schlüssel.
         </p>
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Methode</th>
-              <th>Pfad</th>
-              <th>Recht</th>
-              <th>Beschreibung</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td>GET</td><td><code>/ping</code></td><td>–</td><td>Schlüssel prüfen (Name, Rechte, Modus)</td></tr>
-            <tr><td>GET</td><td><code>/leads?updatedSince=…&amp;limit=50&amp;page=1</code></td><td>Leads lesen</td><td>Leads, neueste Änderungen zuerst</td></tr>
-            <tr><td>GET</td><td><code>/leads/:id</code></td><td>Leads lesen</td><td>Einzelner Lead mit Antworten und Status</td></tr>
-            <tr><td>POST</td><td><code>/leads</code></td><td>Leads anlegen</td><td>Lead aus eigenem System; optional <code>Idempotency-Key</code>-Kopfzeile und <code>externalId</code> gegen Doppelanlagen</td></tr>
-            <tr><td>PATCH</td><td><code>/leads/:id</code></td><td>Leads anlegen/aktualisieren</td><td>Vertriebsfeedback: <code>stage</code>, <code>revenueCents</code>, <code>qualificationStatus</code></td></tr>
-            <tr><td>GET</td><td><code>/campaigns</code></td><td>Kampagnen lesen</td><td>Kampagnen mit Status</td></tr>
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Methode</th>
+                <th>Pfad</th>
+                <th>Recht</th>
+                <th>Beschreibung</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>GET</td><td><code>/ping</code></td><td>–</td><td>Schlüssel prüfen (Name, Rechte, Modus)</td></tr>
+              <tr><td>GET</td><td><code>/leads?updatedSince=…&amp;limit=50&amp;page=1</code></td><td>Leads lesen</td><td>Leads, neueste Änderungen zuerst</td></tr>
+              <tr><td>GET</td><td><code>/leads/:id</code></td><td>Leads lesen</td><td>Einzelner Lead mit Antworten und Status</td></tr>
+              <tr><td>POST</td><td><code>/leads</code></td><td>Leads anlegen</td><td>Lead aus eigenem System; optional <code>Idempotency-Key</code>-Kopfzeile und <code>externalId</code> gegen Doppelanlagen</td></tr>
+              <tr><td>PATCH</td><td><code>/leads/:id</code></td><td>Leads anlegen/aktualisieren</td><td>Vertriebsfeedback: <code>stage</code>, <code>revenueCents</code>, <code>qualificationStatus</code></td></tr>
+              <tr><td>GET</td><td><code>/campaigns</code></td><td>Kampagnen lesen</td><td>Kampagnen mit Status</td></tr>
+            </tbody>
+          </table>
+        </div>
         <pre className="api-code">{`curl -X POST ${base}/leads \\
   -H "Authorization: Bearer okg_test_…" \\
   -H "Content-Type: application/json" \\

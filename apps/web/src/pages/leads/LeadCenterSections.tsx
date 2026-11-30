@@ -138,26 +138,28 @@ export function QualificationSection() {
         <Card>
           <CardHeader title="Qualifizierung nach Quelle" subtitle="Anteil qualifizierter Leads je Quelle (ohne Test- und Dublettenleads)" />
           {d.bySource.length ? (
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Quelle</th>
-                  <th className="num">Leads</th>
-                  <th className="num">Qualifiziert</th>
-                  <th className="num">Quote</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.bySource.map((s) => (
-                  <tr key={s.platform}>
-                    <td>{PLATFORM_LABEL[s.platform] ?? s.platform}</td>
-                    <td className="num">{formatNumber(s.total)}</td>
-                    <td className="num">{formatNumber(s.qualified)}</td>
-                    <td className="num">{s.total ? formatPercent((s.qualified / s.total) * 100) : '–'}</td>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Quelle</th>
+                    <th className="num">Leads</th>
+                    <th className="num">Qualifiziert</th>
+                    <th className="num">Quote</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {d.bySource.map((s) => (
+                    <tr key={s.platform}>
+                      <td>{PLATFORM_LABEL[s.platform] ?? s.platform}</td>
+                      <td className="num">{formatNumber(s.total)}</td>
+                      <td className="num">{formatNumber(s.qualified)}</td>
+                      <td className="num">{s.total ? formatPercent((s.qualified / s.total) * 100) : '–'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <p className="muted small">Keine Leads im Zeitraum.</p>
           )}
@@ -165,24 +167,26 @@ export function QualificationSection() {
         <Card>
           <CardHeader title="Qualifizierung nach Kampagne" subtitle="Top 10 nach Leadanzahl" />
           {d.byCampaign.length ? (
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Kampagne</th>
-                  <th className="num">Leads</th>
-                  <th className="num">Quote</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.byCampaign.map((c) => (
-                  <tr key={c.campaignId ?? 'none'}>
-                    <td>{c.campaignId ? <Link to={`/campaigns/${c.campaignId}`}>{c.name}</Link> : 'Ohne Kampagne'}</td>
-                    <td className="num">{formatNumber(c.total)}</td>
-                    <td className="num">{c.total ? formatPercent((c.qualified / c.total) * 100) : '–'}</td>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Kampagne</th>
+                    <th className="num">Leads</th>
+                    <th className="num">Quote</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {d.byCampaign.map((c) => (
+                    <tr key={c.campaignId ?? 'none'}>
+                      <td>{c.campaignId ? <Link to={`/campaigns/${c.campaignId}`}>{c.name}</Link> : 'Ohne Kampagne'}</td>
+                      <td className="num">{formatNumber(c.total)}</td>
+                      <td className="num">{c.total ? formatPercent((c.qualified / c.total) * 100) : '–'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <p className="muted small">Keine Leads im Zeitraum.</p>
           )}

@@ -28,9 +28,9 @@ import {
 } from '@okun/core';
 import { clearSessionCookie, requireSession, setSessionCookie, SESSION_COOKIE } from '../server.js';
 
-const strictAuthLimit = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
-
 export async function registerAuthRoutes(app: FastifyInstance, deps: CoreDeps) {
+  // Schutz gegen Durchprobieren: je IP und Minute (Produktion höchstens 10, siehe Konfiguration)
+  const strictAuthLimit = { config: { rateLimit: { max: deps.config.AUTH_RATE_LIMIT_MAX, timeWindow: '1 minute' } } };
   app.post('/api/auth/register', strictAuthLimit, async (req) => {
     const body = z
       .object({ email: z.string().max(254), password: z.string().max(200), displayName: z.string().max(120).default(''), acceptTerms: z.boolean(), acceptPrivacy: z.boolean() })

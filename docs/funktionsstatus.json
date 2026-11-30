@@ -5,7 +5,7 @@
       "module": "Web-Shell",
       "status": "umgesetzt",
       "impl": "apps/web/src/components/shell/AppShell.tsx",
-      "tests": "Playwright-Durchläufe (Screenshots)",
+      "tests": "e2e/onboarding.spec.ts, e2e/mobile.spec.ts",
       "note": "Drei Hauptbereiche, keine Sidebar; Rückfrage bei ungespeicherten Änderungen"
     },
     "D05": {
@@ -26,7 +26,7 @@
       "module": "Growth AI Eingabe",
       "status": "umgesetzt",
       "impl": "apps/web/src/components/GrowthAiInput.tsx",
-      "tests": "Playwright",
+      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "Text, Upload, Diktat"
     },
     "D07.1": {
@@ -61,7 +61,7 @@
       "module": "Schnellaktionen",
       "status": "umgesetzt",
       "impl": "apps/web/src/pages/overview/OverviewPage.tsx",
-      "tests": "Playwright",
+      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "Neue Kampagne, Creatives (Kampagnenauswahl)"
     },
     "D11-D12": {
@@ -89,14 +89,14 @@
       "module": "Kampagnenübersicht",
       "status": "umgesetzt",
       "impl": "apps/web/src/pages/campaigns/CampaignsPage.tsx, core listCampaignRows",
-      "tests": "Playwright, publishing.test.ts",
+      "tests": "publishing.test.ts, e2e/campaign.spec.ts",
       "note": "Status inkl. In Prüfung/Teilaktiv/Handlungsbedarf/Testmodus; Pausieren über Anzeigenmanager"
     },
     "C01-C07": {
       "module": "Workspace-Kopf",
       "status": "umgesetzt",
       "impl": "apps/web/src/pages/campaigns/CampaignWorkspacePage.tsx",
-      "tests": "Playwright",
+      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "Status nur aus Plattformbestätigung, Testmodus gekennzeichnet"
     },
     "C08": {
@@ -110,7 +110,7 @@
       "module": "Workspace-Tabs",
       "status": "umgesetzt",
       "impl": "workspace/*Tab.tsx",
-      "tests": "Playwright",
+      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "Performance, Strategie, Creatives, Anzeigen, Leads"
     },
     "C14": {
@@ -131,7 +131,7 @@
       "module": "Performance-Bereich",
       "status": "umgesetzt",
       "impl": "PerformanceTab.tsx, campaignCostBreakdown",
-      "tests": "Playwright",
+      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "C22: zwei Diagramme mit gemeinsamer Zeitachse statt Doppelachse (siehe OFFENE_PUNKTE)"
     },
     "C27-C28": {
@@ -152,7 +152,7 @@
       "module": "Kampagnenerstellung",
       "status": "umgesetzt",
       "impl": "apps/web/src/pages/campaigns/CampaignSetupPage.tsx, campaign.createDraft/updateDraft",
-      "tests": "core-chain.test.ts, Playwright",
+      "tests": "core-chain.test.ts, e2e/campaign.spec.ts",
       "note": "Autosave mit Revision, Konfliktanzeige, Speichern beim Verlassen"
     },
     "E09-E12": {
@@ -397,7 +397,7 @@
       "module": "Navigation & Bibliothek",
       "status": "umgesetzt",
       "impl": "CreativesTab",
-      "tests": "Playwright",
+      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": ""
     },
     "S09": {
@@ -474,14 +474,14 @@
       "module": "Galerie",
       "status": "teilweise",
       "impl": "Gallery, CardMenu",
-      "tests": "Playwright",
+      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "Sortierung nach Messwerten und Export offen"
     },
     "S24": {
       "module": "Text",
       "status": "umgesetzt",
       "impl": "CreativeEditor",
-      "tests": "Playwright",
+      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": ""
     },
     "S25-S26": {
@@ -586,7 +586,7 @@
       "module": "Pipeline, Liste, Filter, Detail",
       "status": "umgesetzt",
       "impl": "components/leads/LeadList.tsx",
-      "tests": "Playwright, core-chain.test.ts",
+      "tests": "core-chain.test.ts, e2e/leads.spec.ts, e2e/funnel.spec.ts, e2e/isolation.spec.ts",
       "note": "Drag-and-drop, Sammelaktionen mit Einzelprotokoll"
     },
     "LC26-LC27": {
@@ -600,7 +600,7 @@
       "module": "Notizen & Dateien",
       "status": "umgesetzt",
       "impl": "Notizen; Anhänge (PDF, Bilder, TXT, max. 15 MB) mit Magic-Byte-Prüfung und Virenprüfung (in Produktion Pflicht für Dokumente), Rollenprüfung, endgültige Löschung beim Entfernen; unterliegen Löschung und Fristen",
-      "tests": "privacy.test.ts, privacy-api.test.ts",
+      "tests": "privacy.test.ts, privacy-api.test.ts, e2e/leads.spec.ts",
       "note": ""
     },
     "LC29": {
@@ -614,14 +614,14 @@
       "module": "Automatischer Lead-Eingang",
       "status": "teilweise",
       "impl": "ingestLead, lead-webhooks.ts, submitPublicForm",
-      "tests": "core-chain.test.ts, lead-webhooks.test.ts, forms.test.ts",
+      "tests": "core-chain.test.ts, lead-webhooks.test.ts, forms.test.ts, e2e/funnel.spec.ts",
       "note": "OKUN-Formulare live; Meta/Google-Webhooks implementiert, mit echten Konten noch nicht getestet; Setter-Start nach Lead-Eingang umgesetzt (setter-runtime.ts)"
     },
     "LC34": {
       "module": "Dubletten & Identität",
       "status": "umgesetzt",
       "impl": "ingestLead",
-      "tests": "core-chain.test.ts",
+      "tests": "core-chain.test.ts, e2e/funnel.spec.ts",
       "note": ""
     },
     "LC35": {
@@ -985,7 +985,7 @@
       "module": "Leadformular & Quiz",
       "status": "umgesetzt",
       "impl": "apps/web/src/pages/campaigns/forms/BuilderTab.tsx, packages/shared/src/forms.ts",
-      "tests": "forms.test.ts, Playwright",
+      "tests": "forms.test.ts, e2e/funnel.spec.ts",
       "note": "Titel, Einstieg, Bild, Kontaktfelder, Fragen, Optionen, Reihenfolge, Pflichtfelder, Datenschutzlink, Abschluss, CTA"
     },
     "F03": {
@@ -1013,14 +1013,14 @@
       "module": "Formular-Workspace",
       "status": "umgesetzt",
       "impl": "apps/web/src/pages/campaigns/forms/FormBuilderPage.tsx",
-      "tests": "Playwright (shots6)",
+      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "Brotkrumen, Rückkehr, Autosave beim Verlassen; Kennzahlen nur gemessen (30 Tage, ohne Tests)"
     },
     "F10-F14": {
       "module": "Formular-Workspace",
       "status": "umgesetzt",
       "impl": "apps/web/src/pages/campaigns/forms/BuilderTab, TemplatesTab, LogicTab, DesignTab, FormSettingsTab",
-      "tests": "forms.test.ts, Playwright",
+      "tests": "forms.test.ts, visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "Builder, Vorlagen (Start + eigene), Logik & Scoring, Design & Branding, Einstellungen"
     },
     "F15": {
@@ -1055,14 +1055,14 @@
       "module": "Branding & Vorschau",
       "status": "umgesetzt",
       "impl": "packages/renderer (Formularseite), DesignTab.tsx, FormPreview.tsx",
-      "tests": "public-forms-api.test.ts, Playwright",
+      "tests": "public-forms-api.test.ts, e2e/funnel.spec.ts",
       "note": "Responsiv, barrierearm, kontraststarke Button-Schrift, Vorschau mit identischem Renderer"
     },
     "F27": {
       "module": "Autosave & Versionen",
       "status": "umgesetzt",
       "impl": "FormBuilderPage.tsx (Verlauf, Revisionsschutz), form.restoreVersion/duplicate/rename/archive",
-      "tests": "forms.test.ts, Playwright",
+      "tests": "forms.test.ts, visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "Undo/Redo, Konflikterkennung, ungenutzte Entwürfe löschbar"
     },
     "F28": {
@@ -1076,14 +1076,14 @@
       "module": "Veröffentlichung",
       "status": "teilweise",
       "impl": "form.publishWeb, /p/f/:id (public-forms.ts), Publishing Engine (native)",
-      "tests": "forms.test.ts, public-forms-api.test.ts, publishing.test.ts",
+      "tests": "forms.test.ts, public-forms-api.test.ts, publishing.test.ts, e2e/funnel.spec.ts",
       "note": "OKUN-Webformular live; native Meta/Google-Formulare nur im Testmodus (Live-Adapter blockiert)"
     },
     "F31": {
       "module": "Lead-Eingang",
       "status": "teilweise",
       "impl": "lead-webhooks.ts, routes/webhooks.ts, submitPublicForm",
-      "tests": "lead-webhooks.test.ts, forms.test.ts",
+      "tests": "lead-webhooks.test.ts, forms.test.ts, e2e/funnel.spec.ts",
       "note": "Meta-Signatur + Abruf im Worker, Google-Schlüssel je Verbindung, Replay-Schutz; Live-Test mit echten Konten offen"
     },
     "F32": {
@@ -1111,7 +1111,7 @@
       "module": "Sicherheit",
       "status": "umgesetzt",
       "impl": "RLS, signierte Render-Token, Honeypot, Mindestausfüllzeit, Rate-Limits, CSP, Testleads nie abrechenbar",
-      "tests": "forms.test.ts, public-forms-api.test.ts",
+      "tests": "forms.test.ts, public-forms-api.test.ts, e2e/funnel.spec.ts",
       "note": "Kein CAPTCHA-Dienst (offener Punkt); API-Pilot mit echten Konten offen"
     },
     "L01": {
@@ -1125,7 +1125,7 @@
       "module": "KI-Landingpage",
       "status": "umgesetzt",
       "impl": "apps/web/src/pages/campaigns/pages/PageBuilderPage.tsx, PageCanvas.tsx, SectionEditor.tsx",
-      "tests": "Playwright (shots7)",
+      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "Abschnitte hinzufügen/verschieben/ändern, Bilder, CTA, Desktop/Mobil, Formular/Quiz eingebettet"
     },
     "L03": {
@@ -1146,14 +1146,14 @@
       "module": "Navigation & Builder",
       "status": "umgesetzt",
       "impl": "apps/web/src/pages/campaigns/pages/PageBuilderPage.tsx (Brotkrumen, Kennzahlen, Builder), workspace/PagesSection.tsx",
-      "tests": "Playwright",
+      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "Kennzahlen nur gemessen; Termine 'nicht verfügbar' bis Kalenderintegration"
     },
     "L09-L10": {
       "module": "Vorlagen & Branding",
       "status": "umgesetzt",
       "impl": "apps/web/src/pages/campaigns/pages/model.ts (Seiten-/Abschnittsvorlagen), PageDesignTab.tsx",
-      "tests": "Playwright",
+      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "Markenprofil übernehmen, Kontrastprüfung; eigene Seitenvorlagen speichern folgt"
     },
     "L11": {
@@ -1167,7 +1167,7 @@
       "module": "Einstellungen",
       "status": "umgesetzt",
       "impl": "apps/web/src/pages/campaigns/pages/PageSettingsTab.tsx",
-      "tests": "Playwright",
+      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "Name, Adresse (bis zur Veröffentlichung änderbar), SEO/Indexierung, Rechtstexte, Tracking-IDs, Integration"
     },
     "L13-L16": {
@@ -1181,7 +1181,7 @@
       "module": "Visueller Editor",
       "status": "umgesetzt",
       "impl": "apps/web/src/pages/campaigns/pages/PageCanvas.tsx (sandboxed iframe), SectionEditor.tsx, model.ts",
-      "tests": "pages.test.ts (Renderer), Playwright",
+      "tests": "pages.test.ts (Renderer), visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "Responsive Vorschau, geschützter Vorschau-Link, Abschnitte (Ziehen + Tasten), Elemente, Abschnittsvorlagen; Zuschnitt/Fokuspunkt folgen"
     },
     "L24": {
@@ -1447,7 +1447,7 @@
       "module": "Datenschutz & Lebenszyklus",
       "status": "teilweise",
       "impl": "modules/privacy.ts: Datenauskunft je Kontakt (JSON), zulässige Löschung per Anonymisierung (Abrechnungsnachweis ohne Personenbezug bleibt), vom Kunden festgelegte Aufbewahrungsfristen mit Vorschau und täglichem Lauf, Register der Anfragen, endgültige Dateilöschung im Bereinigungsjob, Protokolle ohne Kontaktdaten (personalData im Aktionsregister)",
-      "tests": "privacy.test.ts, privacy-api.test.ts",
+      "tests": "privacy.test.ts, privacy-api.test.ts, e2e/leads.spec.ts",
       "note": "Backups/Wiederherstellung hängen an der Hosting-Entscheidung; Komplettexport und Löschung eines Kundenkontos folgen"
     },
     "SA40": {
@@ -1461,7 +1461,7 @@
       "module": "Setter-Bereiche",
       "status": "umgesetzt",
       "impl": "apps/web/src/pages/leads/setter/SetterPage.tsx (Leads › KI-WhatsApp-Setter, lokale Bereichsnavigation)",
-      "tests": "Playwright-Durchlauf (Screenshots)",
+      "tests": "visuelle Prüfung per Browser-Skript (nicht automatisiert)",
       "note": "Keine Sidebar; Hauptnavigation bleibt Übersicht, Kampagnen, Leads"
     },
     "WA06": {
@@ -1832,7 +1832,7 @@
       "module": "Favorit & Schnellmenü",
       "status": "umgesetzt",
       "impl": "RowMenu, Favoriten; CSV-Export mit Formelschutz und Audit; zulässige Löschung (privacy.eraseContact, nur Inhaber/Admin, nicht durch Growth AI)",
-      "tests": "packages/core/test/lead-center.test.ts, privacy.test.ts",
+      "tests": "packages/core/test/lead-center.test.ts, privacy.test.ts, e2e/leads.spec.ts",
       "note": ""
     },
     "LC30": {
