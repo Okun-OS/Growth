@@ -46,6 +46,7 @@ export * from './modules/setter-runtime.js';
 export * from './modules/setter.js';
 export * from './modules/setter-sim.js';
 export * from './modules/setter-reengage.js';
+export * from './modules/whatsapp-connect.js';
 export * from './modules/setter-report.js';
 export * from './modules/optimization-rules.js';
 export * from './modules/optimization.js';

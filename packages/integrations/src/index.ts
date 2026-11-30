@@ -14,6 +14,7 @@ export * from './payments/stripe.js';
 export * from './whatsapp/types.js';
 export * from './whatsapp/sandbox.js';
 export * from './whatsapp/cloud.js';
+export * from './whatsapp/signup.js';
 export * from './calendar/types.js';
 export * from './calendar/sandbox.js';
 export * from './crm/types.js';

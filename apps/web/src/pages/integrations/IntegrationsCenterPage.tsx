@@ -685,6 +685,10 @@ const CONNECT_REASON: Record<string, string> = {
   forbidden: 'Dir fehlt die Berechtigung, Integrationen zu verwalten.',
   token_invalid: 'Der Anmeldecode war ungültig oder abgelaufen. Bitte starte die Verbindung erneut.',
   permission: 'Bei der Anmeldung wurden nicht alle nötigen Berechtigungen erteilt.',
+  no_waba: 'In der Anmeldung wurde kein WhatsApp-Business-Konto freigegeben. Bitte erneut verbinden und ein Konto auswählen.',
+  waba_mismatch: 'Das gemeldete WhatsApp-Business-Konto passte nicht zur Anmeldung. Bitte erneut verbinden.',
+  phone_mismatch: 'Die gemeldete Rufnummer passte nicht zum WhatsApp-Business-Konto. Bitte erneut verbinden.',
+  graph_100: 'Der Anmeldecode war ungültig oder abgelaufen (gültig 5 Minuten). Bitte starte die Verbindung erneut.',
 };
 
 /** Ergebnis der Rückleitung vom Anbieter (?connect=ok|failed|cancelled) */
@@ -710,7 +714,10 @@ function ConnectResult({ library }: { library: LibraryEntry[] }) {
   if (shown.result === 'ok') {
     return (
       <Notice tone="info" title={`${name} ist verbunden`}>
-        Werbekonten und Seiten wurden übernommen. Prüfe in den Details, welches Konto und welche Seite neue Kampagnen nutzen. Hinweise zur Verbindung stehen im Aktivitätsprotokoll. {close}
+        {shown.provider === 'whatsapp'
+          ? 'WhatsApp-Business-Konto und Rufnummer wurden übernommen; der KI-Setter sendet ab jetzt über diese Nummer, sobald er aktiv ist. Reiche deine Vorlagen zur Prüfung bei Meta ein. Hinweise stehen im Aktivitätsprotokoll.'
+          : 'Werbekonten und Seiten wurden übernommen. Prüfe in den Details, welches Konto und welche Seite neue Kampagnen nutzen. Hinweise zur Verbindung stehen im Aktivitätsprotokoll.'}{' '}
+        {close}
       </Notice>
     );
   }

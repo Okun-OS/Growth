@@ -92,6 +92,8 @@ const envSchema = z.object({
   META_WEBHOOK_VERIFY_TOKEN: optional,
   /** Konfigurations-ID aus „Facebook Login for Business“ (Assets, Berechtigungen, System-User-Token) */
   META_LOGIN_CONFIG_ID: optional,
+  /** Konfigurations-ID für WhatsApp Embedded Signup (Login-Variante „WhatsApp Embedded Signup“) */
+  WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID: optional,
   /** Nur Tests: abweichende Basis-URLs der Graph API bzw. des Anmeldedialogs */
   META_GRAPH_BASE_URL: optional,
   META_DIALOG_BASE_URL: optional,

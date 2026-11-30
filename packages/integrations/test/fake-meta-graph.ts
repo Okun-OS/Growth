@@ -9,6 +9,9 @@ import type { AddressInfo } from 'node:net';
 export const FAKE_META = { appId: '1234567890', appSecret: 'test-app-geheimnis', version: 'v27.0', configId: '555000111' };
 export const FAKE_SYSTEM_TOKEN = 'SYSTEM_USER_TOKEN_TEST';
 export const FAKE_PAGE_TOKEN = 'PAGE_TOKEN_TEST';
+/** Business-Token aus dem WhatsApp Embedded Signup (Code „wa-code-gueltig“) */
+export const FAKE_WA_TOKEN = 'WA_BUSINESS_TOKEN_TEST';
+export const FAKE_WABA = { id: '4400000001', phoneId: '1060000001', phoneDisplay: '+49 30 1234567' };
 
 export interface FakeCall {
   method: string;
@@ -36,6 +39,9 @@ export interface FakeMetaGraph {
   /** System-User und Business-Portfolio hinter dem Token (je Test eindeutig setzbar) */
   systemUserId: string;
   businessId: string;
+  /** WhatsApp: App am WABA abonniert, Status der Rufnummer */
+  readonly waSubscribed: boolean;
+  waPhoneStatus: string;
   reset(): void;
   close(): Promise<void>;
 }
@@ -45,7 +51,7 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
   const objects = new Map<string, Obj>();
   const failures = new Map<string, { code: number; message: string; status?: number; is_transient?: boolean }>();
   let seq = 0;
-  const state = { account: { currency: 'EUR', account_status: 1 }, adStatus: 'PENDING_REVIEW', systemUserId: 'su_100', businessId: '880000111' };
+  const state = { account: { currency: 'EUR', account_status: 1 }, adStatus: 'PENDING_REVIEW', systemUserId: 'su_100', businessId: '880000111', waSubscribed: false, waPhoneStatus: 'PENDING' };
   const proof = (token: string) => createHmac('sha256', FAKE_META.appSecret).update(token).digest('hex');
 
   const server: Server = createServer((req, res) => {
@@ -89,15 +95,52 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
       if (path === 'oauth/access_token') {
         if (params.client_id !== FAKE_META.appId || params.client_secret !== FAKE_META.appSecret) return graphError(1, 'Invalid client');
         if (params.code === 'abgelaufen') return graphError(100, 'This authorization code has expired.');
+        if (params.code === 'wa-code-gueltig') return send(200, { access_token: FAKE_WA_TOKEN, token_type: 'bearer' });
         if (params.code !== 'gueltiger-code') return graphError(100, 'Invalid verification code format.');
         return send(200, { access_token: FAKE_SYSTEM_TOKEN, token_type: 'bearer' });
       }
       if (path === 'debug_token') {
         if (params.access_token !== `${FAKE_META.appId}|${FAKE_META.appSecret}`) return graphError(190, 'Invalid app token', 400);
+        if (params.input_token === FAKE_WA_TOKEN) {
+          return send(200, {
+            data: {
+              is_valid: true,
+              type: 'SYSTEM_USER',
+              user_id: 'su_wa_1',
+              scopes: ['whatsapp_business_management', 'whatsapp_business_messaging', 'business_management'],
+              granular_scopes: [
+                { scope: 'whatsapp_business_management', target_ids: [FAKE_WABA.id] },
+                { scope: 'whatsapp_business_messaging', target_ids: [FAKE_WABA.id] },
+              ],
+            },
+          });
+        }
         return send(200, { data: { is_valid: true, type: 'SYSTEM_USER', user_id: state.systemUserId, scopes: ['ads_management', 'ads_read', 'pages_show_list', 'pages_manage_ads', 'pages_manage_metadata', 'pages_read_engagement', 'leads_retrieval', 'business_management'] } });
       }
       if (!token) return graphError(104, 'An access token is required to request this resource.');
-      if (token !== FAKE_SYSTEM_TOKEN && token !== FAKE_PAGE_TOKEN) return graphError(190, 'Error validating access token: Session has expired', 400);
+      if (token !== FAKE_SYSTEM_TOKEN && token !== FAKE_PAGE_TOKEN && token !== FAKE_WA_TOKEN) return graphError(190, 'Error validating access token: Session has expired', 400);
+
+      // ---- WhatsApp Business (Embedded Signup)
+      if (token === FAKE_WA_TOKEN) {
+        if (req.method === 'GET' && path === FAKE_WABA.id) return send(200, { id: FAKE_WABA.id, name: 'Sommer Solar WhatsApp', currency: 'EUR', timezone_id: '123', account_review_status: 'APPROVED', business_verification_status: 'verified' });
+        if (req.method === 'GET' && path === `${FAKE_WABA.id}/phone_numbers`) {
+          return send(200, { data: [{ id: FAKE_WABA.phoneId, display_phone_number: FAKE_WABA.phoneDisplay, verified_name: 'Sommer Solar', quality_rating: 'GREEN', code_verification_status: 'VERIFIED', name_status: 'APPROVED', status: state.waPhoneStatus, platform_type: state.waPhoneStatus === 'CONNECTED' ? 'CLOUD_API' : 'NOT_APPLICABLE' }], paging: {} });
+        }
+        if (path === `${FAKE_WABA.id}/subscribed_apps` && req.method === 'POST') {
+          state.waSubscribed = true;
+          return send(200, { success: true });
+        }
+        if (path === `${FAKE_WABA.id}/subscribed_apps` && req.method === 'DELETE') {
+          state.waSubscribed = false;
+          return send(200, { success: true });
+        }
+        if (path === `${FAKE_WABA.phoneId}/register` && req.method === 'POST') {
+          if (params.messaging_product !== 'whatsapp' || !/^\d{6}$/.test(params.pin ?? '')) return graphError(100, 'Invalid parameter');
+          state.waPhoneStatus = 'CONNECTED';
+          return send(200, { success: true });
+        }
+        return graphError(100, `Unsupported request ${req.method} ${path}`);
+      }
 
       if (req.method === 'GET' && path === 'me') return params.fields === 'client_business_id' ? send(200, { id: state.systemUserId, client_business_id: state.businessId }) : send(200, { id: state.systemUserId, name: 'OKUN Growth Systemnutzer' });
       if (req.method === 'GET' && path === 'me/adaccounts') {
@@ -196,6 +239,15 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
     set businessId(v) {
       state.businessId = v;
     },
+    get waSubscribed() {
+      return state.waSubscribed;
+    },
+    get waPhoneStatus() {
+      return state.waPhoneStatus;
+    },
+    set waPhoneStatus(v) {
+      state.waPhoneStatus = v;
+    },
     reset() {
       calls.length = 0;
       objects.clear();
@@ -204,6 +256,8 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
       state.adStatus = 'PENDING_REVIEW';
       state.systemUserId = 'su_100';
       state.businessId = '880000111';
+      state.waSubscribed = false;
+      state.waPhoneStatus = 'PENDING';
     },
     close: () => new Promise<void>((r) => server.close(() => r())),
   };

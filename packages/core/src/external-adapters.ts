@@ -23,6 +23,7 @@ import {
   SandboxWhatsApp,
   StripePayments,
   WhatsAppCloudApi,
+  WhatsAppSignup,
   type AdsConnectionContext,
   type AdsPublisher,
   type CalendarProvider,
@@ -54,6 +55,8 @@ export interface ExternalAdapters {
   connectors: Partial<Record<'meta_ads' | 'google_ads', LiveConnector>>;
   /** Meta Graph API (Seiten-Token, Deautorisierung); nur mit App-Zugängen */
   metaGraph?: MetaGraph;
+  /** WhatsApp Embedded Signup (Tech Provider); nur mit App-Zugängen und Signup-Konfiguration */
+  whatsappSignup?: WhatsAppSignup;
 }
 
 export function createExternalAdapters(config: AppConfig): ExternalAdapters {
@@ -86,6 +89,7 @@ export function createExternalAdapters(config: AppConfig): ExternalAdapters {
   return {
     connectors,
     ...(metaGraph ? { metaGraph } : {}),
+    ...(metaGraph && config.WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID ? { whatsappSignup: new WhatsAppSignup(metaGraph) } : {}),
     ads: {
       // Live-Publisher nur mit vollständigen App-Zugängen; ob ein Kunde live veröffentlichen darf, steuert zusätzlich
       // das Feature-Flag live_publishing_<plattform> (stufenweise Freischaltung im Superadmin, SA29).
@@ -95,7 +99,7 @@ export function createExternalAdapters(config: AppConfig): ExternalAdapters {
     ...(metaGraph ? { metaLeads: new MetaGraphLeadRetrieval(metaGraph) } : {}),
     payments,
     whatsapp: {
-      ...(config.META_APP_ID && config.META_GRAPH_VERSION ? { live: new WhatsAppCloudApi(config.META_GRAPH_VERSION) } : {}),
+      ...(config.META_APP_ID && config.META_GRAPH_VERSION ? { live: new WhatsAppCloudApi(config.META_GRAPH_VERSION, { appSecret: config.META_APP_SECRET, graphBase: config.META_GRAPH_BASE_URL }) } : {}),
       sandbox: new SandboxWhatsApp(),
     },
     calendar: { live: {}, sandbox: new SandboxCalendar() },

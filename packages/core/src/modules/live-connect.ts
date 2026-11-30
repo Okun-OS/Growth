@@ -22,6 +22,9 @@ import { registerJobHandlers } from '../worker/handlers.js';
 
 export const LIVE_PROVIDERS = ['meta_ads', 'google_ads'] as const;
 export type LiveProvider = (typeof LIVE_PROVIDERS)[number];
+/** Anbieter mit signiertem Anmeldestatus (OAuth-Rückleitung bzw. WhatsApp Embedded Signup) */
+export const STATE_PROVIDERS = [...LIVE_PROVIDERS, 'whatsapp'] as const;
+export type StateProvider = (typeof STATE_PROVIDERS)[number];
 const PROVIDER_NAME: Record<LiveProvider, string> = { meta_ads: 'Meta', google_ads: 'Google Ads' };
 const STATE_TTL_SEC = 15 * 60;
 
@@ -30,18 +33,18 @@ export function oauthRedirectUri(deps: CoreDeps, provider: LiveProvider) {
 }
 
 /** Signierter, befristeter state-Parameter (Schutz vor untergeschobenen Rückleitungen) */
-export function createOauthState(deps: CoreDeps, input: { tenantId: string; userId: string; provider: LiveProvider }) {
+export function createOauthState(deps: CoreDeps, input: { tenantId: string; userId: string; provider: StateProvider }) {
   const payload = Buffer.from(JSON.stringify({ t: input.tenantId, u: input.userId, p: input.provider, n: randomUUID() })).toString('base64url');
   return `${payload}.${deps.crypto.sign(`oauth:${payload}`, Math.floor(Date.now() / 1000) + STATE_TTL_SEC)}`;
 }
 
-export function readOauthState(deps: CoreDeps, state: string): { tenantId: string; userId: string; provider: LiveProvider } | null {
+export function readOauthState(deps: CoreDeps, state: string): { tenantId: string; userId: string; provider: StateProvider } | null {
   const [payload, exp, sig] = state.split('.');
   if (!payload || !exp || !sig || !deps.crypto.verifySignature(`oauth:${payload}`, `${exp}.${sig}`)) return null;
   try {
     const d = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { t?: string; u?: string; p?: string };
-    if (!d.t || !d.u || !LIVE_PROVIDERS.includes(d.p as LiveProvider)) return null;
-    return { tenantId: d.t, userId: d.u, provider: d.p as LiveProvider };
+    if (!d.t || !d.u || !STATE_PROVIDERS.includes(d.p as StateProvider)) return null;
+    return { tenantId: d.t, userId: d.u, provider: d.p as StateProvider };
   } catch {
     return null;
   }
@@ -92,7 +95,7 @@ export const completeLiveConnect = defineAction<typeof completeInput, CompleteLi
  * Ergebnis einer Anmeldung bzw. Aktualisierung übernehmen: eine Live-Verbindung je Anbieter, Zugangsdaten
  * verschlüsselt, Konten abgleichen (neue anlegen, entzogene entfernen), je Art genau eine Auswahl, Protokoll.
  */
-export async function applyConnectResult(tx: Tx, deps: CoreDeps, tenantId: string, provider: LiveProvider, result: LiveConnectResult, opts: { userId: string | null; refresh?: boolean }) {
+export async function applyConnectResult(tx: Tx, deps: CoreDeps, tenantId: string, provider: StateProvider, result: LiveConnectResult, opts: { userId: string | null; refresh?: boolean }) {
   const now = new Date();
   const [existing] = await tx
     .select()
@@ -141,8 +144,13 @@ export async function applyConnectResult(tx: Tx, deps: CoreDeps, tenantId: strin
     adAccounts: result.resources.filter((r) => r.resourceType === 'meta_ad_account' || r.resourceType === 'google_customer').length,
     pages: result.resources.filter((r) => r.resourceType === 'meta_page').length,
     instagram: result.resources.filter((r) => r.resourceType === 'instagram_account').length,
+    phoneNumbers: result.resources.filter((r) => r.resourceType === 'wa_phone_number').length,
   };
-  const message = `${opts.refresh ? 'Konten aktualisiert' : 'Live-Verbindung hergestellt'}: ${counts.adAccounts} Werbekonto/-konten${counts.pages ? `, ${counts.pages} Seite(n)` : ''}${counts.instagram ? `, ${counts.instagram} Instagram-Konto/-Konten` : ''}${stale.length ? `, ${stale.length} entzogen` : ''}`;
+  const found =
+    provider === 'whatsapp'
+      ? `${counts.phoneNumbers} WhatsApp-Rufnummer(n)`
+      : `${counts.adAccounts} Werbekonto/-konten${counts.pages ? `, ${counts.pages} Seite(n)` : ''}${counts.instagram ? `, ${counts.instagram} Instagram-Konto/-Konten` : ''}`;
+  const message = `${opts.refresh ? 'Konten aktualisiert' : 'Live-Verbindung hergestellt'}: ${found}${stale.length ? `, ${stale.length} entzogen` : ''}`;
   await tx.insert(integrationLogs).values({ tenantId, connectionId: conn!.id, provider, level: result.warnings.length ? 'warn' : 'info', action: opts.refresh ? 'sync' : 'connect', status: 'success', message: [message, ...result.warnings].join(' · ').slice(0, 1000), actorType: opts.refresh ? 'system' : 'user' });
   return { connectionId: conn!.id, counts, message };
 }

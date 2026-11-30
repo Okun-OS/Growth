@@ -8,10 +8,21 @@ import { fetchJson, ExternalServiceError } from '../types.js';
 
 export class WhatsAppCloudApi implements WhatsAppProvider {
   readonly mode = 'live' as const;
-  constructor(private readonly graphVersion: string) {}
+  constructor(
+    private readonly graphVersion: string,
+    private readonly opts: { appSecret?: string; graphBase?: string } = {},
+  ) {}
 
+  /** Basis-URL inkl. appsecret_proof (Pflicht, wenn in der Meta-App „App-Geheimnis erforderlich“ aktiv ist) */
   private base() {
-    return `https://graph.facebook.com/${this.graphVersion}`;
+    return `${(this.opts.graphBase ?? 'https://graph.facebook.com').replace(/\/$/, '')}/${this.graphVersion}`;
+  }
+
+  private url(ctx: WaSendContext, path: string, query: Record<string, string> = {}) {
+    const u = new URL(`${this.base()}/${path}`);
+    for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v);
+    if (this.opts.appSecret && ctx.accessToken) u.searchParams.set('appsecret_proof', createHmac('sha256', this.opts.appSecret).update(ctx.accessToken).digest('hex'));
+    return u.toString();
   }
 
   private auth(ctx: WaSendContext) {
@@ -20,7 +31,7 @@ export class WhatsAppCloudApi implements WhatsAppProvider {
   }
 
   async sendText(ctx: WaSendContext, input: { to: string; body: string; idempotencyKey: string }) {
-    const res = await fetchJson<{ messages?: { id: string }[] }>('whatsapp', `${this.base()}/${ctx.phoneNumberId}/messages`, {
+    const res = await fetchJson<{ messages?: { id: string }[] }>('whatsapp', this.url(ctx, `${ctx.phoneNumberId}/messages`), {
       method: 'POST',
       headers: this.auth(ctx),
       body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: input.to.replace(/^\+/, ''), type: 'text', text: { body: input.body, preview_url: false }, biz_opaque_callback_data: input.idempotencyKey }),
@@ -31,7 +42,7 @@ export class WhatsAppCloudApi implements WhatsAppProvider {
   }
 
   async sendTemplate(ctx: WaSendContext, input: { to: string; templateName: string; language: string; params: string[]; idempotencyKey: string }) {
-    const res = await fetchJson<{ messages?: { id: string }[] }>('whatsapp', `${this.base()}/${ctx.phoneNumberId}/messages`, {
+    const res = await fetchJson<{ messages?: { id: string }[] }>('whatsapp', this.url(ctx, `${ctx.phoneNumberId}/messages`), {
       method: 'POST',
       headers: this.auth(ctx),
       body: JSON.stringify({
@@ -52,7 +63,7 @@ export class WhatsAppCloudApi implements WhatsAppProvider {
   }
 
   async submitTemplate(ctx: WaSendContext, input: { name: string; language: string; category: 'marketing' | 'utility' | 'authentication'; body: string; examples: string[] }) {
-    const res = await fetchJson<{ id: string; status: string }>('whatsapp', `${this.base()}/${ctx.wabaId}/message_templates`, {
+    const res = await fetchJson<{ id: string; status: string }>('whatsapp', this.url(ctx, `${ctx.wabaId}/message_templates`), {
       method: 'POST',
       headers: this.auth(ctx),
       body: JSON.stringify({
@@ -67,7 +78,7 @@ export class WhatsAppCloudApi implements WhatsAppProvider {
   }
 
   async fetchTemplateStatus(ctx: WaSendContext, input: { externalId: string }) {
-    const res = await fetchJson<{ status: string; rejected_reason?: string }>('whatsapp', `${this.base()}/${input.externalId}?fields=status,rejected_reason`, { headers: this.auth(ctx) });
+    const res = await fetchJson<{ status: string; rejected_reason?: string }>('whatsapp', this.url(ctx, input.externalId, { fields: 'status,rejected_reason' }), { headers: this.auth(ctx) });
     const map: Record<string, 'submitted' | 'approved' | 'rejected' | 'paused' | 'disabled'> = { APPROVED: 'approved', REJECTED: 'rejected', PAUSED: 'paused', DISABLED: 'disabled', PENDING: 'submitted', IN_APPEAL: 'submitted' };
     return { status: map[res.status?.toUpperCase()] ?? 'submitted', reason: res.rejected_reason && res.rejected_reason !== 'NONE' ? res.rejected_reason : null };
   }

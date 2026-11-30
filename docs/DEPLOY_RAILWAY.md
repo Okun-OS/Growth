@@ -348,6 +348,7 @@ META_APP_SECRET=<meta-app-geheimnis>
 META_GRAPH_VERSION=v27.0
 META_LOGIN_CONFIG_ID=<konfigurations-id-facebook-login-for-business>
 META_WEBHOOK_VERIFY_TOKEN=<zufallswert>
+WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID=<konfigurations-id-whatsapp-embedded-signup>
 GOOGLE_OAUTH_CLIENT_ID=<google-oauth-client-id>
 GOOGLE_OAUTH_CLIENT_SECRET=<google-oauth-client-geheimnis>
 LOG_LEVEL=info
@@ -414,6 +415,40 @@ Formular-Verzweigungen und Mehrfachauswahl kann ein Sofortformular nicht abbilde
 einen Nachbau der Graph API getestet, aber noch nicht gegen ein echtes Werbekonto: die erste Kampagne mit kleinem Budget
 veröffentlichen und im Werbeanzeigenmanager kontrollieren.
 
+### WhatsApp live einrichten (KI-Setter, Embedded Signup)
+
+Kunden verbinden ihre WhatsApp-Rufnummer selbst im Integrationscenter („WhatsApp Business verbinden“). Eine eigene
+Anmeldeseite öffnet das Meta-Fenster: Unternehmensportfolio wählen, WhatsApp-Business-Konto wählen oder anlegen,
+Rufnummer bestätigen. OKUN erhält einen Business-Zugriffsschlüssel (verschlüsselt gespeichert), abonniert die Webhooks am
+WhatsApp-Business-Konto und registriert die Rufnummer für die Cloud API. OKUN tritt dabei als **Tech Provider** auf; die
+Gesprächskosten bezahlt jeder Kunde selbst über die Zahlungsmethode in seinem WhatsApp Manager.
+
+In der Meta-App (dieselbe App „OKUN Growth“):
+
+1. **Produkt „WhatsApp“** hinzufügen und die App als **Tech Provider** registrieren (WhatsApp → Quickstart). Voraussetzung
+   ist die Unternehmensverifizierung des OKUN-Portfolios.
+2. **Facebook Login for Business → Konfigurationen → Konfiguration erstellen** mit der Login-Variante
+   **„WhatsApp Embedded Signup“**, Zugriffsschlüssel „System-User“, Ablauf „Nie“, Assets **WhatsApp-Konten** und
+   Berechtigungen `whatsapp_business_management`, `whatsapp_business_messaging` (sowie `business_management`). Die ID
+   dieser Konfiguration gehört in `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID`.
+3. **Facebook Login for Business → Einstellungen:** `okun-growth.com` unter **Zulässige Domains für das JavaScript-SDK**
+   eintragen und `https://okun-growth.com/api/integrations/whatsapp/signup` unter **Gültige OAuth-Weiterleitungs-URIs**
+   ergänzen (Meta verlangt die Domain der Anmeldeseite, nur HTTPS).
+4. **Webhooks → Thema „WhatsApp Business Account“**: Callback-URL `https://okun-growth.com/api/webhooks/whatsapp`,
+   Prüftoken = `META_WEBHOOK_VERIFY_TOKEN`; Feld `messages` (eingehende Nachrichten und Zustellstatus). Den Prüfstatus
+   der Vorlagen gleicht OKUN selbst regelmäßig ab. Das Abo je Kundenkonto setzt OKUN beim Verbinden selbst.
+5. **App-Prüfung (Advanced Access)** für `whatsapp_business_management` und `whatsapp_business_messaging`. Bis dahin
+   klappt die Anmeldung nur mit Konten, die eine Rolle in der App haben.
+6. Railway-Variable `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID` setzen und neu bereitstellen.
+
+**Hinweise für Kunden:** Die Rufnummer darf nicht gleichzeitig in der normalen WhatsApp-App bzw. WhatsApp-Business-App
+genutzt werden (sonst vorher dort löschen). Ohne Unternehmensverifizierung bei Meta gelten niedrige Versandgrenzen. Erst-
+und Folgenachrichten brauchen von Meta genehmigte Vorlagen; OKUN reicht sie im Setter unter „Vorlagen“ zur Prüfung ein.
+
+**Grenzen (bewusst):** Die Anbindung ist gegen einen Nachbau der Graph API getestet, noch nicht gegen ein echtes
+WhatsApp-Business-Konto – nach dem Verbinden zuerst eine Simulation und dann eine echte Testnachricht an eine eigene
+Nummer senden. Bilder oder Videos in Vorlagen (z. B. Grußvideo) folgen.
+
 ### Google Ads live einrichten
 
 Seit dem 09.09.2026 braucht die Google Ads API **keinen Developer Token** mehr; der Zugang hängt am Google-Cloud-Projekt.
@@ -456,8 +491,8 @@ Google neue Kampagnen (die Vorprüfung nennt sie). Getestet gegen einen Nachbau 
 - **Meta**: umgesetzt (siehe oben); live nutzbar nach App-Prüfung, Live-Modus der App und Freischaltung je Kunde.
 - **Google Ads**: umgesetzt (siehe oben); live nutzbar mit Cloud-Projekt (Explorer), bestätigtem Zustimmungsbildschirm und
   Freischaltung je Kunde.
-- **WhatsApp**: Versand und Webhooks sind vorhanden, der Anmeldeablauf (Embedded Signup) noch nicht – die Live-Verbindung
-  ist daher noch nicht verfügbar. Eigene Formulare, Landingpages, Lead Center, Growth AI und Abrechnung funktionieren
+- **WhatsApp**: umgesetzt (siehe oben); live nutzbar mit Tech-Provider-Registrierung, App-Prüfung und
+  `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID`. Eigene Formulare, Landingpages, Lead Center, Growth AI und Abrechnung funktionieren
   unabhängig davon.
 - **Dokument-Import** (Wissensbasis): live nur mit Schadsoftware-Prüfung. Optional einen Railway-Service aus dem Image
   `clamav/clamav` anlegen und `MALWARE_SCANNER=clamav`, `CLAMAV_HOST=<service>.railway.internal`, `CLAMAV_PORT=3310`

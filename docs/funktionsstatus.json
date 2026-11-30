@@ -1690,10 +1690,10 @@
     },
     "WA38": {
       "module": "WhatsApp Business Platform",
-      "status": "teilweise",
-      "impl": "WhatsAppCloudApi, /api/webhooks/whatsapp (Signatur, Dedupe, Status)",
-      "tests": "setter-api.test.ts",
-      "note": "Embedded Signup und Tests mit echtem Konto ausstehend"
+      "status": "umgesetzt",
+      "impl": "WhatsAppCloudApi (mit appsecret_proof), /api/webhooks/whatsapp (Signatur, Dedupe, Status); Embedded Signup: Anmeldeseite /api/integrations/whatsapp/signup, WhatsAppSignup (Code-Tausch, granular_scopes-Prüfung, subscribed_apps, Registrierung), integration.completeWhatsAppSignup",
+      "tests": "setter-api.test.ts, whatsapp-signup.test.ts, whatsapp-live-api.test.ts",
+      "note": "Gegen Graph-API-Nachbau getestet; echte Abnahme nach Tech-Provider-Registrierung und App-Prüfung"
     },
     "WA39": {
       "module": "Datenschutz & Sicherheit",

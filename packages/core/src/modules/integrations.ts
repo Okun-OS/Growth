@@ -40,7 +40,7 @@ interface CatalogEntry {
 export const INTEGRATION_CATALOG: CatalogEntry[] = [
   { provider: 'meta_ads', name: 'Meta Ads', category: 'ads', description: 'Facebook- und Instagram-Kampagnen, Leadformulare, Insights.', dataTypes: ['Kampagnen', 'Anzeigen', 'Leads', 'Kennzahlen'], requirement: 'Meta-App mit Facebook Login for Business (Konfigurations-ID), Advanced Access für ads_management, leads_retrieval, pages_manage_ads, Business-Verifizierung', liveAdapter: true, sandboxAdapter: true, core: true , syncScope: ['Kampagnen & Anzeigen', 'Leads (Instant Forms)', 'Performance-Daten', 'Kosten & Budget'] },
   { provider: 'google_ads', name: 'Google Ads', category: 'ads', description: 'Such- und Performance-Kampagnen, Leadformulare, Kennzahlen.', dataTypes: ['Kampagnen', 'Anzeigen', 'Leads', 'Kennzahlen'], requirement: 'Google-Cloud-Projekt mit Google Ads API (Zugriffsstufe Explorer oder höher), OAuth-Client mit bestätigtem Zustimmungsbildschirm', liveAdapter: true, sandboxAdapter: true, core: true , syncScope: ['Kampagnen & Anzeigen', 'Leads (Lead-Formulare)', 'Performance-Daten', 'Kosten & Budget'] },
-  { provider: 'whatsapp', name: 'WhatsApp Business', category: 'communication', description: 'Cloud API mit Embedded Signup für den KI-Setter.', dataTypes: ['Nachrichten', 'Vorlagen', 'Zustellstatus'], requirement: 'Meta-App mit WhatsApp-Produkt, verifiziertes Business-Konto, Rufnummer, Embedded-Signup-Konfiguration (Anmeldeablauf noch nicht umgesetzt)', liveAdapter: false, sandboxAdapter: true, core: true , syncScope: ['Vorlagenstatus', 'Nachrichten & Zustellstatus (Webhooks)'] },
+  { provider: 'whatsapp', name: 'WhatsApp Business', category: 'communication', description: 'Cloud API mit Embedded Signup für den KI-Setter.', dataTypes: ['Nachrichten', 'Vorlagen', 'Zustellstatus'], requirement: 'Meta-App mit WhatsApp-Produkt als Tech Provider (Unternehmensverifizierung, App-Prüfung für whatsapp_business_management und whatsapp_business_messaging), Embedded-Signup-Konfiguration (WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID)', liveAdapter: true, sandboxAdapter: true, core: true , syncScope: ['Vorlagenstatus', 'Nachrichten & Zustellstatus (Webhooks)'] },
   { provider: 'okun_crm', name: 'OKUN CRM', category: 'crm', description: 'Eigenes CRM von OKUN.', dataTypes: ['Kontakte', 'Deals', 'Status'], requirement: 'API-Vertrag des OKUN CRM (Endpunkte, Authentifizierung)', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Kontakte', 'Deals & Status'] },
   { provider: 'hubspot', name: 'HubSpot', category: 'crm', description: 'Kontakte und Deals synchronisieren.', dataTypes: ['Kontakte', 'Deals', 'Status'], requirement: 'HubSpot-App (OAuth) mit CRM-Scopes', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Kontakte', 'Deals & Status'] },
   { provider: 'pipedrive', name: 'Pipedrive', category: 'crm', description: 'Personen und Deals synchronisieren.', dataTypes: ['Personen', 'Deals', 'Status'], requirement: 'Pipedrive-App (OAuth)', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Personen', 'Deals & Status'] },
@@ -69,6 +69,7 @@ export function liveConfigured(config: AppConfig, provider: IntegrationProvider)
   if (!entry?.liveAdapter) return false;
   if (provider === 'meta_ads') return Boolean(config.META_APP_ID && config.META_APP_SECRET && config.META_GRAPH_VERSION && config.META_LOGIN_CONFIG_ID);
   if (provider === 'google_ads') return Boolean(config.GOOGLE_OAUTH_CLIENT_ID && config.GOOGLE_OAUTH_CLIENT_SECRET);
+  if (provider === 'whatsapp') return Boolean(config.META_APP_ID && config.META_APP_SECRET && config.META_GRAPH_VERSION && config.WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID);
   return false;
 }
 
@@ -210,6 +211,12 @@ export const startLiveConnect = defineAction({
   aiExposed: false,
   async handler(ctx, input) {
     const entry = CATALOG_BY_PROVIDER.get(input.provider);
+    // WhatsApp: Anmeldung im Meta-Fenster (Embedded Signup) auf einer eigenen Seite mit signiertem Status
+    if (input.provider === 'whatsapp' && entry && liveConfigured(ctx.deps.config, 'whatsapp') && ctx.deps.external.whatsappSignup && ctx.actor.userId) {
+      const state = createOauthState(ctx.deps, { tenantId: ctx.tenantId, userId: ctx.actor.userId, provider: 'whatsapp' });
+      await ctx.tx.insert(integrationLogs).values({ tenantId: ctx.tenantId, provider: 'whatsapp', level: 'info', action: 'connect_start', status: 'info', message: 'Anmeldung bei WhatsApp (Meta) gestartet', actorType: 'user' });
+      return { data: { url: `/api/integrations/whatsapp/signup?state=${encodeURIComponent(state)}` }, summary: 'Weiter zur Anmeldung bei WhatsApp' };
+    }
     const connector = liveConfigured(ctx.deps.config, input.provider) ? liveConnectorFor(ctx.deps, input.provider) : null;
     if (!entry || !connector || !ctx.actor.userId) {
       throw new AppError('not_configured', `Die Live-Anbindung für ${entry?.name ?? input.provider} ist noch nicht verfügbar. Benötigt: ${entry?.requirement ?? 'Adapter und Zugänge'}.`);
@@ -268,6 +275,16 @@ export const disconnectIntegration = defineAction({
         await connector.revoke(JSON.parse(ctx.deps.crypto.decrypt(conn.credentialsEncrypted!)) as Record<string, string>);
       } catch {
         // Widerruf ist Zusatzschutz; die Zugangsdaten werden in jedem Fall gelöscht
+      }
+    }
+    // WhatsApp live: Webhook-Abo der App am WhatsApp-Business-Konto beenden (best effort)
+    if (conn.provider === 'whatsapp' && conn.mode === 'live' && conn.credentialsEncrypted && ctx.deps.external.whatsappSignup) {
+      try {
+        const creds = JSON.parse(ctx.deps.crypto.decrypt(conn.credentialsEncrypted)) as { accessToken?: string };
+        const [waba] = await ctx.tx.select({ id: integrationResources.externalId }).from(integrationResources).where(and(eq(integrationResources.connectionId, conn.id), eq(integrationResources.resourceType, 'waba'))).limit(1);
+        if (creds.accessToken && waba) await ctx.deps.external.whatsappSignup.unsubscribe(creds.accessToken, waba.id);
+      } catch {
+        // Abmeldung beim Anbieter ist Zusatzschutz; die Zugangsdaten werden in jedem Fall gelöscht
       }
     }
     await ctx.tx.update(integrationConnections).set({ status: 'disconnected', disconnectedAt: new Date(), credentialsEncrypted: null }).where(eq(integrationConnections.id, conn.id));

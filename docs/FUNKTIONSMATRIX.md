@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 363 · 🟡 teilweise: 118 · 🧪 Testadapter: 15 · ⬜ offen: 36 · 📄 dokumentiert: 3 · ⛔ blockiert: 12
+547 Funktions-IDs erkannt. ✅ umgesetzt: 364 · 🟡 teilweise: 117 · 🧪 Testadapter: 15 · ⬜ offen: 36 · 📄 dokumentiert: 3 · ⛔ blockiert: 12
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -23,7 +23,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ✅ umgesetzt: 6 · 🟡 teilweise: 6 |
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 32 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 |
-| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 34 · 🟡 teilweise: 2 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
+| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 35 · 🟡 teilweise: 1 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
 | Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 36 · 🟡 teilweise: 3 · ⛔ blockiert: 1 |
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · 🟡 teilweise: 8 · ⛔ blockiert: 3 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 10 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 |
@@ -436,7 +436,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | WA35 | Tests & Optimierung | 83 | Tests & Optimierung | ⬜ offen | — | — | Kontrollierte Varianten folgen mit dem Experiment-Modul |
 | WA36 | Proaktive Growth AI | 83 | Proaktive Growth AI | ✅ umgesetzt | Schwachstellenanalyse aus echten Gesprächen (setter.weakPoints): Antwortquote je Erstnachricht im Vergleich zum eigenen Durchschnitt, Phase mit den meisten Abbrüchen, Abmeldungen, Übergaben – je Befund Datengrundlage, Nutzen, Vorschläge, Risiken; Karte „Verbesserungspotenzial“ im Setter; neue Vorlagenversion nur als Entwurf (KI-Vorschlag über setter.proposeTemplateRevision, Speichern über setter.updateTemplate, vorhandene Entwürfe/Prüfungen werden erkannt); Leitfaden-Überarbeitung über die Growth AI im Setter-Fokus (Entwurf); Befunde im Setter-Kontext der Growth AI | setter-insights.test.ts | Mindeststichprobe 20 Gespräche, Simulationen ausgeschlossen; genehmigte Vorlagen und freigegebene Versionen ändern sich nie automatisch; Regelwerte vorläufig (OFFENE_PUNKTE) |
 | WA37 | Growth AI Aktionszugriff | 83 | Growth AI Aktionszugriff | ✅ umgesetzt | aiExposed: saveDraft, createTemplate, knowledge.createEntry, simulationStart/Step, pause, assign, applyLearning, updateTemplate (neue Version als Entwurf), weakPoints, proposeTemplateRevision | — | Kein Zugriff auf Freigabe, Aktivierung, Einreichung, Versand |
-| WA38 | WhatsApp Business Platform | 84 | WhatsApp Business Platform | 🟡 teilweise | WhatsAppCloudApi, /api/webhooks/whatsapp (Signatur, Dedupe, Status) | setter-api.test.ts | Embedded Signup und Tests mit echtem Konto ausstehend |
+| WA38 | WhatsApp Business Platform | 84 | WhatsApp Business Platform | ✅ umgesetzt | WhatsAppCloudApi (mit appsecret_proof), /api/webhooks/whatsapp (Signatur, Dedupe, Status); Embedded Signup: Anmeldeseite /api/integrations/whatsapp/signup, WhatsAppSignup (Code-Tausch, granular_scopes-Prüfung, subscribed_apps, Registrierung), integration.completeWhatsAppSignup | setter-api.test.ts, whatsapp-signup.test.ts, whatsapp-live-api.test.ts | Gegen Graph-API-Nachbau getestet; echte Abnahme nach Tech-Provider-Registrierung und App-Prüfung |
 | WA39 | Datenschutz & Sicherheit | 84 | Datenschutz & Sicherheit | ✅ umgesetzt | Opt-in mit Quelle/Zeit/Umfang, sofortiger Widerruf, RLS, Rollen; Löschung je Kontakt (Nachrichteninhalte, geplante Nachrichten storniert), Frist für Nachrichteninhalte durch den Kunden | setter.test.ts, setter-api.test.ts, privacy.test.ts | Fristen legt der Kunde als Verantwortlicher fest; ohne Festlegung keine automatische Löschung |
 | WA40 | Fehlerbehandlung & Freigaben | 84 | Fehlerbehandlung & Freigaben | ✅ umgesetzt | Dedupe, idempotente Versandjobs, keine Wiederholung bei ungeklärtem Status, keine Doppelbuchung, Not-Aus | setter.test.ts | WhatsApp-Gesprächskosten noch nicht abgebildet (Tageslimit als Mengenbegrenzung) |
 

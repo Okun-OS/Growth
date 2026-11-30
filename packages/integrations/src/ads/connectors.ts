@@ -6,7 +6,7 @@ import { ExternalServiceError } from '../types.js';
 import { metaAccountPaymentStatus, type MetaGraph } from './meta-graph.js';
 
 export interface DiscoveredResource {
-  resourceType: 'meta_ad_account' | 'meta_page' | 'instagram_account' | 'google_customer';
+  resourceType: 'meta_ad_account' | 'meta_page' | 'instagram_account' | 'google_customer' | 'waba' | 'wa_phone_number';
   externalId: string;
   name: string;
   currency: string | null;
