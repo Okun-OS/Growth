@@ -1,0 +1,2 @@
+ALTER TABLE "onboarding_progress" ADD COLUMN "step_times" jsonb DEFAULT '{}'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "onboarding_progress" ADD COLUMN "last_progress_at" timestamp with time zone;

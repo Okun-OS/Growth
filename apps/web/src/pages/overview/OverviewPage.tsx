@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Brain, CalendarCheck, Coins, Handshake, ImagePlus, Megaphone, Sparkles, Users, Zap, BarChart3, ArrowRight, Info } from 'lucide-react';
+import { AlertTriangle, Brain, CalendarCheck, Coins, Handshake, ImagePlus, ListChecks, Megaphone, ShieldCheck, Sparkles, Users, Zap, BarChart3, ArrowRight, Info } from 'lucide-react';
 import { formatCurrencyCents, formatNumber, type ResolvedPeriod } from '@okun/shared';
 import { apiGet } from '../../app/api';
 import { useActionMutation, usePeriod } from '../../app/hooks';
@@ -96,6 +96,7 @@ export default function OverviewPage() {
       </div>
 
       <OnboardingCard />
+      <GuidanceCard />
 
       <nav className="quick-actions" aria-label="Schnellaktionen" style={{ marginBottom: 32 }}>
         <button type="button" className="quick-action" onClick={() => navigate('/campaigns/new')}>
@@ -190,7 +191,7 @@ export default function OverviewPage() {
           {d?.kpis.lastSyncedAt ? <p className="muted small">Letzte Synchronisierung der Werbedaten: {new Date(d.kpis.lastSyncedAt).toLocaleString('de-DE')}</p> : null}
         </Card>
 
-        <Card accent>
+        <Card accent id="empfehlungen">
           <div className="card__header">
             <h2 className="card__title" style={{ color: 'var(--brand)' }}>
               <Sparkles size={22} aria-hidden /> Growth AI Empfehlung
@@ -262,6 +263,59 @@ function OnboardingCard() {
           </Button>
         </div>
       </div>
+    </Card>
+  );
+}
+
+interface GuidanceItem {
+  key: string;
+  kind: 'blocked' | 'decision' | 'missing' | 'opportunity';
+  severity: 'high' | 'medium' | 'low';
+  title: string;
+  text: string;
+  linkPath: string;
+  linkLabel: string;
+}
+
+const GUIDANCE_ICON = { blocked: AlertTriangle, decision: ShieldCheck, missing: ListChecks, opportunity: Sparkles } as const;
+
+/** O39: Was gerade blockiert ist, fehlt oder auf eine Entscheidung wartet – nur aus echten Zuständen, ohne Kosten. */
+function GuidanceCard() {
+  const navigate = useNavigate();
+  const q = useQuery({ queryKey: ['guidance'], queryFn: () => apiGet<GuidanceItem[]>('/api/guidance'), refetchInterval: 120_000 });
+  const ob = useQuery({ queryKey: ['onboarding'], queryFn: () => apiGet<OnboardingData>('/api/onboarding') });
+  const [all, setAll] = useState(false);
+  const onboardingVisible = Boolean(ob.data && !ob.data.completedAt && !ob.data.dismissedAt);
+  const items = (q.data ?? []).filter((i) => !(i.key === 'onboarding' && onboardingVisible));
+  if (!items.length) return null;
+  const shown = all ? items : items.slice(0, 4);
+  return (
+    <Card style={{ marginBottom: 22 }} aria-labelledby="guidance-title">
+      <h2 className="card__title" id="guidance-title">
+        <ListChecks size={20} aria-hidden /> Was jetzt wichtig ist
+      </h2>
+      <ul className="guidance-list">
+        {shown.map((i) => {
+          const Icon = GUIDANCE_ICON[i.kind];
+          return (
+            <li key={i.key} className="guidance-item" data-severity={i.severity}>
+              <Icon size={18} aria-hidden className="guidance-item__icon" />
+              <div className="guidance-item__body">
+                <strong>{i.title}</strong>
+                <span className="muted small">{i.text}</span>
+              </div>
+              <Button size="sm" onClick={() => (i.linkPath.startsWith('/overview#') ? document.getElementById(i.linkPath.split('#')[1]!)?.scrollIntoView({ behavior: 'smooth' }) : navigate(i.linkPath))}>
+                {i.linkLabel} <ArrowRight size={14} aria-hidden />
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      {items.length > shown.length ? (
+        <button type="button" className="link-btn small" onClick={() => setAll(true)}>
+          Alle {items.length} Hinweise anzeigen
+        </button>
+      ) : null}
     </Card>
   );
 }

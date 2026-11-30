@@ -808,9 +808,9 @@
     },
     "O39-O40": {
       "module": "Begleitung & Analyse",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
+      "status": "umgesetzt",
+      "impl": "modules/guidance.ts (O39): Hinweise ausschließlich aus echten Zuständen – blockierte/abgelehnte Veröffentlichungen, abgelehnte Anzeigen, nicht übertragene Kampagnenänderungen, gestörte Verbindungen, offene Freigaben, fehlende Pflichtschritte, offene Optimierungsempfehlungen; Übersicht „Was jetzt wichtig ist“, Growth AI liest dieselben Hinweise über guidance.list; keine Kosten oder externen Aktionen. modules/onboarding-insights.ts (O40): erster Abschluss je Schritt nur als Schlüssel + Zeitpunkt (stündlicher Job und beim Öffnen), Abbruchstelle nach Stillstand, aggregierte Abbruchanalyse im Superadmin",
+      "tests": "packages/core/test/guidance.test.ts",
       "note": ""
     },
     "U01-U04": {
@@ -1312,10 +1312,10 @@
     },
     "SA13": {
       "module": "Onboarding-Status",
-      "status": "teilweise",
-      "impl": "Onboarding-Funnel der Kohorte",
-      "tests": "admin.test.ts",
-      "note": "Je-Kunde-Abbruchstellen folgen"
+      "status": "umgesetzt",
+      "impl": "Onboarding-Funnel der Kohorte mit Abbruchstellen je Schritt (erreicht, Median ab Anlage, abgebrochen); je Kunde Fortschritt, fehlende Pflichtschritte, Abbruchstelle, letzte Anmeldung und Hinweis zum nächsten Schritt (Support/Geschäftsführung, protokolliert, höchstens einmal je Schritt und Tag, führt nichts für den Kunden aus)",
+      "tests": "admin.test.ts, guidance.test.ts",
+      "note": ""
     },
     "SA14": {
       "module": "Kundenstatus und Sperren",

@@ -6369,3 +6369,56 @@ tr.is-changed td {
   width: 24px;
   color: var(--text-muted);
 }
+
+/* Proaktive Hinweise in der Übersicht (O39) */
+.guidance-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.guidance-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.guidance-item[data-severity='high'] {
+  border-color: rgb(239 68 68 / 40%);
+}
+.guidance-item__icon {
+  flex: none;
+  color: var(--brand);
+}
+.guidance-item[data-severity='high'] .guidance-item__icon {
+  color: var(--error);
+}
+.guidance-item__body {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+/* Onboarding-Status je Kunde im Superadmin (SA13) */
+.onboarding-steps {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.onboarding-steps li {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.text-success {
+  color: var(--success);
+}

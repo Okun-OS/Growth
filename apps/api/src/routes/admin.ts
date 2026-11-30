@@ -62,6 +62,9 @@ import {
   declineTenantClosure,
   executeTenantClosure,
   revertTenantClosure,
+  adminTenantOnboarding,
+  onboardingDropOffReport,
+  sendOnboardingHint,
   type CoreDeps,
   type StaffSession,
 } from '@okun/core';
@@ -128,6 +131,11 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: CoreDeps) 
   app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/status', async (req) => setTenantStatus(deps, req.staff, tenantStatusInput.parse({ ...(req.body as object), tenantId: req.params.id })));
   app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/billing-rules', async (req) => adminSetBillingRules(deps, req.staff, z.string().uuid().parse(req.params.id), req.body));
   app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/ai-limit', async (req) => setAiLimit(deps, req.staff, aiLimitInput.parse({ ...(req.body as object), tenantId: req.params.id })));
+
+  // ------------------------------------------------------------ Onboarding je Kunde (SA13) und Abbruchanalyse (O40)
+  app.get<{ Params: { id: string } }>('/api/admin/tenants/:id/onboarding', async (req) => adminTenantOnboarding(deps, req.staff, z.uuid().parse(req.params.id)));
+  app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/onboarding-hint', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } }, async (req) => sendOnboardingHint(deps, req.staff, { ...(req.body as object), tenantId: req.params.id }));
+  app.get('/api/admin/reports/onboarding-dropoffs', async (req) => onboardingDropOffReport(deps, req.staff, z.object({ days: z.coerce.number().int().default(30) }).parse(req.query).days));
 
   // ------------------------------------------------------------ Kontoschließung (SA39)
   app.get('/api/admin/closures', async (req) => adminClosureQueue(deps, req.staff));

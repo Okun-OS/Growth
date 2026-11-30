@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 352 · 🟡 teilweise: 114 · 🧪 Testadapter: 21 · ⬜ offen: 43 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 355 · 🟡 teilweise: 113 · 🧪 Testadapter: 21 · ⬜ offen: 41 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -27,8 +27,8 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 35 · 🟡 teilweise: 4 · ⛔ blockiert: 1 |
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · ⛔ blockiert: 4 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 9 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
-| Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 23 · ⛔ blockiert: 3 · 🟡 teilweise: 8 · 🧪 Testadapter: 4 · ⬜ offen: 2 |
-| Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 28 · 🟡 teilweise: 8 · ⬜ offen: 4 |
+| Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 25 · ⛔ blockiert: 3 · 🟡 teilweise: 8 · 🧪 Testadapter: 4 |
+| Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 29 · 🟡 teilweise: 7 · ⬜ offen: 4 |
 | KI-Modelle & API (S. 117–120) | 5 | 🟡 teilweise: 3 · ⛔ blockiert: 1 · ⬜ offen: 1 |
 | Externe APIs (S. 121–125) | 22 | ⬜ offen: 16 · 🧪 Testadapter: 2 · 🟡 teilweise: 1 · ✅ umgesetzt: 1 · 📄 dokumentiert: 2 |
 
@@ -589,8 +589,8 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | O36 | Erste Ergebnisse | 107 | Erste Ergebnisse & Abschluss | ✅ umgesetzt | OverviewPage, onboarding.finish | — |  |
 | O37 | Onboarding abschließen | 107 | Erste Ergebnisse & Abschluss | ✅ umgesetzt | OverviewPage, onboarding.finish | — |  |
 | O38 | Fehler und Wiederholung | 107 | Fehler & Wiederholung | 🟡 teilweise | Retry/Idempotenz | publishing.test.ts |  |
-| O39 | Proaktive Begleitung | 107 | Begleitung & Analyse | ⬜ offen | — | — |  |
-| O40 | Onboarding-Analyse & Datenschutz | 107 | Begleitung & Analyse | ⬜ offen | — | — |  |
+| O39 | Proaktive Begleitung | 107 | Begleitung & Analyse | ✅ umgesetzt | modules/guidance.ts (O39): Hinweise ausschließlich aus echten Zuständen – blockierte/abgelehnte Veröffentlichungen, abgelehnte Anzeigen, nicht übertragene Kampagnenänderungen, gestörte Verbindungen, offene Freigaben, fehlende Pflichtschritte, offene Optimierungsempfehlungen; Übersicht „Was jetzt wichtig ist“, Growth AI liest dieselben Hinweise über guidance.list; keine Kosten oder externen Aktionen. modules/onboarding-insights.ts (O40): erster Abschluss je Schritt nur als Schlüssel + Zeitpunkt (stündlicher Job und beim Öffnen), Abbruchstelle nach Stillstand, aggregierte Abbruchanalyse im Superadmin | packages/core/test/guidance.test.ts |  |
+| O40 | Onboarding-Analyse & Datenschutz | 107 | Begleitung & Analyse | ✅ umgesetzt | modules/guidance.ts (O39): Hinweise ausschließlich aus echten Zuständen – blockierte/abgelehnte Veröffentlichungen, abgelehnte Anzeigen, nicht übertragene Kampagnenänderungen, gestörte Verbindungen, offene Freigaben, fehlende Pflichtschritte, offene Optimierungsempfehlungen; Übersicht „Was jetzt wichtig ist“, Growth AI liest dieselben Hinweise über guidance.list; keine Kosten oder externen Aktionen. modules/onboarding-insights.ts (O40): erster Abschluss je Schritt nur als Schlüssel + Zeitpunkt (stündlicher Job und beim Öffnen), Abbruchstelle nach Stillstand, aggregierte Abbruchanalyse im Superadmin | packages/core/test/guidance.test.ts |  |
 
 ## Superadmin (S. 108–113)
 
@@ -608,7 +608,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | SA10 | Kunden anlegen | 110 | Kunden anlegen | ✅ umgesetzt | createCustomer/resendOwnerInvite (nur Geschäftsführung): Workspace mit Standardwerten und Inhaber-Einladung per E-Mail; kein Vertrag, keine Kosten, keine Werbeschaltung; Einladung erneut senden im Kundendetail | admin-support.test.ts | Tarif, Profil und Freigaben erledigt der Kunde selbst |
 | SA11 | Kundendetail | 110 | Kunden | ✅ umgesetzt | adminTenants/adminTenantDetail | admin.test.ts | Suche, Filter, Paginierung, Detail mit Vertrag, Nutzern, Abrechnung, Integrationen, Supportfällen |
 | SA12 | Tarife und Verträge | 110 | Tarife und Verträge | 🟡 teilweise | Vertragshistorie im Kundendetail | core-chain.test.ts | Änderungen nur mit Zustimmung des Kunden (Kundenseite); DB verhindert Überlappung |
-| SA13 | Onboarding-Status | 110 | Onboarding-Status | 🟡 teilweise | Onboarding-Funnel der Kohorte | admin.test.ts | Je-Kunde-Abbruchstellen folgen |
+| SA13 | Onboarding-Status | 110 | Onboarding-Status | ✅ umgesetzt | Onboarding-Funnel der Kohorte mit Abbruchstellen je Schritt (erreicht, Median ab Anlage, abgebrochen); je Kunde Fortschritt, fehlende Pflichtschritte, Abbruchstelle, letzte Anmeldung und Hinweis zum nächsten Schritt (Support/Geschäftsführung, protokolliert, höchstens einmal je Schritt und Tag, führt nichts für den Kunden aus) | admin.test.ts, guidance.test.ts |  |
 | SA14 | Kundenstatus und Sperren | 110 | Kundenstatus und Sperren | ✅ umgesetzt | setTenantStatus; Sperrwirkung in requireTenant, öffentlichen Formularen/Seiten, Worker | admin.test.ts | Anzeigen laufen bewusst weiter (Hinweis) |
 | SA15 | Supportfälle | 110 | Supportfälle | ✅ umgesetzt | createTicket/updateTicket/adminTickets | admin-api.test.ts | Notizen, Status, Priorität, Verlauf |
 | SA16 | Kontrollierter Support-Zugriff | 110 | Support-Zugriff | ✅ umgesetzt | support_access_sessions: befristet (15–240 Min.), begründet, standardmäßig lesend; Schreibzugriff erst nach Freigabe durch eine zweite Person (Geschäftsführung) und nur für SUPPORT_ACTIONS über das Aktionsregister; jede Ansicht und Aktion im Audit-Log; Kunde wird benachrichtigt; Personendaten maskiert | admin-support.test.ts | Keine Passwortübernahme oder Anmeldung als Kunde; erlaubte Supportaktionen siehe OFFENE_PUNKTE |

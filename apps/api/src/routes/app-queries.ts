@@ -44,9 +44,10 @@ import {
   getBrandProfile,
   integrationOverview,
   integrationLog,
-  onboardingState,
   publishingOverview,
   campaignChangeOverview,
+  onboardingStateTracked,
+  proactiveGuidance,
   creativeStudio,
   creativeVersionsOf,
   listWebForms,
@@ -85,6 +86,7 @@ const READ_PERMISSIONS: Record<string, Permission> = {
   '/api/campaigns/:id/pages': 'campaign:read',
   '/api/pages/:id': 'campaign:read',
   '/api/onboarding': 'tenant:read',
+  '/api/guidance': 'tenant:read',
   '/api/company': 'profile:read',
   '/api/company/history': 'profile:read',
   '/api/offers/:id/history': 'profile:read',
@@ -343,7 +345,8 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
   });
 
   // ------------------------------------------------------------ Onboarding (O14–O16, O37)
-  app.get('/api/onboarding', async (req) => scoped(deps, req, (tx, auth) => onboardingState(tx, auth.tenantId)));
+  app.get('/api/onboarding', async (req) => scoped(deps, req, (tx, auth) => onboardingStateTracked(tx, auth.tenantId)));
+  app.get('/api/guidance', async (req) => scoped(deps, req, (tx, auth) => proactiveGuidance(tx, auth.tenantId)));
 
   // ------------------------------------------------------------ Unternehmen (U)
   app.get('/api/company', async (req) =>

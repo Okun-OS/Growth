@@ -11,6 +11,7 @@ import { apiPost, errorMessage } from '../../app/api';
 import { Badge, Button, EmptyState, Field, Input, Modal, Notice, Select, Skeleton, Textarea, useToast } from '../../components/ui';
 import { eur, hasRole, useStaff } from './AdminApp';
 import { PageHead, useAdmin, useAdminPost } from './AdminPages';
+import { OnboardingDropOffTable } from './AdminOnboarding';
 
 interface SupportSessionRow {
   id: string;
@@ -544,7 +545,7 @@ export function AdminReportsPage() {
   const staff = useStaff();
   const canBusiness = hasRole(staff, 'management', 'finance');
   const [days, setDays] = useState(30);
-  const business = useAdmin<Business>(['reports', 'business'], '/api/admin/reports/business', { months: 12 });
+  const business = useAdmin<Business>(['reports', 'business'], '/api/admin/reports/business', { months: 12 }, { enabled: canBusiness });
   const funnel = useAdmin<Funnel>(['reports', 'funnel', days], '/api/admin/reports/funnel', { days });
   const catalog = useAdmin<{ key: string; label: string; allowed: boolean }[]>(['reports', 'catalog'], '/api/admin/reports/catalog');
   const today = new Date().toISOString().slice(0, 10);
@@ -663,6 +664,7 @@ export function AdminReportsPage() {
             <p className="muted small" style={{ margin: 0 }}>
               {funnel.data.definition}
             </p>
+            <OnboardingDropOffTable days={days} />
           </>
         ) : (
           <Skeleton height={160} />

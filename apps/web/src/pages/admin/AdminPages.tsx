@@ -13,9 +13,10 @@ import { Badge, Button, EmptyState, ErrorState, Field, Input, Modal, Notice, Sel
 import { eur, hasRole, usd, useStaff } from './AdminApp';
 import { CreateCustomerButton, SupportSessionsPanel, TenantSupportCard } from './AdminSupportPages';
 import { ClosureQueueNotice, TenantClosureCard } from './AdminClosure';
+import { TenantOnboardingCard } from './AdminOnboarding';
 
-export function useAdmin<T>(key: unknown[], path: string, params?: Record<string, string | number | undefined>) {
-  return useQuery({ queryKey: ['admin', ...key], queryFn: () => apiGet<T>(path, params) });
+export function useAdmin<T>(key: unknown[], path: string, params?: Record<string, string | number | undefined>, opts: { enabled?: boolean } = {}) {
+  return useQuery({ queryKey: ['admin', ...key], queryFn: () => apiGet<T>(path, params), enabled: opts.enabled ?? true });
 }
 
 export function useAdminPost<TBody>(path: string | ((b: TBody) => string), invalidate: unknown[][], success: string) {
@@ -471,6 +472,7 @@ export function AdminTenantDetailPage() {
       />
       <TenantSupportCard tenantId={d.tenant.id} tickets={d.tickets.map((t) => ({ id: t.id, subject: t.subject }))} />
       <TenantClosureCard tenantId={d.tenant.id} />
+      <TenantOnboardingCard tenantId={d.tenant.id} active={d.tenant.status === 'active'} />
       <div className="admin-grid">
         <section className="card">
           <h2 className="card__title">Vertrag & Tarif</h2>

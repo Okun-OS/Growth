@@ -38,6 +38,8 @@ const STEP_META: Record<OnboardingStep, { label: string; description: string; re
   publish: { label: 'Erste Veröffentlichung', description: 'Nach Startprüfung und ausdrücklicher Freigabe. Plattformprüfungen können dauern.', required: false, linkPath: '/campaigns' },
 };
 
+export const ONBOARDING_STEP_META: Readonly<Record<OnboardingStep, { label: string; description: string; required: boolean; linkPath: string }>> = STEP_META;
+
 export async function onboardingState(tx: Tx, tenantId: string) {
   const [progress] = await tx.select().from(onboardingProgress).where(eq(onboardingProgress.tenantId, tenantId));
   const profile = await profileStatus(tx, tenantId);
