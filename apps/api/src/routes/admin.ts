@@ -65,6 +65,8 @@ import {
   adminTenantOnboarding,
   onboardingDropOffReport,
   sendOnboardingHint,
+  emergencyPauseExternal,
+  listEmergencyStops,
   type CoreDeps,
   type StaffSession,
 } from '@okun/core';
@@ -158,6 +160,9 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: CoreDeps) 
   app.get('/api/admin/system/jobs', async (req) => adminJobs(deps, req.staff, z.object({ status: z.enum(['failed', 'dead', 'queued']).default('dead') }).parse(req.query).status));
   app.post<{ Params: { id: string } }>('/api/admin/system/jobs/:id/retry', async (req) => retryJob(deps, req.staff, z.coerce.number().int().positive().parse(req.params.id)));
   app.post('/api/admin/system/global-stop', async (req) => setGlobalStop(deps, req.staff, z.object({ stopped: z.boolean(), reason: z.string().max(500) }).parse(req.body)));
+  // Notfall: externe Kampagnen pausieren (SA40) – getrennt vom globalen Stopp
+  app.post('/api/admin/system/emergency-pause', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => emergencyPauseExternal(deps, req.staff, req.body));
+  app.get('/api/admin/system/emergency', async (req) => listEmergencyStops(deps, req.staff));
   app.get('/api/admin/system/integrations', async (req) => adminIntegrations(deps, req.staff));
   app.get('/api/admin/flags', async (req) => adminFlags(deps, req.staff));
   app.post('/api/admin/flags', async (req) => setFeatureFlag(deps, req.staff, flagInput.parse(req.body)));

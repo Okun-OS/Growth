@@ -18,7 +18,7 @@ REVOKE UPDATE, DELETE, TRUNCATE ON billing_lead_adjustments FROM okun_app, okun_
 REVOKE DELETE, TRUNCATE ON billing_lead_records, invoices FROM okun_app, okun_system;
 
 -- Interne Superadmin-Tabellen: kein Zugriff für die Kundenanwendung
-REVOKE ALL ON staff_users, staff_sessions, support_access_sessions, support_tickets, support_ticket_events FROM okun_app;
+REVOKE ALL ON staff_users, staff_sessions, support_access_sessions, support_tickets, support_ticket_events, emergency_stops FROM okun_app;
 -- Anmeldegeheimnisse: nur Systemrolle (Auth-Dienst)
 REVOKE ALL ON auth_local_credentials, auth_tokens, auth_identities, sessions, mfa_totp, email_suppressions FROM okun_app;
 -- Globale Konfiguration: für die Kundenanwendung nur lesbar

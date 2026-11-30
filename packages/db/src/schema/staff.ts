@@ -82,3 +82,27 @@ export const supportTicketEvents = pgTable('support_ticket_events', {
   body: text('body').notNull().default(''),
   createdAt: createdAt(),
 });
+
+export interface EmergencyTarget {
+  tenantId: string;
+  tenantName: string;
+  campaignId: string;
+  campaignName: string;
+  campaignPlatformId: string;
+  platform: 'meta' | 'google';
+  statusBefore: string;
+}
+
+/**
+ * Notfall-Pausierung externer Kampagnen (SA40): getrennt vom globalen Job-Stopp. Hält fest, welche
+ * Plattformkampagnen pausiert werden sollten; der Status je Ziel ergibt sich aus der Bestätigung der Plattform.
+ */
+export const emergencyStops = pgTable('emergency_stops', {
+  id: pk(),
+  scope: text('scope').$type<'tenant' | 'all'>().notNull(),
+  tenantId: uuid('tenant_id_scope'),
+  reason: text('reason').notNull(),
+  targets: jsonb('targets').$type<EmergencyTarget[]>().notNull().default([]),
+  createdByStaffId: uuid('created_by_staff_id').notNull(),
+  createdAt: createdAt(),
+});

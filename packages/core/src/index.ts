@@ -60,4 +60,5 @@ export * from './modules/campaign-changes.js';
 export * from './modules/guidance.js';
 export * from './modules/onboarding-insights.js';
 export * from './modules/funnel-segments.js';
+export * from './modules/emergency.js';
 export * from './modules/setter-readiness.js';

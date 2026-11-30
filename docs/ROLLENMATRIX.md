@@ -38,6 +38,7 @@ Rollen: Geschäftsführung, Finance, Support, Technik, Audit. Supportzugriff nur
 | Reklamationen entscheiden (inkl. Kontaktdaten des reklamierten Leads) | ✓ | ✓ | – | – | lesend ohne Kontaktdaten |
 | KI-Kosten | ✓ | ✓ | – | ✓ | ✓ |
 | Jobs wiederholen, globaler Stopp, Feature Flags | ✓ | – | – | ✓ | lesend |
+| Notfall: externe Kampagnen pausieren (je Kunde oder alle) | ✓ | – | – | ✓ | lesend |
 | Integrationsmonitor | ✓ | – | ✓ | ✓ | ✓ |
 | Supportfälle | ✓ | – | ✓ | – | lesend |
 | Audit-Log | ✓ | – | – | ✓ | ✓ |

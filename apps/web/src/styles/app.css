@@ -6461,3 +6461,16 @@ tr.is-changed td {
   border-radius: var(--radius-md);
   background: var(--surface-2);
 }
+
+/* Notfall-Pausierung externer Kampagnen (SA40) */
+.emergency-run {
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  padding: 10px 12px;
+  margin-top: 8px;
+}
+.emergency-run > summary {
+  cursor: pointer;
+  line-height: 1.8;
+}

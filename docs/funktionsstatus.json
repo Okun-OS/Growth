@@ -1453,9 +1453,9 @@
     "SA40": {
       "module": "Notfallmechanismen",
       "status": "teilweise",
-      "impl": "Globaler Stopp im Worker (setGlobalStop)",
-      "tests": "admin.test.ts",
-      "note": "Externe Kampagnen separat steuern"
+      "impl": "Globaler Stopp im Worker (setGlobalStop); modules/emergency.ts: Notfall-Pausierung externer Kampagnen je Kunde oder für alle Kunden (Geschäftsführung/Technik, Begründung und Bestätigungswort, Audit), eigene Notfall-Warteschlange läuft auch bei globalem Stopp und für gesperrte Kunden, Autopilot-Not-Aus der betroffenen Kunden, Bestätigungsstand je Plattformkampagne (bestätigt/ausstehend/fehlgeschlagen)",
+      "tests": "admin.test.ts, packages/core/test/emergency.test.ts",
+      "note": "Wiederherstellungstests (Backups) hängen an der Hosting-Entscheidung"
     },
     "WA01-WA05": {
       "module": "Setter-Bereiche",

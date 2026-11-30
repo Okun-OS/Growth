@@ -670,7 +670,7 @@ export async function syncCampaignPlatform(deps: CoreDeps, tenantId: string, cam
   });
 }
 
-async function applyDelivery(deps: CoreDeps, tenantId: string, campaignPlatformId: string, state: 'active' | 'paused') {
+export async function applyDelivery(deps: CoreDeps, tenantId: string, campaignPlatformId: string, state: 'active' | 'paused') {
   const data = await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
     const [row] = await tx.select().from(campaignPlatforms).where(eq(campaignPlatforms.id, campaignPlatformId));
     if (!row?.externalCampaignId) return null;

@@ -60,6 +60,12 @@ export function backoffSeconds(attempt: number): number {
   return Math.min(15 * 4 ** Math.max(0, attempt - 1), 6 * 3600);
 }
 
+/**
+ * Notfall-Warteschlangen (SA40): laufen auch bei globalem Stopp und für gesperrte oder geschlossene Kunden – sie
+ * dienen ausschließlich dem Anhalten externer Auslieferung.
+ */
+export const EMERGENCY_QUEUES = ['emergency.pauseExternal'];
+
 export class JobWorker {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
@@ -89,10 +95,10 @@ export class JobWorker {
     return res.length;
   }
 
-  async claim(): Promise<JobRecord[]> {
+  async claim(only?: string[]): Promise<JobRecord[]> {
     const lockSeconds = this.opts.lockSeconds ?? 300;
     const batch = this.opts.batchSize ?? 5;
-    const queues = this.queues;
+    const queues = only ? this.queues.filter((q) => only.includes(q)) : this.queues;
     if (queues.length === 0) return [];
     const result = await this.db.execute<JobRecord>(sql`
       update jobs set status = 'running', attempts = attempts + 1, locked_by = ${this.opts.workerId},
@@ -114,8 +120,8 @@ export class JobWorker {
   }
 
   async process(job: JobRecord): Promise<void> {
-    // Gesperrte Kunden (SA14): automatische Folgeprozesse pausieren, ohne Versuche zu verbrauchen
-    if (job.tenantId) {
+    // Gesperrte Kunden (SA14): automatische Folgeprozesse pausieren, ohne Versuche zu verbrauchen – außer Notfall-Aufträgen
+    if (job.tenantId && !EMERGENCY_QUEUES.includes(job.queue)) {
       const [t] = await this.db.select({ status: tenants.status }).from(tenants).where(eq(tenants.id, job.tenantId));
       if (t && t.status !== 'active') {
         await this.db
@@ -174,8 +180,12 @@ export class JobWorker {
 
   async runOnce(): Promise<number> {
     if (await this.globalStopActive()) {
-      this.log('warn', 'Globaler Stopp aktiv – keine Hintergrundjobs werden ausgeführt');
-      return 0;
+      // Nur Notfall-Aufträge (externe Auslieferung anhalten) laufen weiter
+      await this.recoverStale();
+      const urgent = await this.claim(EMERGENCY_QUEUES);
+      for (const job of urgent) await this.process(job);
+      if (!urgent.length) this.log('warn', 'Globaler Stopp aktiv – keine Hintergrundjobs werden ausgeführt');
+      return urgent.length;
     }
     await this.recoverStale();
     await enqueueDueSchedules(this.db);

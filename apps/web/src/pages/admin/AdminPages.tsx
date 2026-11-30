@@ -14,6 +14,7 @@ import { eur, hasRole, usd, useStaff } from './AdminApp';
 import { CreateCustomerButton, SupportSessionsPanel, TenantSupportCard } from './AdminSupportPages';
 import { ClosureQueueNotice, TenantClosureCard } from './AdminClosure';
 import { TenantOnboardingCard } from './AdminOnboarding';
+import { EmergencyPauseButton, EmergencyStopsCard } from './AdminEmergency';
 
 export function useAdmin<T>(key: unknown[], path: string, params?: Record<string, string | number | undefined>, opts: { enabled?: boolean } = {}) {
   return useQuery({ queryKey: ['admin', ...key], queryFn: () => apiGet<T>(path, params), enabled: opts.enabled ?? true });
@@ -102,6 +103,7 @@ const ACTION_LABEL: Record<string, string> = {
   'job.retried': 'Job wiederholt',
   'system.global_stop': 'Globaler Stopp aktiviert',
   'system.global_resume': 'Globaler Stopp aufgehoben',
+  'system.emergency_pause': 'Notfall: externe Kampagnen pausiert',
 };
 
 export function AdminOverviewPage() {
@@ -467,6 +469,7 @@ export function AdminTenantDetailPage() {
                 Supportfall
               </Button>
             ) : null}
+            <EmergencyPauseButton scope="tenant" tenantId={d.tenant.id} tenantName={d.tenant.name} />
           </div>
         }
       />
@@ -956,7 +959,8 @@ export function AdminSystemPage() {
           ) : null
         }
       />
-      {stopped ? <Notice tone="error" title="Globaler Stopp aktiv">Es werden keine automatisierten Hintergrundjobs ausgeführt. Externe Kampagnen laufen bei den Plattformen weiter und müssen separat gesteuert werden.</Notice> : null}
+      {stopped ? <Notice tone="error" title="Globaler Stopp aktiv">Es werden keine automatisierten Hintergrundjobs ausgeführt (außer Notfall-Pausierungen). Externe Kampagnen laufen bei den Plattformen weiter und werden unten separat gesteuert.</Notice> : null}
+      <EmergencyStopsCard />
       <div className="segmented" role="tablist" aria-label="Bereich">
         {(
           [
