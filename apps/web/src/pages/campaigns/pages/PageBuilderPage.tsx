@@ -50,6 +50,7 @@ import { ELEMENTS, PAGE_TEMPLATES, SECTION_TEMPLATES, duplicateSection, insertSe
 import { PageSettingsTab } from './PageSettingsTab';
 import { PageDesignTab } from './PageDesignTab';
 import { PagePerformance } from './PagePerformance';
+import { SectionRewrite } from './SectionRewrite';
 
 type Tab = 'builder' | 'templates' | 'design' | 'ab' | 'settings' | 'performance';
 const TABS: { key: Exclude<Tab, 'performance'>; label: string; icon: React.ReactNode }[] = [
@@ -597,6 +598,7 @@ function ToolPanel({ api, selectedId, setSelectedId, setDoc, issues }: { api: Pa
               </p>
             ))}
             <SectionEditor section={section} doc={doc} detail={api.detail} patch={patch} canEdit={api.canEdit} />
+            <SectionRewrite api={api} section={section} />
           </div>
         ) : (
           <p className="muted">Wähle auf der Leinwand oder in der Abschnittsliste einen Abschnitt aus.</p>

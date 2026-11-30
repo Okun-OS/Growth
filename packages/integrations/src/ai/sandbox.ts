@@ -188,6 +188,11 @@ const str = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim()
 
 /** Deterministische, klar markierte Platzhalter-Entwürfe je Schema. */
 const SANDBOX_JSON: Record<string, (input: Record<string, unknown>) => unknown> = {
+  /** L24: ohne Sprachmodell keine echte Umformulierung – Texte bleiben inhaltlich gleich und sind markiert. */
+  page_section_rewrite: (i) => ({
+    texts: (Array.isArray(i.texts) ? (i.texts as { path: string; text: string }[]) : []).map((t) => ({ path: t.path, text: t.text.startsWith('[Testmodus]') ? t.text : `[Testmodus] ${t.text}` })),
+    note: 'Testmodus – ohne verbundenes Sprachmodell wird nicht umformuliert; die Texte sind nur markiert.',
+  }),
   campaign_strategy: (i) => {
     const offer = str(i.offer, 'dein Angebot');
     const audience = str(i.audience, 'deine Zielgruppe');

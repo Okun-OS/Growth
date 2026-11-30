@@ -25,7 +25,7 @@ import {
   type PageDocument,
   type Tx,
 } from '@okun/db';
-import { PAGE_ICONS, PLATFORMS, defaultPageDocument, newSection, pageAssetIds, pageFormIds, pageSlugify, validatePage, type PageCheckContext, type PageSection, type Platform } from '@okun/shared';
+import { PAGE_ICONS, PLATFORMS, REWRITABLE_SECTION_KINDS, SECTION_LABEL, applyRewrite, defaultPageDocument, newSection, pageAssetIds, pageFormIds, pageSlugify, rewritableTexts, validatePage, type PageCheckContext, type PageSection, type Platform } from '@okun/shared';
 import { defineAction } from '../actions/framework.js';
 import { AppError, conflict, notFound, precondition } from '../errors.js';
 import type { CoreDeps } from '../deps.js';
@@ -434,6 +434,95 @@ export const generatePage = defineAction({
   },
 });
 
+// ---------------------------------------------------------------- KI-Bearbeitung einzelner Abschnitte (L24)
+
+const rewriteResultSchema = z.object({
+  texts: z.array(z.object({ path: z.string().max(60), text: z.string().max(4000) })).max(60),
+  note: z.string().max(500).default(''),
+});
+
+export const rewriteSection = defineAction({
+  name: 'page.rewriteSection',
+  title: 'Abschnitt mit KI umformulieren',
+  description:
+    'Formuliert die Texte eines Abschnitts (oder ausgewählte Texte daraus) nach einer Vorgabe um und liefert einen Vorschlag mit alt/neu je Feld. Ändert nichts – übernommen wird erst nach Prüfung. Keine neuen Fakten, Zahlen, Garantien oder Kundenstimmen.',
+  input: z.object({ pageId: z.uuid(), sectionId: z.string().min(1).max(64), instruction: z.string().trim().min(3).max(500), paths: z.array(z.string().max(60)).max(60).optional() }),
+  permission: 'campaign:write',
+  effect: 'cost',
+  aiExposed: true,
+  async handler(ctx, input) {
+    const p = await loadPage(ctx.tx, input.pageId);
+    const section = p.draft.sections.find((s) => s.id === input.sectionId);
+    if (!section) throw notFound('Abschnitt');
+    if (!REWRITABLE_SECTION_KINDS.includes(section.kind)) throw precondition(section.kind === 'testimonials' ? 'Kundenstimmen sind echte Zitate und werden nicht von der KI umformuliert.' : `Der Abschnitt „${SECTION_LABEL[section.kind]}“ enthält keine umformulierbaren Texte.`);
+    let texts = rewritableTexts(section);
+    if (input.paths?.length) {
+      const unknown = input.paths.filter((x) => !texts.some((t) => t.path === x));
+      if (unknown.length) throw new AppError('validation', 'Mindestens ein gewähltes Feld gehört nicht zu diesem Abschnitt.', { fields: { paths: unknown.join(', ') } });
+      texts = texts.filter((t) => input.paths!.includes(t.path));
+    }
+    if (!texts.length) throw precondition('Der Abschnitt enthält noch keine Texte zum Umformulieren.');
+    const [c] = await ctx.tx.select({ name: campaigns.name, offerId: campaigns.offerId }).from(campaigns).where(eq(campaigns.id, p.campaignId));
+    const [offer] = c?.offerId ? await ctx.tx.select({ name: offers.name }).from(offers).where(eq(offers.id, c.offerId)) : [];
+    const res = await aiJson<z.infer<typeof rewriteResultSchema>>(ctx.deps, { tenantId: ctx.tenantId, campaignId: p.campaignId, actionName: 'page.rewriteSection' }, 'copy', {
+      schemaName: 'page_section_rewrite',
+      schema: z.toJSONSchema(rewriteResultSchema, { target: 'draft-7' }) as Record<string, unknown>,
+      system: await roleSystemPrompt(
+        ctx.tx,
+        'creative',
+        'Du überarbeitest Texte einer Landingpage (Deutsch, Du-Ansprache). Formuliere ausschließlich die übergebenen Texte um und gib für jeden Pfad genau einen Text zurück. Erfinde keine Fakten, Zahlen, Kundenstimmen, Auszeichnungen oder Garantien und lass vorhandene Angaben nicht weg, die für das Angebot wesentlich sind. Halte die Länge ungefähr bei, außer die Vorgabe verlangt etwas anderes.',
+      ),
+      instructions: `Vorgabe des Nutzers für den Abschnitt „${SECTION_LABEL[section.kind]}“: ${input.instruction}`,
+      input: { pageType: p.pageType, section: SECTION_LABEL[section.kind], offer: offer?.name ?? null, texts: texts.map((t) => ({ path: t.path, label: t.label, text: t.text })) },
+      maxTokens: 2500,
+    });
+    const out = rewriteResultSchema.parse(res.data);
+    const changes = texts
+      .map((t) => {
+        const next = out.texts.find((x) => x.path === t.path)?.text?.trim();
+        return next && next !== t.text ? { path: t.path, label: t.label, before: t.text, after: next.slice(0, Math.max(400, t.text.length * 3)) } : null;
+      })
+      .filter((x): x is { path: string; label: string; before: string; after: string } => Boolean(x));
+    return {
+      data: { pageId: p.id, sectionId: section.id, sectionLabel: SECTION_LABEL[section.kind], baseRevision: p.revision, changes, note: out.note, isSandbox: res.isSandbox },
+      summary: changes.length ? `${changes.length} Textvorschlag/-vorschläge für „${SECTION_LABEL[section.kind]}“${res.isSandbox ? ' (Testmodus – nicht umformuliert, nur markiert)' : ''} – bitte prüfen und übernehmen` : 'Keine Änderungsvorschläge',
+      object: { type: 'landing_page', id: p.id, linkPath: `/campaigns/${p.campaignId}/pages/${p.id}` },
+    };
+  },
+});
+
+export const applySectionRewrite = defineAction({
+  name: 'page.applySectionRewrite',
+  title: 'KI-Vorschlag für Abschnitt übernehmen',
+  description: 'Übernimmt geprüfte Texte in genau einen Abschnitt des Entwurfs; der vorherige Stand wird als Version gesichert. Andere Abschnitte und Felder bleiben unverändert.',
+  input: z.object({ pageId: z.uuid(), sectionId: z.string().min(1).max(64), baseRevision: z.number().int().positive(), changes: z.array(z.object({ path: z.string().max(60), text: z.string().trim().min(1).max(4000) })).min(1).max(60) }),
+  permission: 'campaign:write',
+  effect: 'internal',
+  aiExposed: false,
+  async handler(ctx, input) {
+    const p = await loadPage(ctx.tx, input.pageId);
+    if (p.revision !== input.baseRevision) throw conflict('Die Seite wurde inzwischen geändert. Bitte den Vorschlag neu erstellen.');
+    const idx = p.draft.sections.findIndex((s) => s.id === input.sectionId);
+    if (idx < 0) throw notFound('Abschnitt');
+    const section = p.draft.sections[idx]!;
+    let next: PageSection;
+    try {
+      next = applyRewrite(section, input.changes);
+    } catch (err) {
+      throw new AppError('validation', err instanceof Error ? err.message : 'Ungültiges Feld.');
+    }
+    await snapshot(ctx.tx, ctx.tenantId, p, `Sicherung vor KI-Bearbeitung „${SECTION_LABEL[section.kind]}“`, ctx.actor.userId);
+    const doc = structuredClone(p.draft);
+    doc.sections[idx] = next;
+    await ctx.tx.update(landingPages).set({ draft: doc, revision: p.revision + 1, updatedAt: new Date() }).where(eq(landingPages.id, p.id));
+    return {
+      data: { pageId: p.id, revision: p.revision + 1 },
+      summary: `${input.changes.length} Text(e) in „${SECTION_LABEL[section.kind]}“ übernommen – vorheriger Stand als Version gesichert`,
+      object: { type: 'landing_page', id: p.id, linkPath: `/campaigns/${p.campaignId}/pages/${p.id}` },
+    };
+  },
+});
+
 // ---------------------------------------------------------------- Abfragen
 
 export async function pageStats(tx: Tx, pageIds: string[], since?: Date) {
@@ -591,4 +680,4 @@ export async function pagePreviewData(deps: CoreDeps, tx: Tx, pageId: string) {
   };
 }
 
-export const pageActions = [createPage, savePage, publishPage, unpublishPage, rollbackPage, restorePageVersion, duplicatePage, renamePage, archivePage, usePageAsDestination, generatePage];
+export const pageActions = [createPage, savePage, publishPage, unpublishPage, rollbackPage, restorePageVersion, duplicatePage, renamePage, archivePage, usePageAsDestination, generatePage, rewriteSection, applySectionRewrite];

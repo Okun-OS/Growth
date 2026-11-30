@@ -251,3 +251,70 @@ export function pageSlugify(input: string): string {
       .slice(0, 60) || 'seite'
   );
 }
+
+// ---------------------------------------------------------------- KI-Bearbeitung einzelner Abschnitte (L24)
+
+/** Abschnitte, deren Texte die KI umformulieren darf. Kundenstimmen (echte Zitate), Rechtstexte und Medien nie. */
+export const REWRITABLE_SECTION_KINDS: PageSectionKind[] = ['hero', 'benefits', 'process', 'faq', 'cta', 'form', 'text', 'booking', 'image', 'countdown'];
+
+const FIELD_LABEL: Record<string, string> = {
+  eyebrow: 'Dachzeile',
+  headline: 'Überschrift',
+  highlight: 'Hervorhebung',
+  subline: 'Unterzeile',
+  ctaLabel: 'Button-Text',
+  title: 'Titel',
+  subtitle: 'Untertitel',
+  text: 'Text',
+  body: 'Text',
+  caption: 'Bildunterschrift',
+};
+
+export interface RewritableText {
+  path: string;
+  label: string;
+  text: string;
+}
+
+/** Alle umformulierbaren Texte eines Abschnitts mit stabilem Pfad (z. B. „items.2.text“). */
+export function rewritableTexts(s: PageSection): RewritableText[] {
+  if (!REWRITABLE_SECTION_KINDS.includes(s.kind)) return [];
+  const p = s.props as Record<string, unknown>;
+  const out: RewritableText[] = [];
+  const add = (path: string, label: string, v: unknown) => {
+    if (typeof v === 'string' && v.trim()) out.push({ path, label, text: v });
+  };
+  for (const key of ['eyebrow', 'headline', 'highlight', 'subline', 'title', 'subtitle', 'text', 'body', 'caption']) add(key, FIELD_LABEL[key]!, p[key]);
+  if (Array.isArray(p.bullets)) (p.bullets as unknown[]).forEach((b, i) => add(`bullets.${i}`, `Stichpunkt ${i + 1}`, b));
+  if (s.kind === 'benefits' || s.kind === 'process') {
+    const list = (s.kind === 'benefits' ? s.props.items : s.props.steps) as { title: string; text: string }[];
+    const key = s.kind === 'benefits' ? 'items' : 'steps';
+    const noun = s.kind === 'benefits' ? 'Vorteil' : 'Schritt';
+    list.forEach((it, i) => {
+      add(`${key}.${i}.title`, `${noun} ${i + 1}: Titel`, it.title);
+      add(`${key}.${i}.text`, `${noun} ${i + 1}: Text`, it.text);
+    });
+  }
+  if (s.kind === 'faq') {
+    s.props.items.forEach((it, i) => {
+      add(`items.${i}.q`, `Frage ${i + 1}`, it.q);
+      add(`items.${i}.a`, `Antwort ${i + 1}`, it.a);
+    });
+  }
+  add('ctaLabel', FIELD_LABEL.ctaLabel!, p.ctaLabel);
+  return out;
+}
+
+/** Wendet Texte auf genau die angegebenen Pfade an (andere Felder und Abschnitte bleiben unverändert). */
+export function applyRewrite<S extends PageSection>(s: S, changes: { path: string; text: string }[]): S {
+  const allowed = new Set(rewritableTexts(s).map((t) => t.path));
+  const next = structuredClone(s);
+  for (const c of changes) {
+    if (!allowed.has(c.path)) throw new Error(`Feld „${c.path}“ ist in diesem Abschnitt nicht umformulierbar.`);
+    const parts = c.path.split('.');
+    let target: Record<string, unknown> | unknown[] = next.props as Record<string, unknown>;
+    for (let i = 0; i < parts.length - 1; i++) target = (target as Record<string, unknown>)[parts[i]!] as Record<string, unknown> | unknown[];
+    (target as Record<string, unknown>)[parts[parts.length - 1]!] = c.text;
+  }
+  return next;
+}

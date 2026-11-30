@@ -6439,3 +6439,25 @@ tr.is-changed td {
   border-radius: var(--radius-md);
   background: var(--surface-2);
 }
+
+/* KI-Bearbeitung von Landingpage-Abschnitten (L24) */
+.rewrite-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.rewrite-changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.rewrite-changes > li {
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}

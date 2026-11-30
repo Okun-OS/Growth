@@ -1186,10 +1186,10 @@
     },
     "L24": {
       "module": "KI-Bearbeitung",
-      "status": "offen",
-      "impl": "",
-      "tests": "",
-      "note": "Abschnittsweises Umformulieren folgt; ganzer Entwurf über page.generate mit Sicherung"
+      "status": "umgesetzt",
+      "impl": "page.rewriteSection (Vorschlag je Feld mit alt/neu, ganzer Abschnitt oder ausgewählte Texte, Vorgabe frei oder als Schnellwahl; Growth AI darf vorschlagen, nichts wird geändert) und page.applySectionRewrite (nur Menschen, nur Felder dieses Abschnitts, Konflikt bei geändertem Entwurf, Sicherung als Version); Kundenstimmen, Rechtstexte und Medien ausgenommen; ohne Sprachmodell gekennzeichneter Testmodus; pages/SectionRewrite.tsx",
+      "tests": "packages/core/test/pages.test.ts, packages/shared/test/page-rewrite.test.ts",
+      "note": ""
     },
     "L25-L26": {
       "module": "Formular & Kalender",

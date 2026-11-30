@@ -152,6 +152,47 @@ describe('KI-Entwurf, Versionen und Mandantentrennung (L13, L24, L27, L32, L40)'
     expect(await publishedPage(deps, t.tenantSlug, r.slug)).toBeNull();
   });
 
+  it('Abschnitt mit KI umformulieren: Vorschlag ändert nichts; Übernahme nur im Abschnitt mit Sicherung; Kundenstimmen ausgenommen', async () => {
+    const t = await setup();
+    const r = await readyPage(t);
+    const doc = structuredClone(r.doc);
+    const hero = doc.sections.find((s) => s.kind === 'hero')!;
+    const formSec = doc.sections.find((s) => s.kind === 'form')!;
+    doc.sections.push({ id: 'refs', kind: 'testimonials', props: { title: 'Stimmen', items: [{ quote: 'Sehr zuverlässig.', author: 'Petra K.', role: 'Inhaberin', source: 'E-Mail', confirmed: true }] } });
+    await t.run('page.save', { pageId: r.pageId, document: doc });
+    const before = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => pageDetail(deps, tx, r.pageId));
+    const heroBefore = before.page.draft.sections.find((s) => s.id === hero.id)!;
+
+    // Vorschlag (Growth AI darf vorschlagen) – im Testmodus nur markiert, keine Änderung am Entwurf
+    const prop = await t.run<{ baseRevision: number; isSandbox: boolean; changes: { path: string; before: string; after: string }[] }>('page.rewriteSection', { pageId: r.pageId, sectionId: hero.id, instruction: 'Kürzer und direkter' }, t.ai);
+    expect(prop.data.isSandbox).toBe(true);
+    expect(prop.summary).toMatch(/Testmodus/);
+    expect(prop.data.changes.length).toBeGreaterThan(0);
+    expect(prop.data.changes.every((c) => c.after === `[Testmodus] ${c.before}` && !c.before.startsWith('[Testmodus]'))).toBe(true);
+    let d = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => pageDetail(deps, tx, r.pageId));
+    expect(d.page.revision).toBe(before.page.revision);
+
+    // Nur ausgewählte Felder; unbekannte Felder abgewiesen; Kundenstimmen nicht umformulierbar
+    const one = await t.run<{ changes: { path: string }[] }>('page.rewriteSection', { pageId: r.pageId, sectionId: hero.id, instruction: 'Förmlicher', paths: ['headline'] });
+    expect(one.data.changes.map((c) => c.path)).toEqual(['headline']);
+    await expect(t.run('page.rewriteSection', { pageId: r.pageId, sectionId: hero.id, instruction: 'Kürzer', paths: ['cta.url'] })).rejects.toMatchObject({ code: 'validation' });
+    await expect(t.run('page.rewriteSection', { pageId: r.pageId, sectionId: 'refs', instruction: 'Kürzer' })).rejects.toThrow(/Kundenstimmen/);
+
+    // Übernahme nur durch Menschen, nur im Abschnitt, mit Versionssicherung
+    const change = [{ path: 'headline', text: 'Neue Überschrift für den Mittelstand' }];
+    await expect(t.run('page.applySectionRewrite', { pageId: r.pageId, sectionId: hero.id, baseRevision: prop.data.baseRevision, changes: change }, t.ai)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(t.run('page.applySectionRewrite', { pageId: r.pageId, sectionId: hero.id, baseRevision: prop.data.baseRevision, changes: [{ path: 'cta.type', text: 'link' }] })).rejects.toMatchObject({ code: 'validation' });
+    await t.run('page.applySectionRewrite', { pageId: r.pageId, sectionId: hero.id, baseRevision: prop.data.baseRevision, changes: change });
+    d = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => pageDetail(deps, tx, r.pageId));
+    const heroAfter = d.page.draft.sections.find((s) => s.id === hero.id)!;
+    expect(heroAfter.props).toEqual({ ...heroBefore.props, headline: 'Neue Überschrift für den Mittelstand' });
+    expect(d.page.draft.sections.find((s) => s.id === formSec.id)).toEqual(before.page.draft.sections.find((s) => s.id === formSec.id));
+    expect(d.page.draft.sections.find((s) => s.id === 'refs')).toEqual(before.page.draft.sections.find((s) => s.id === 'refs'));
+    expect(d.versions.some((v) => v.note === 'Sicherung vor KI-Bearbeitung „Hero“')).toBe(true);
+    // Veralteter Vorschlag → Konflikt
+    await expect(t.run('page.applySectionRewrite', { pageId: r.pageId, sectionId: hero.id, baseRevision: prop.data.baseRevision, changes: change })).rejects.toMatchObject({ code: 'conflict' });
+  });
+
   it('fremde Seiten und fremde Formulare sind nicht nutzbar', async () => {
     const a = await setup();
     const b = await setup();

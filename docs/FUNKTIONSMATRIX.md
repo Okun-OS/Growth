@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 358 · 🟡 teilweise: 110 · 🧪 Testadapter: 21 · ⬜ offen: 41 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 359 · 🟡 teilweise: 110 · 🧪 Testadapter: 21 · ⬜ offen: 40 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -19,7 +19,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Kampagnenplattform, Anzeigenmanager & Publishing (S. 34–35, 64–70) | 40 | ✅ umgesetzt: 13 · 🧪 Testadapter: 6 · ⬜ offen: 10 · ⛔ blockiert: 2 · 📄 dokumentiert: 1 · 🟡 teilweise: 8 |
 | Creative Studio (S. 36, 41–47) | 40 | ✅ umgesetzt: 19 · 🧪 Testadapter: 1 · 🟡 teilweise: 16 · ⬜ offen: 4 |
 | Leadformular- & Quiz-Builder (S. 37, 48–54) | 36 | ✅ umgesetzt: 24 · 🟡 teilweise: 12 |
-| KI-Landingpage-Builder (S. 38, 55–61) | 40 | 🟡 teilweise: 14 · ✅ umgesetzt: 23 · ⬜ offen: 3 |
+| KI-Landingpage-Builder (S. 38, 55–61) | 40 | 🟡 teilweise: 14 · ✅ umgesetzt: 24 · ⬜ offen: 2 |
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ✅ umgesetzt: 6 · 🟡 teilweise: 6 |
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 32 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 |
@@ -307,7 +307,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | L21 | Layout & Design | 58 | Visueller Editor | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageCanvas.tsx (sandboxed iframe), SectionEditor.tsx, model.ts | pages.test.ts (Renderer), visuelle Prüfung per Browser-Skript (nicht automatisiert) | Responsive Vorschau, geschützter Vorschau-Link, Abschnitte (Ziehen + Tasten), Elemente, Abschnittsvorlagen; Zuschnitt/Fokuspunkt folgen |
 | L22 | Elemente & Interaktion | 58 | Visueller Editor | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageCanvas.tsx (sandboxed iframe), SectionEditor.tsx, model.ts | pages.test.ts (Renderer), visuelle Prüfung per Browser-Skript (nicht automatisiert) | Responsive Vorschau, geschützter Vorschau-Link, Abschnitte (Ziehen + Tasten), Elemente, Abschnittsvorlagen; Zuschnitt/Fokuspunkt folgen |
 | L23 | Abschnittsvorlagen | 58 | Visueller Editor | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageCanvas.tsx (sandboxed iframe), SectionEditor.tsx, model.ts | pages.test.ts (Renderer), visuelle Prüfung per Browser-Skript (nicht automatisiert) | Responsive Vorschau, geschützter Vorschau-Link, Abschnitte (Ziehen + Tasten), Elemente, Abschnittsvorlagen; Zuschnitt/Fokuspunkt folgen |
-| L24 | KI-Bearbeitung | 58 | KI-Bearbeitung | ⬜ offen |  |  | Abschnittsweises Umformulieren folgt; ganzer Entwurf über page.generate mit Sicherung |
+| L24 | KI-Bearbeitung | 58 | KI-Bearbeitung | ✅ umgesetzt | page.rewriteSection (Vorschlag je Feld mit alt/neu, ganzer Abschnitt oder ausgewählte Texte, Vorgabe frei oder als Schnellwahl; Growth AI darf vorschlagen, nichts wird geändert) und page.applySectionRewrite (nur Menschen, nur Felder dieses Abschnitts, Konflikt bei geändertem Entwurf, Sicherung als Version); Kundenstimmen, Rechtstexte und Medien ausgenommen; ohne Sprachmodell gekennzeichneter Testmodus; pages/SectionRewrite.tsx | packages/core/test/pages.test.ts, packages/shared/test/page-rewrite.test.ts |  |
 | L25 | Formular & Quiz | 59 | Formular & Kalender | 🟡 teilweise | Formular-Abschnitt (Einbettung veröffentlichter Webformulare), Lead mit Seite/Version | pages.test.ts | Terminbuchung nur mit verbundenem Kalender (noch keine Live-Kalenderadapter) |
 | L26 | Kalender & Abschluss | 59 | Formular & Kalender | 🟡 teilweise | Formular-Abschnitt (Einbettung veröffentlichter Webformulare), Lead mit Seite/Version | pages.test.ts | Terminbuchung nur mit verbundenem Kalender (noch keine Live-Kalenderadapter) |
 | L27 | Autosave & Undo/Redo | 59 | Speichern & Veröffentlichen | ✅ umgesetzt | useDraftEditor.ts, page.save/publish/restoreVersion/rollback, validatePage | pages.test.ts | Autosave, Undo/Redo, Konflikterkennung, Startprüfung mit Blockern, Veröffentlichung getrennt von Ads |
