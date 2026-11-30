@@ -62,6 +62,7 @@ const CompanyProfilePage = lazy(() => import('../pages/company/CompanyProfilePag
 const IntegrationsCenterPage = lazy(() => import('../pages/integrations/IntegrationsCenterPage'));
 const BillingConfirmPage = lazy(() => import('../pages/settings/BillingConfirmPage'));
 const AccessGatePage = lazy(() => import('../pages/onboarding/AccessGatePage'));
+const PublicHomePage = lazy(() => import('../pages/PublicHomePage'));
 const InviteAcceptPage = lazy(() => import('../pages/auth/InviteAcceptPage'));
 const DevMailPage = lazy(() => import('../pages/DevMailPage'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
@@ -128,7 +129,14 @@ function RequireSession({ children }: { children: ReactNode }) {
 function Root() {
   const { loading, session } = useSession();
   if (loading) return <Splash />;
-  if (!session) return <Navigate to="/login" replace />;
+  // Nicht angemeldet: Startseite (Platzhalter bis zur Website von OKUN) mit Anmeldung und Registrierung
+  if (!session) {
+    return (
+      <Suspense fallback={<Splash />}>
+        <PublicHomePage />
+      </Suspense>
+    );
+  }
   return <Navigate to="/overview" replace />;
 }
 
