@@ -209,10 +209,20 @@ verfügbar, und Zugriffe auf das Projekt klein halten.
 
 ### Hauptdomain ohne Subdomain (`deinedomain.de`) bei Squarespace
 
-Railway vergibt kein festes IP-Ziel, sondern nur ein CNAME-Ziel (`….up.railway.app`). Auf der Hauptdomain ist ein
-CNAME im DNS nicht erlaubt; Anbieter wie Cloudflare lösen das mit „CNAME-Flattening“. Squarespace-DNS bietet das nicht.
-Lösung: Die Domain bleibt bei Squarespace registriert, nur die DNS-Verwaltung zieht (kostenlos) zu Cloudflare – passend
-zum Konzept, das Cloudflare ohnehin für Domains und spätere Kundendomains vorsieht.
+Railway vergibt laut eigener Doku keine feste IP-Adresse (also kein `A`-Eintrag möglich), sondern nur ein CNAME-Ziel
+(`….up.railway.app`) plus einen TXT-Eintrag zur Bestätigung – beide sind Pflicht. Auf der Hauptdomain unterstützt Railway
+nur „CNAME-Flattening“ oder dynamische `ALIAS`-Einträge und führt Squarespace als Anbieter ohne diese Möglichkeit.
+(Anbieter wie Vercel oder Netlify funktionieren mit Squarespace-DNS, weil sie eine feste IP für einen `A`-Eintrag
+vergeben – Railway nicht.)
+
+**Zuerst probieren:** Die Squarespace-Hilfe nennt inzwischen `ALIAS` als Eintragstyp. Bietet der DNS-Editor für den
+Host `@` den Typ `ALIAS` an: `ALIAS` `@` → Railway-Ziel anlegen, dazu den TXT-Eintrag von Railway. Zeigt Railway die
+Domain danach als verifiziert (Squarespace-Einträge haben 4 Stunden TTL, Änderungen brauchen bis zu 48 Stunden), ist
+nichts weiter nötig. Keinen `A`-Eintrag mit einer Railway-IP anlegen – diese Adressen sind nicht fest.
+
+**Sonst:** Die Domain bleibt bei Squarespace registriert, nur die DNS-Verwaltung zieht (kostenlos) zu Cloudflare – der
+Weg, den Railway selbst empfiehlt, und passend zum Konzept, das Cloudflare ohnehin für Domains und spätere
+Kundendomains vorsieht.
 
 1. Cloudflare-Konto (Free) → *Add a domain* → Domain eintragen. Cloudflare übernimmt die bestehenden Einträge –
    prüfen, dass E-Mail-Einträge (MX, SPF/DKIM als TXT) vollständig da sind.
