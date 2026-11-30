@@ -1,0 +1,1 @@
+ALTER TABLE "creative_generation_jobs" ADD COLUMN "result_version_ids" jsonb DEFAULT '[]'::jsonb NOT NULL;

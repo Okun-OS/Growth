@@ -49,3 +49,16 @@ test('Kundenbereich auf dem Smartphone', async ({ page, context }) => {
   await panel.getByRole('button', { name: 'Notizen & Dateien' }).click();
   await expect(panel.getByRole('button', { name: 'Datei anhängen' })).toBeVisible();
 });
+
+test('Creative Studio auf dem Smartphone: Verlauf und Eingabe bedienbar, kein Überlaufen', async ({ page, context }) => {
+  await createAccount(context, { company: 'Mobil Creative GmbH' });
+  const offer = await action<{ id: string }>(context, 'offer.create', { name: 'Fensterreinigung', description: 'Regelmäßige Fensterreinigung für Büros.', activate: true });
+  const c = await action<{ campaignId: string }>(context, 'campaign.createDraft', { name: 'Fenster-Kampagne', goalType: 'leads' });
+  await action(context, 'campaign.updateDraft', { campaignId: c.data.campaignId, offerId: offer.data.id, platforms: ['meta'] });
+  await action(context, 'creative.generate', { campaignId: c.data.campaignId, prompt: 'Saubere Glasfassade im Abendlicht', variants: 2, format: '4:5' });
+  await page.goto(`/campaigns/${c.data.campaignId}/creatives`);
+  await expect(page.locator('.studio-msg--ai').getByText('Fertig')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: /Creatives? erstellen/ })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await noHorizontalOverflow(page);
+});

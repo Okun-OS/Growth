@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 362 · 🟡 teilweise: 118 · 🧪 Testadapter: 16 · ⬜ offen: 36 · 📄 dokumentiert: 3 · ⛔ blockiert: 12
+547 Funktions-IDs erkannt. ✅ umgesetzt: 363 · 🟡 teilweise: 118 · 🧪 Testadapter: 15 · ⬜ offen: 36 · 📄 dokumentiert: 3 · ⛔ blockiert: 12
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -17,7 +17,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Kampagnen-Workspace (S. 23–27) | 30 | ✅ umgesetzt: 27 · 🟡 teilweise: 3 |
 | Kampagnenerstellung (S. 28–33) | 24 | ✅ umgesetzt: 18 · 🧪 Testadapter: 2 · 🟡 teilweise: 4 |
 | Kampagnenplattform, Anzeigenmanager & Publishing (S. 34–35, 64–70) | 40 | ✅ umgesetzt: 13 · 🟡 teilweise: 14 · ⬜ offen: 10 · 🧪 Testadapter: 1 · 📄 dokumentiert: 1 · ⛔ blockiert: 1 |
-| Creative Studio (S. 36, 41–47) | 40 | ✅ umgesetzt: 19 · 🧪 Testadapter: 1 · 🟡 teilweise: 16 · ⬜ offen: 4 |
+| Creative Studio (S. 36, 41–47) | 40 | ✅ umgesetzt: 20 · 🟡 teilweise: 16 · ⬜ offen: 4 |
 | Leadformular- & Quiz-Builder (S. 37, 48–54) | 36 | ✅ umgesetzt: 24 · 🟡 teilweise: 12 |
 | KI-Landingpage-Builder (S. 38, 55–61) | 40 | 🟡 teilweise: 14 · ✅ umgesetzt: 24 · ⬜ offen: 2 |
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ✅ umgesetzt: 6 · 🟡 teilweise: 6 |
@@ -132,10 +132,10 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | E06 | Werbekonten verbinden | 29 | Kampagnenerstellung | ✅ umgesetzt | apps/web/src/pages/campaigns/CampaignSetupPage.tsx, campaign.createDraft/updateDraft | core-chain.test.ts, e2e/campaign.spec.ts | Autosave mit Revision, Konfliktanzeige, Speichern beim Verlassen |
 | E07 | Budget, Verteilung und Laufzeit | 29 | Kampagnenerstellung | ✅ umgesetzt | apps/web/src/pages/campaigns/CampaignSetupPage.tsx, campaign.createDraft/updateDraft | core-chain.test.ts, e2e/campaign.spec.ts | Autosave mit Revision, Konfliktanzeige, Speichern beim Verlassen |
 | E08 | Automatische Speicherung | 29 | Kampagnenerstellung | ✅ umgesetzt | apps/web/src/pages/campaigns/CampaignSetupPage.tsx, campaign.createDraft/updateDraft | core-chain.test.ts, e2e/campaign.spec.ts | Autosave mit Revision, Konfliktanzeige, Speichern beim Verlassen |
-| E09 | Strategie generieren | 30 | Strategie & Creatives | ✅ umgesetzt | generateStrategy/acceptStrategy, Creative Studio | core-chain.test.ts, creatives.test.ts | Ohne LLM-Zugang gekennzeichnete Testmodus-Entwürfe |
-| E10 | Strategie bearbeiten | 30 | Strategie & Creatives | ✅ umgesetzt | generateStrategy/acceptStrategy, Creative Studio | core-chain.test.ts, creatives.test.ts | Ohne LLM-Zugang gekennzeichnete Testmodus-Entwürfe |
-| E11 | Creatives und Werbetexte erstellen | 30 | Strategie & Creatives | ✅ umgesetzt | generateStrategy/acceptStrategy, Creative Studio | core-chain.test.ts, creatives.test.ts | Ohne LLM-Zugang gekennzeichnete Testmodus-Entwürfe |
-| E12 | Creative prüfen und auswählen | 30 | Strategie & Creatives | ✅ umgesetzt | generateStrategy/acceptStrategy, Creative Studio | core-chain.test.ts, creatives.test.ts | Ohne LLM-Zugang gekennzeichnete Testmodus-Entwürfe |
+| E09 | Strategie generieren | 30 | Strategie & Creatives | ✅ umgesetzt | generateStrategy/acceptStrategy, Creative Studio | core-chain.test.ts, creatives.test.ts | Ohne LLM-Zugang gekennzeichnete Testmodus-Entwürfe · Strategie enthält Creative-Ideen (Motiv, Headline, Unterzeile, Button, Aufbau, Formate) |
+| E10 | Strategie bearbeiten | 30 | Strategie & Creatives | ✅ umgesetzt | generateStrategy/acceptStrategy, Creative Studio | core-chain.test.ts, creatives.test.ts | Ohne LLM-Zugang gekennzeichnete Testmodus-Entwürfe · Strategie enthält Creative-Ideen (Motiv, Headline, Unterzeile, Button, Aufbau, Formate) |
+| E11 | Creatives und Werbetexte erstellen | 30 | Strategie & Creatives | ✅ umgesetzt | generateStrategy/acceptStrategy, Creative Studio | core-chain.test.ts, creatives.test.ts | Ohne LLM-Zugang gekennzeichnete Testmodus-Entwürfe · Strategie enthält Creative-Ideen (Motiv, Headline, Unterzeile, Button, Aufbau, Formate) |
+| E12 | Creative prüfen und auswählen | 30 | Strategie & Creatives | ✅ umgesetzt | generateStrategy/acceptStrategy, Creative Studio | core-chain.test.ts, creatives.test.ts | Ohne LLM-Zugang gekennzeichnete Testmodus-Entwürfe · Strategie enthält Creative-Ideen (Motiv, Headline, Unterzeile, Button, Aufbau, Formate) |
 | E13 | Conversion-Ort und Tracking | 31 | Leadprozess & Automatisierung | ✅ umgesetzt | CampaignSetupPage LeadProcessStep | — | CRM-Auswahl je Kampagne folgt; Setter nur mit Opt-in |
 | E14 | CRM und Lead-Zuordnung | 31 | Leadprozess & Automatisierung | ✅ umgesetzt | CampaignSetupPage LeadProcessStep | — | CRM-Auswahl je Kampagne folgt; Setter nur mit Opt-in |
 | E15 | WhatsApp-Setter optional | 31 | Leadprozess & Automatisierung | ✅ umgesetzt | CampaignSetupPage LeadProcessStep | — | CRM-Auswahl je Kampagne folgt; Setter nur mit Opt-in |
@@ -198,8 +198,8 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 | ID | Funktion | Seite(n) | Modul | Status | Umsetzung | Tests | Hinweis |
 |---|---|---|---|---|---|---|---|
-| S01 | Creative Brief | 36 | Creative Brief | ✅ umgesetzt | creatives.ts generateCreatives | creatives.test.ts | Aus Strategie/Angebot/Marke vorbelegt |
-| S02 | Generierung | 36 | Generierung | 🧪 Testadapter | creatives.ts + ai/openai.ts Images | creatives.test.ts | Ohne OpenAI-Zugang gekennzeichnete Testbilder |
+| S01 | Creative Brief | 36 | Creative Brief | ✅ umgesetzt | creatives.ts generateCreatives | creatives.test.ts | Aus Strategie, Angebot und Marke vorbelegt; Creative-Ideen der Strategie (Motiv, Texte im Bild, Aufbau) auswählbar |
+| S02 | Generierung | 36 | Generierung | ✅ umgesetzt | creatives.ts (buildAdImagePrompt, runCreativeGeneration) + ai/openai.ts Images: fertiges Werbemotiv mit exakten Texten und Logo als Bildvorlage oder Motiv mit Textebenen; exakte Werbeformate mit Rückfall auf Standardgrößen | creatives.test.ts, openai-images.test.ts, e2e/creative-studio.spec.ts | Ohne OpenAI-Zugang gekennzeichnete Testbilder; Bildqualität live durch OKUN zu prüfen (Schreibweise im Bild bleibt Prüfhinweis) |
 | S03 | Editor und Varianten | 36 | Editor & Qualität | 🟡 teilweise | CreativeEditor: Ebenen, Versionen, Ausschnitt/Zoom (Cropping) des Motivs, sichere Bereiche, Formatvarianten; Prüfhinweise (Aussagen, Branding, Auflösung, Rechte, Kontrast, Layout, sichere Bereiche) | creatives.test.ts | Automatische Rechtschreibprüfung offen (kein Dienst angebunden) |
 | S04 | Qualität und Freigabe | 36 | Editor & Qualität | 🟡 teilweise | CreativeEditor: Ebenen, Versionen, Ausschnitt/Zoom (Cropping) des Motivs, sichere Bereiche, Formatvarianten; Prüfhinweise (Aussagen, Branding, Auflösung, Rechte, Kontrast, Layout, sichere Bereiche) | creatives.test.ts | Automatische Rechtschreibprüfung offen (kein Dienst angebunden) |
 | S05 | Zurück-Navigation | 42 | Navigation & Bibliothek | ✅ umgesetzt | CreativesTab | visuelle Prüfung per Browser-Skript (nicht automatisiert) |  |
@@ -209,9 +209,9 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | S09 | Varianten & Tests | 42 | Varianten & Tests | 🟡 teilweise | VariantsView | creatives.test.ts | Plattformtests offen |
 | S10 | Brand & Assets | 42 | Brand & Assets | ✅ umgesetzt | BrandView, BrandSettings | — |  |
 | S11 | Performance | 42 | Performance | 🟡 teilweise | Leerzustand ohne Messdaten | — | Keine geschätzten Werte |
-| S12 | KI-Vorschläge | 43 | KI-Vorschläge | ✅ umgesetzt | Konzepte je Werbeansatz | creatives.test.ts | LLM-Qualität erst mit Zugang |
-| S13 | Eigene Idee und Sprache | 43 | Eigene Idee & Sprache | 🟡 teilweise | Freitext-Prompt | — | Spracheingabe im Studio offen |
-| S14 | Upload | 43 | Upload | ✅ umgesetzt | creative.createFromUpload, Asset-Prüfung | — | Zweckauswahl Hintergrund/Vorlage offen |
+| S12 | KI-Vorschläge | 43 | KI-Vorschläge | ✅ umgesetzt | Konzepte je Werbeansatz oder je Creative-Idee der Strategie (Konzept 1 übernimmt die Idee wörtlich) | creatives.test.ts | LLM-Qualität erst mit Zugang |
+| S13 | Eigene Idee und Sprache | 43 | Eigene Idee & Sprache | 🟡 teilweise | Freie Eingabe wie im Bild-Chat (CreativeChat): Beschreibung, Logo, Marke, Creative-Idee und eigene Vorlagenbilder; Verlauf je Anfrage; Anpassen per Anweisung als neue Version (creative.refine) | creatives.test.ts, e2e/creative-studio.spec.ts | Spracheingabe im Studio offen |
+| S14 | Upload | 43 | Upload | ✅ umgesetzt | creative.createFromUpload, Asset-Prüfung | — | Vorlagenbilder (Produktfotos, Stil) im Studio anhängbar |
 | S15 | Creative-Typ | 43 | Creative-Typ | 🟡 teilweise | Bild | — | Video/Karussell offen |
 | S16 | Format | 43 | Format & Anzahl | ✅ umgesetzt | GeneratePanel | creatives.test.ts |  |
 | S17 | Variantenanzahl | 43 | Format & Anzahl | ✅ umgesetzt | GeneratePanel | creatives.test.ts |  |

@@ -141,6 +141,20 @@
       "when": 1796069169462,
       "tag": "0019_product_tour",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796075189048,
+      "tag": "0020_creative_generation",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796075837351,
+      "tag": "0021_generation_results",
+      "breakpoints": true
     }
   ]
 }

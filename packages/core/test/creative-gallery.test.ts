@@ -37,7 +37,8 @@ async function drain(tenantId: string) {
 describe('Creative-Galerie: Export und Entwürfe löschen (S21, S22, S33)', () => {
   it('Export: Motive als Bilder, Werbetexte separat; nur eigene Creatives', async () => {
     const t = await setup();
-    await t.run('creative.generate', { campaignId: t.campaignId, variants: 2 });
+    await t.run('creative.generate', { campaignId: t.campaignId, variants: 1, mode: 'layers' });
+    await t.run('creative.generate', { campaignId: t.campaignId, variants: 1, mode: 'complete' });
     await drain(t.tenantId);
     const list = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creatives).where(eq(creatives.campaignId, t.campaignId)));
     expect(list).toHaveLength(2);
@@ -56,6 +57,9 @@ describe('Creative-Galerie: Export und Entwürfe löschen (S21, S22, S33)', () =
     for (const c of list) expect(csv).toContain(`"${c.name}"`);
     expect(csv).toContain('Grundbild ohne Textebenen');
     expect(csv).toMatch(/Überschrift: /);
+    // Fertiges KI-Werbemotiv: Texte stehen im Bild und werden als solche ausgewiesen
+    expect(csv).toContain('fertiges KI-Werbemotiv (Text und Logo im Bild)');
+    expect(csv).toMatch(/Überschrift: [^|"]+ \(im Bild\)/);
     // Testmodus-Motive sind SVG-Platzhalter: Endung aus dem Dateityp, Inhalt unverändert, im CSV als Testbild markiert
     const imgName = names.find((n) => n.startsWith('motive/'))!;
     expect(imgName).toMatch(/\.svg$/);

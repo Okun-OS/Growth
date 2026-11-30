@@ -68,15 +68,24 @@ export interface ChatProvider {
   json<T>(req: AiJsonRequest): Promise<{ data: T; usage: AiUsage; model: string }>;
 }
 
+/** Standardgrößen aller GPT-Bildmodelle */
+export type StandardImageSize = '1024x1024' | '1024x1536' | '1536x1024';
+
 export interface ImageRequest {
   model: string;
   prompt: string;
-  size: '1024x1024' | '1024x1536' | '1536x1024' | 'auto';
+  /** Standardgröße oder exakte Auflösung „BREITExHÖHE“ (Vielfache von 16, sofern das Modell freie Größen unterstützt) */
+  size: StandardImageSize | `${number}x${number}` | 'auto';
+  /** Standardgröße, falls das Modell die exakte Auflösung ablehnt */
+  fallbackSize?: StandardImageSize;
   quality: 'low' | 'medium' | 'high';
   count: number;
+  /** Vorlagen (z. B. Logo, Produktfotos) – werden als Bildeingaben mitgegeben */
   referenceImages?: { data: Buffer; mimeType: string }[];
-  /** Für Bearbeitung: Basisbild und optionale Maske */
+  /** Für Bearbeitung: Basisbild (wird als erstes Bild übergeben) */
   baseImage?: { data: Buffer; mimeType: string };
+  /** Kurzer Text für Testbilder im Testmodus (z. B. die Headline) */
+  previewText?: string;
 }
 
 export interface ImageResult {

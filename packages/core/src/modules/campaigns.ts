@@ -8,6 +8,7 @@ import { z } from 'zod';
 import {
   ads,
   automationPolicies,
+  brandProfiles,
   campaignPlatforms,
   campaignStrategies,
   campaignTasks,
@@ -482,12 +483,26 @@ export const deleteCampaignDraft = defineAction({
 
 // ---------------------------------------------------------------- Strategie (E09, E10)
 
+/** Creative-Idee: Motiv, Texte im Bild und Aufbau – Grundlage für das Creative Studio */
+export const creativeIdeaSchema = z.object({
+  title: z.string().max(80).describe('Kurzer Name der Idee, z. B. „Feierabend statt Papierkram“'),
+  angle: z.string().max(120).describe('Werbeansatz bzw. Botschaft, auf die sich die Idee bezieht'),
+  visual: z.string().max(600).describe('Was auf dem Bild zu sehen ist: Motiv, Personen, Situation, Umgebung, Stimmung, Bildstil'),
+  headline: z.string().max(80).describe('Überschrift im Bild, höchstens 40 Zeichen'),
+  subline: z.string().max(160).describe('Unterzeile im Bild, höchstens 90 Zeichen; leer, wenn nicht nötig'),
+  cta: z.string().max(30).describe('Button-Text im Bild, höchstens 20 Zeichen'),
+  layout: z.string().max(400).describe('Aufbau: wo Headline, Unterzeile, Motiv, Logo und Button stehen'),
+  formats: z.array(z.enum(['1:1', '4:5', '9:16', '16:9', '1.91:1'])).max(5),
+  platforms: z.array(z.enum(PLATFORMS)).max(2),
+});
+
 export const strategySchema = z.object({
   positioning: z.string().max(1500),
   messages: z
     .array(z.object({ angle: z.string().max(120), headline: z.string().max(200), text: z.string().max(800), platforms: z.array(z.enum(PLATFORMS)).max(2) }))
     .min(1)
     .max(8),
+  creativeIdeas: z.array(creativeIdeaSchema).max(6).default([]),
   channelMix: z.array(z.object({ platform: z.enum(PLATFORMS), share: z.number().min(0).max(100), rationale: z.string().max(500) })).max(2),
   testPlan: z.array(z.object({ hypothesis: z.string().max(500), variants: z.number().int().min(1).max(10), kpi: z.string().max(120) })).max(6),
   kpis: z.array(z.object({ name: z.string().max(120), target: z.string().max(120).nullable() })).max(10),
@@ -502,7 +517,11 @@ const STRATEGY_SYSTEM = `Du bist der Strategie-Assistent von OKUN Growth für Pe
 Regeln: Keine erfundenen Zahlen, Referenzen, Kundenzahlen, Garantien oder Prognosen. Unbekannte Zielwerte bleiben null.
 Native Meta-Leadformulare nicht pauschal für Google voraussetzen. Für Google sind nur google_lead_form, external_website, okun_landing_page oder okun_form zulässig;
 für Meta meta_instant_form, external_website, okun_landing_page oder okun_form. Empfiehl native Formulare, wenn die Reibung voraussichtlich geringer ist,
-und benenne Gründe, Risiken und Unsicherheit. Sprache: Deutsch, Du-Ansprache gegenüber dem Kunden.`;
+und benenne Gründe, Risiken und Unsicherheit.
+Creative-Ideen: Leite aus den Botschaften 3 bis 5 konkrete Ideen für Bild-Werbemittel ab. Je Idee: was auf dem Bild zu sehen ist (konkretes Motiv statt
+Stockfoto-Floskeln), Headline im Bild (max. 40 Zeichen), Unterzeile (max. 90 Zeichen, optional), Button-Text (max. 20 Zeichen) und der Aufbau
+(Anordnung von Headline, Motiv, Logo und Button) sowie passende Formate. Keine erfundenen Zahlen, Siegel, Bewertungen oder Kundenstimmen im Bild.
+Sprache: Deutsch, Du-Ansprache gegenüber dem Kunden.`;
 
 export const generateStrategy = defineAction({
   name: 'campaign.generateStrategy',
@@ -518,12 +537,13 @@ export const generateStrategy = defineAction({
     const [profile] = await ctx.tx.select().from(companyProfiles).where(eq(companyProfiles.tenantId, ctx.tenantId));
     const [offer] = c.offerId ? await ctx.tx.select().from(offers).where(eq(offers.id, c.offerId)) : [];
     const ps = c.personaIds.length ? await ctx.tx.select().from(personas).where(inArray(personas.id, c.personaIds)) : [];
+    const [brand] = await ctx.tx.select().from(brandProfiles).limit(1);
     if (!c.goalType || (!offer && !c.audience)) throw precondition('Für eine Strategie werden mindestens Ziel und Angebot oder Zielgruppe benötigt.');
     const result = await aiJson<z.infer<typeof strategySchema>>(ctx.deps, { tenantId: ctx.tenantId, campaignId: c.id, actionName: 'campaign.generateStrategy' }, 'strategy', {
       schemaName: 'campaign_strategy',
       schema: z.toJSONSchema(strategySchema, { target: 'draft-7' }) as Record<string, unknown>,
       system: await roleSystemPrompt(ctx.tx, 'strategy', STRATEGY_SYSTEM),
-      instructions: `Erstelle eine konkret nutzbare Kampagnenstrategie.${input.guidance ? ` Zusätzliche Vorgabe des Nutzers: ${input.guidance}` : ''}`,
+      instructions: `Erstelle eine konkret nutzbare Kampagnenstrategie inklusive Creative-Ideen (Motiv, Texte im Bild, Aufbau).${input.guidance ? ` Zusätzliche Vorgabe des Nutzers: ${input.guidance}` : ''}`,
       input: {
         goal: c.goalType ? CAMPAIGN_GOAL_LABEL[c.goalType] : null,
         goalTarget: c.goalTargetValue,
@@ -534,6 +554,7 @@ export const generateStrategy = defineAction({
         platforms: c.platforms,
         dailyBudgetCents: c.budgetType === 'daily' ? c.budgetAmountCents : null,
         company: profile ? { name: profile.legalName, industry: profile.industry, description: profile.description.slice(0, 1500), usps: profile.usps.filter((u) => u.confirmed).map((u) => u.title) } : null,
+        brand: brand ? { tone: brand.tone, colors: brand.colors.map((x) => `${x.name || x.role} ${x.hex}`) } : null,
       },
     });
     const parsed = strategySchema.safeParse(result.data);

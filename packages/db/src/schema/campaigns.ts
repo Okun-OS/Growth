@@ -106,9 +106,29 @@ export const campaignPlatforms = pgTable(
   (t) => [uniqueIndex('campaign_platforms_uq').on(t.campaignId, t.platform)],
 );
 
+/**
+ * Creative-Idee aus der Strategie: was auf dem Werbemittel zu sehen ist, welche Texte im Bild stehen und wie es
+ * aufgebaut ist. Grundlage für die Generierung im Creative Studio.
+ */
+export interface CreativeIdea {
+  title: string;
+  angle: string;
+  /** Motiv: was auf dem Bild zu sehen ist */
+  visual: string;
+  headline: string;
+  subline: string;
+  cta: string;
+  /** Aufbau: Anordnung von Headline, Motiv, Logo und Button */
+  layout: string;
+  formats: ('1:1' | '4:5' | '9:16' | '16:9' | '1.91:1')[];
+  platforms: Platform[];
+}
+
 export interface StrategyContent {
   positioning: string;
   messages: { angle: string; headline: string; text: string; platforms: Platform[] }[];
+  /** Ab Strategie-Version mit Creative-Ideen; ältere Versionen haben keine */
+  creativeIdeas?: CreativeIdea[];
   channelMix: { platform: Platform; share: number; rationale: string }[];
   testPlan: { hypothesis: string; variants: number; kpi: string }[];
   kpis: { name: string; target: string | null }[];

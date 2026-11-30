@@ -6,33 +6,19 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, Copy, Download, ImagePlus, Layers, MoreHorizontal, Pencil, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { Archive, Copy, Download, Layers, MoreHorizontal, Pencil, Trash2, Wand2 } from 'lucide-react';
 import { formatDateTimeDe } from '@okun/shared';
-import { apiGet, apiUpload, errorMessage, newIdempotencyKey, runAction } from '../../../app/api';
+import { apiGet, errorMessage, newIdempotencyKey, runAction } from '../../../app/api';
 import { useActionMutation } from '../../../app/hooks';
 import { useSession } from '../../../app/session';
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Modal, Notice, ProgressBar, SandboxBadge, Skeleton, Textarea, usePopover, useToast } from '../../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Modal, Notice, SandboxBadge, Skeleton, usePopover, useToast } from '../../../components/ui';
 import type { WorkspaceData } from './types';
 import { CreativeEditor, type CreativeItem } from './creatives/CreativeEditor';
 import { CreativePreview } from './creatives/CreativePreview';
+import { CreativeChat, RefineModal, type StudioChatData } from './creatives/CreativeChat';
 import { FORMAT_LABEL, type CreativeFormat } from './creatives/render';
 
-interface StudioData {
-  campaign: { id: string; name: string; platforms: string[] };
-  creatives: CreativeItem[];
-  jobs: { id: string; status: 'queued' | 'running' | 'partial' | 'completed' | 'failed' | 'cancelled'; variantsRequested: number; variantsCompleted: number; provider: string; error: string | null; createdAt: string; estimatedCostUsdMicros: number }[];
-  counts: { total: number; active: number };
-  brand: { colors: { hex: string; name: string; role: string }[]; fonts: { family: string }[]; logoAssetIds: string[]; status: string } | null;
-  pricing: { sandbox: boolean; fastUsdPerImage: number; premiumUsdPerImage: number };
-}
-
-const APPROACHES = [
-  { key: 'provocative', label: 'Provokativ' },
-  { key: 'problem', label: 'Problemorientiert' },
-  { key: 'comparison', label: 'Vergleich' },
-  { key: 'product', label: 'Produkt' },
-  { key: 'result', label: 'Ergebnisorientiert' },
-] as const;
+type StudioData = StudioChatData & { counts: { total: number; active: number } };
 
 const STATUS: Record<CreativeItem['status'], { label: string; tone: 'neutral' | 'success' | 'warning' | 'error' | 'orange' }> = {
   draft: { label: 'Entwurf', tone: 'neutral' },
@@ -50,12 +36,16 @@ export function CreativesTab({ d }: { d: WorkspaceData }) {
   const id = d.campaign.id;
   const [params, setParams] = useSearchParams();
   const sub: Sub = (params.get('studio') as Sub) || 'generate';
+  const strategyParam = params.get('strategy');
   const q = useQuery({
-    queryKey: ['creatives', id],
-    queryFn: () => apiGet<StudioData>(`/api/campaigns/${id}/creatives`),
+    queryKey: ['creatives', id, strategyParam],
+    queryFn: () => apiGet<StudioData>(`/api/campaigns/${id}/creatives${strategyParam ? `?strategy=${encodeURIComponent(strategyParam)}` : ''}`),
     refetchInterval: (query) => (query.state.data?.jobs.some((j) => ['queued', 'running'].includes(j.status)) ? 2500 : false),
   });
   const s = q.data;
+  const { role } = useSession();
+  const canGenerate = role === 'owner' || role === 'admin' || role === 'marketing';
+  const [refineTarget, setRefineTarget] = useState<CreativeItem | null>(null);
   const openId = params.get('creative');
   const open = s?.creatives.find((c) => c.id === openId) ?? null;
   const setSub = (k: Sub) => setParams((p) => { const n = new URLSearchParams(p); n.set('studio', k); return n; }, { replace: true });
@@ -98,179 +88,35 @@ export function CreativesTab({ d }: { d: WorkspaceData }) {
         ))}
       </nav>
 
-      {sub === 'generate' ? (
-        <div className="studio">
-          <GeneratePanel d={d} s={s} />
-          <Gallery s={s} campaignId={id} onOpen={setOpen} compact />
-        </div>
-      ) : null}
-      {sub === 'library' ? <Gallery s={s} campaignId={id} onOpen={setOpen} /> : null}
+      {sub === 'generate' ? <CreativeChat s={s} canGenerate={canGenerate} onOpen={setOpen} /> : null}
+      {sub === 'library' ? <Gallery s={s} campaignId={id} onOpen={setOpen} onRefine={canGenerate ? setRefineTarget : undefined} /> : null}
       {sub === 'variants' ? <VariantsView s={s} onOpen={setOpen} /> : null}
       {sub === 'brand' ? <BrandView s={s} /> : null}
       {sub === 'performance' ? <EmptyState title="Noch keine Creative-Performance" text="Impressionen, Klicks, CTR und CPL je Creative erscheinen, sobald veröffentlichte Anzeigen Messdaten von den Plattformen liefern. Es werden keine Werte geschätzt." /> : null}
 
-      {open ? <CreativeEditor key={`${open.id}-${open.version?.id}`} creative={open} campaignId={id} brand={s.brand} onClose={() => setOpen(null)} /> : null}
-    </div>
-  );
-}
-
-function GeneratePanel({ d, s }: { d: WorkspaceData; s: StudioData }) {
-  const id = d.campaign.id;
-  const qc = useQueryClient();
-  const toast = useToast();
-  const { role } = useSession();
-  const canGenerate = role === 'owner' || role === 'admin' || role === 'marketing';
-  const [approaches, setApproaches] = useState<string[]>(['problem', 'result', 'provocative']);
-  const [prompt, setPrompt] = useState('');
-  const [format, setFormat] = useState<CreativeFormat>('1:1');
-  const [variants, setVariants] = useState(3);
-  const [quality, setQuality] = useState<'fast' | 'premium'>('fast');
-  const [uploading, setUploading] = useState(false);
-  const [rights, setRights] = useState(false);
-  const gen = useActionMutation('creative.generate', { invalidate: [['creatives', id]] });
-  const cancel = useActionMutation('creative.cancelGeneration', { invalidate: [['creatives', id]] });
-  const cost = s.pricing.sandbox ? 0 : variants * (quality === 'premium' ? s.pricing.premiumUsdPerImage : s.pricing.fastUsdPerImage);
-  const running = s.jobs.filter((j) => ['queued', 'running', 'partial', 'failed'].includes(j.status)).slice(0, 3);
-
-  return (
-    <div className="stack" style={{ gap: 14 }}>
-      <Card accent>
-        <h2 className="card__title" style={{ color: 'var(--brand)' }}>
-          <Sparkles size={18} aria-hidden /> Creatives generieren
-        </h2>
-        <p className="muted small">Strategie, Angebot und Markenprofil werden übernommen. Ergebnisse werden als Entwurf gespeichert.</p>
-        <fieldset style={{ border: 0, padding: 0, marginTop: 10 }}>
-          <legend className="small" style={{ fontWeight: 600, marginBottom: 6 }}>
-            Werbeansätze
-          </legend>
-          <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-            {APPROACHES.map((a) => (
-              <button key={a.key} type="button" className="chip" aria-pressed={approaches.includes(a.key)} data-active={approaches.includes(a.key)} onClick={() => setApproaches(approaches.includes(a.key) ? approaches.filter((x) => x !== a.key) : [...approaches, a.key])}>
-                {a.label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <div style={{ marginTop: 10 }}>
-          <Field label="Eigene Idee (optional)" hint="z. B. „Ruhige Büroszene, Fokus auf Entscheider, warme Lichtstimmung“">
-            {(p) => <Textarea {...p} rows={3} maxLength={2000} value={prompt} onChange={(e) => setPrompt(e.target.value)} />}
-          </Field>
-        </div>
-        <div className="grid grid--3" style={{ marginTop: 8 }}>
-          <Field label="Format">
-            {(p) => (
-              <select {...p} className="select" value={format} onChange={(e) => setFormat(e.target.value as CreativeFormat)}>
-                {(Object.keys(FORMAT_LABEL) as CreativeFormat[]).map((f) => (
-                  <option key={f} value={f}>
-                    {FORMAT_LABEL[f]}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Field label="Anzahl">
-            {(p) => (
-              <select {...p} className="select" value={variants} onChange={(e) => setVariants(Number(e.target.value))}>
-                {[1, 3, 5].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Field label="Qualität">
-            {(p) => (
-              <select {...p} className="select" value={quality} onChange={(e) => setQuality(e.target.value as 'fast' | 'premium')}>
-                <option value="fast">Schnell</option>
-                <option value="premium">Premium</option>
-              </select>
-            )}
-          </Field>
-        </div>
-        <p className="small" style={{ marginTop: 8 }}>
-          {s.pricing.sandbox ? <SandboxBadge label="Testmodus – Testbilder, keine Kosten" /> : `Geschätzte Kosten: ${cost.toFixed(2)} USD (wird gegen dein KI-Kostenlimit geprüft)`}
-        </p>
-        {canGenerate ? (
-          <div style={{ marginTop: 10 }}>
-            <Button variant="primary" icon={<Sparkles size={16} />} loading={gen.isPending} disabled={!approaches.length && !prompt.trim()} onClick={() => gen.mutate({ campaignId: id, approaches, prompt, format, variants, quality })}>
-              {variants} Creative{variants > 1 ? 's' : ''} generieren
-            </Button>
-          </div>
-        ) : (
-          <Notice tone="info">Generieren dürfen Inhaber:innen, Admins und Marketing.</Notice>
-        )}
-      </Card>
-
-      {running.length ? (
-        <Card>
-          <h3 style={{ fontSize: 15 }}>Aufträge</h3>
-          <div className="stack" style={{ gap: 10, marginTop: 8 }}>
-            {running.map((j) => (
-              <div key={j.id} className="stack" style={{ gap: 4 }}>
-                <div className="row row--between">
-                  <span className="small">
-                    {j.status === 'queued' ? 'Wartet' : j.status === 'running' ? 'Wird erstellt' : j.status === 'partial' ? 'Teilweise erstellt – Wiederholung läuft' : 'Fehlgeschlagen'} · {j.variantsCompleted}/{j.variantsRequested}
-                  </span>
-                  {['queued', 'running'].includes(j.status) ? (
-                    <Button size="sm" variant="ghost" icon={<X size={14} />} onClick={() => cancel.mutate({ generationJobId: j.id })}>
-                      Abbrechen
-                    </Button>
-                  ) : null}
-                </div>
-                <ProgressBar value={(j.variantsCompleted / j.variantsRequested) * 100} label="Fortschritt" />
-                {j.error ? <span className="small" style={{ color: '#f87171' }}>{j.error}</span> : null}
-              </div>
-            ))}
-          </div>
-        </Card>
+      {open ? (
+        <CreativeEditor
+          key={`${open.id}-${open.version?.id}`}
+          creative={open}
+          campaignId={id}
+          brand={s.brand}
+          onClose={() => setOpen(null)}
+          onRefine={
+            canGenerate
+              ? () => {
+                  setOpen(null);
+                  setRefineTarget(open);
+                }
+              : undefined
+          }
+        />
       ) : null}
-
-      <Card>
-        <h3 style={{ fontSize: 15 }}>
-          <Upload size={16} aria-hidden /> Eigenes Motiv hochladen
-        </h3>
-        <label className="check" style={{ marginTop: 8 }}>
-          <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} />
-          <span className="small">Ich habe die Nutzungsrechte an diesem Bild (inkl. abgebildeter Personen und Marken).</span>
-        </label>
-        <label className="dropzone" style={{ minHeight: 90, marginTop: 8, opacity: rights ? 1 : 0.5 }}>
-          <input
-            type="file"
-            className="sr-only"
-            accept="image/png,image/jpeg,image/webp"
-            disabled={!rights || uploading}
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (!f) return;
-              setUploading(true);
-              try {
-                const form = new FormData();
-                form.append('purpose', 'unchanged');
-                form.append('campaignId', id);
-                form.append('file', f);
-                const up = await apiUpload<{ assetId: string }>('/api/assets', form);
-                const r = await runAction('creative.createFromUpload', { campaignId: id, assetId: up.assetId, format, rightsConfirmed: true }, newIdempotencyKey());
-                toast.push({ tone: 'success', title: r.summary });
-                await qc.invalidateQueries({ queryKey: ['creatives', id] });
-              } catch (err) {
-                toast.push({ tone: 'error', title: 'Upload fehlgeschlagen', text: errorMessage(err) });
-              } finally {
-                setUploading(false);
-                e.target.value = '';
-              }
-            }}
-          />
-          <span>
-            <ImagePlus size={18} aria-hidden /> {uploading ? 'Lädt hoch …' : 'PNG, JPG oder WebP auswählen'}
-          </span>
-        </label>
-      </Card>
+      <RefineModal creative={refineTarget} onClose={() => setRefineTarget(null)} pricing={s.pricing} />
     </div>
   );
 }
 
-function Gallery({ s, campaignId, onOpen, compact = false }: { s: StudioData; campaignId: string; onOpen: (id: string) => void; compact?: boolean }) {
+function Gallery({ s, campaignId, onOpen, onRefine, compact = false }: { s: StudioData; campaignId: string; onOpen: (id: string) => void; onRefine?: (c: CreativeItem) => void; compact?: boolean }) {
   const [status, setStatus] = useState('');
   const [format, setFormat] = useState('');
   const [search, setSearch] = useState('');
@@ -396,7 +242,7 @@ function Gallery({ s, campaignId, onOpen, compact = false }: { s: StudioData; ca
                 <input type="checkbox" checked={selection.has(c.id)} onChange={(e) => setSelection((sel) => { const n = new Set(sel); if (e.target.checked) n.add(c.id); else n.delete(c.id); return n; })} aria-label={`${c.name} auswählen`} />
                 <strong className="small">{c.name}</strong>
               </label>
-              <CardMenu c={c} campaignId={campaignId} onOpen={() => onOpen(c.id)} onArchive={() => archive.mutate({ creativeId: c.id })} />
+              <CardMenu c={c} campaignId={campaignId} onOpen={() => onOpen(c.id)} onRefine={onRefine ? () => onRefine(c) : undefined} onArchive={() => archive.mutate({ creativeId: c.id })} />
             </div>
             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               <Badge tone={STATUS[c.status].tone}>{STATUS[c.status].label}</Badge>
@@ -413,7 +259,7 @@ function Gallery({ s, campaignId, onOpen, compact = false }: { s: StudioData; ca
   );
 }
 
-function CardMenu({ c, campaignId, onOpen, onArchive }: { c: CreativeItem; campaignId: string; onOpen: () => void; onArchive: () => void }) {
+function CardMenu({ c, campaignId, onOpen, onRefine, onArchive }: { c: CreativeItem; campaignId: string; onOpen: () => void; onRefine?: () => void; onArchive: () => void }) {
   const pop = usePopover();
   const [rename, setRename] = useState(false);
   const [name, setName] = useState(c.name);
@@ -433,6 +279,11 @@ function CardMenu({ c, campaignId, onOpen, onArchive }: { c: CreativeItem; campa
           <button type="button" role="menuitem" className="menu__item" onClick={() => { pop.setOpen(false); onOpen(); }}>
             <Pencil size={14} /> Öffnen & bearbeiten
           </button>
+          {onRefine && c.version?.baseAssetId ? (
+            <button type="button" role="menuitem" className="menu__item" onClick={() => { pop.setOpen(false); onRefine(); }}>
+              <Wand2 size={14} /> Mit KI anpassen …
+            </button>
+          ) : null}
           <button type="button" role="menuitem" className="menu__item" onClick={() => { pop.setOpen(false); setRename(true); }}>
             Umbenennen
           </button>

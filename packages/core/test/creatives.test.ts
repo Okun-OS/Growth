@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
-import { ads, assets, creativeGenerationJobs, creatives, creativeVersions, jobs, withTenant } from '@okun/db';
+import { ads, assets, campaignStrategies, creativeGenerationJobs, creatives, creativeVersions, jobs, withTenant } from '@okun/db';
 import { ExternalServiceError } from '@okun/integrations';
-import { buildJobHandlers, contrastRatio, failStaleGenerationJobs, JobWorker, runAction, storeUpload, validateAd, type Actor } from '../src/index.js';
+import { buildAdImagePrompt, buildJobHandlers, buildRefinePrompt, contrastRatio, failStaleGenerationJobs, JobWorker, runAction, storeUpload, validateAd, type Actor } from '../src/index.js';
+import type { ImageRequest } from '@okun/integrations';
 import { createUserWithTenant, testCore } from './helpers.js';
 
 const deps = testCore();
@@ -34,7 +35,7 @@ async function drain(tenantId: string) {
 describe('Creative Studio (S01–S40)', () => {
   it('Growth AI startet Generierung (Testmodus); Ergebnisse als Entwurf mit Prüfhinweisen; Freigabe nur durch Menschen', async () => {
     const t = await setup();
-    const res = await t.run<{ generationJobId: string; sandbox: boolean }>('creative.generate', { campaignId: t.campaignId, approaches: ['provocative', 'problem', 'result'], variants: 3 }, t.ai);
+    const res = await t.run<{ generationJobId: string; sandbox: boolean }>('creative.generate', { campaignId: t.campaignId, approaches: ['provocative', 'problem', 'result'], variants: 3, mode: 'layers' }, t.ai);
     expect(res.data.sandbox).toBe(true);
     expect(res.summary).toContain('Testmodus');
     await drain(t.tenantId);
@@ -212,7 +213,7 @@ describe('Abweichungen vom Markenprofil (S27)', () => {
     const logo = await storeUpload(deps, { tenantId: t.tenantId, userId: t.userId }, { buffer: PNG, filename: 'logo.png', declaredMime: 'image/png', purpose: 'brand', rightsStatus: 'owned' });
     const other = await storeUpload(deps, { tenantId: t.tenantId, userId: t.userId }, { buffer: PNG, filename: 'fremd.png', declaredMime: 'image/png', purpose: 'unchanged', rightsStatus: 'owned' });
     await t.run('brand.update', { colors: [{ name: 'Blau', hex: '#1E40AF', role: 'primary' }, { name: 'Grün', hex: '#16A34A', role: 'accent' }], fonts: [{ family: 'Inter', role: 'heading', licensed: true }], logoAssetIds: [logo.id], confirm: true });
-    await t.run('creative.generate', { campaignId: t.campaignId, variants: 1 });
+    await t.run('creative.generate', { campaignId: t.campaignId, variants: 1, mode: 'layers' });
     await drain(t.tenantId);
     const [cr] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creatives).where(eq(creatives.campaignId, t.campaignId)));
     const layers = [
@@ -243,5 +244,159 @@ describe('Abweichungen vom Markenprofil (S27)', () => {
     expect(fixed.data.checks.find((c) => c.key === 'brand_deviation')!.status).toBe('pass');
     const again = await t.run<{ brandDeviations: string[] }>('creative.approve', { creativeId: cr!.id, acknowledgeChecks: true });
     expect(again.data.brandDeviations).toEqual([]);
+  });
+});
+
+describe('Creative Studio wie im Bild-Chat: fertige Werbemotive, Strategie-Ideen, Anpassung per Anweisung', () => {
+  const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex');
+
+  /** Zeichnet die Anfragen an das (Test-)Bildmodell auf */
+  async function capture<T>(fn: (calls: ImageRequest[]) => Promise<T>) {
+    const sandbox = deps.ai.images.sandbox;
+    const original = sandbox.generate.bind(sandbox);
+    const calls: ImageRequest[] = [];
+    sandbox.generate = async (req) => {
+      calls.push(req);
+      return original(req);
+    };
+    try {
+      return await fn(calls);
+    } finally {
+      sandbox.generate = original;
+    }
+  }
+
+  it('fertiges Werbemotiv: Logo und eigene Vorlagen gehen als Bildvorlagen mit, Texte stehen im Bild, keine doppelten Ebenen', async () => {
+    const t = await setup();
+    const logo = await storeUpload(deps, { tenantId: t.tenantId, userId: t.userId }, { buffer: PNG, filename: 'logo.png', declaredMime: 'image/png', purpose: 'brand', rightsStatus: 'owned' });
+    const product = await storeUpload(deps, { tenantId: t.tenantId, userId: t.userId }, { buffer: PNG, filename: 'produkt.png', declaredMime: 'image/png', purpose: 'unchanged', campaignId: t.campaignId, rightsStatus: 'owned' });
+    await t.run('brand.update', { colors: [{ name: 'Orange', hex: '#FF7900', role: 'primary' }], fonts: [{ family: 'Inter', role: 'heading', licensed: true }], logoAssetIds: [logo.id], tone: 'klar, nahbar', confirm: true });
+    const res = await t.run<{ generationJobId: string; logoUsed: boolean }>('creative.generate', { campaignId: t.campaignId, prompt: 'Handwerker schaut entspannt aufs Smartphone. Headline: Nie wieder Papierkram', format: '4:5', variants: 1, referenceAssetIds: [product.id] });
+    expect(res.data.logoUsed).toBe(true);
+    expect(res.summary).toContain('fertiges Werbemotiv mit Logo');
+    const calls = await capture(async (c) => {
+      await drain(t.tenantId);
+      return c;
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.referenceImages).toHaveLength(2);
+    expect(calls[0]!.size).toBe('1088x1360');
+    expect(calls[0]!.fallbackSize).toBe('1024x1536');
+    expect(calls[0]!.prompt).toContain('Bild 1 ist das Firmenlogo');
+    expect(calls[0]!.prompt).toContain('Bild 2 ist eine Vorlage');
+    expect(calls[0]!.prompt).toContain('#FF7900');
+    expect(calls[0]!.prompt).toContain('Wunsch des Nutzers: Handwerker schaut entspannt');
+    expect(calls[0]!.prompt).not.toContain('Kein Text, keine Schrift');
+    const [cr] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creatives).where(eq(creatives.campaignId, t.campaignId)));
+    const [v] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creativeVersions).where(eq(creativeVersions.id, cr!.currentVersionId!)));
+    expect(v!.layers).toEqual([]);
+    expect(v!.generation).toMatchObject({ kind: 'generate', mode: 'complete', logoAssetId: logo.id, referenceAssetIds: [product.id], sandbox: true });
+    expect(v!.generation!.imageText!.headline).toBe(v!.copy.headline);
+    const check = (k: string) => v!.checks.find((c) => c.key === k)!;
+    expect(check('spelling')).toMatchObject({ status: 'not_checked' });
+    expect(check('spelling').message).toContain(`„${v!.copy.headline}“`);
+    expect(check('branding')).toMatchObject({ status: 'not_checked' });
+    expect(check('brand_deviation').status).toBe('not_checked');
+    expect(check('layout').status).toBe('not_checked');
+
+    // Ohne Logo: keine Logo-Vorlage, Hinweis auf das Markenprofil
+    await t.run('creative.generate', { campaignId: t.campaignId, prompt: 'Variante ohne Logo', variants: 1, useLogo: false });
+    const noLogo = await capture(async (c) => {
+      await drain(t.tenantId);
+      return c;
+    });
+    expect(noLogo[0]!.referenceImages).toHaveLength(0);
+    expect(noLogo[0]!.prompt).toContain('Kein Logo');
+
+    // Ungeeignete oder fremde Vorlagen werden abgewiesen
+    const other = await setup();
+    const foreign = await storeUpload(deps, { tenantId: other.tenantId, userId: other.userId }, { buffer: PNG, filename: 'fremd.png', declaredMime: 'image/png', purpose: 'unchanged' });
+    await expect(t.run('creative.generate', { campaignId: t.campaignId, prompt: 'x', variants: 1, referenceAssetIds: [foreign.id] })).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('Creative-Idee aus der Strategie: Motiv, Texte und Aufbau werden übernommen', async () => {
+    const t = await setup();
+    await t.run('campaign.updateDraft', { campaignId: t.campaignId, audience: { decisionMakers: ['Geschäftsführung'], industries: ['Handwerk'], companySizes: [], regions: ['Bayern'], problems: ['Papierkram'] } });
+    const st = await t.run<{ strategyId: string }>('campaign.generateStrategy', { campaignId: t.campaignId });
+    const [strategy] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(campaignStrategies).where(eq(campaignStrategies.id, st.data.strategyId)));
+    const idea = strategy!.content.creativeIdeas![0]!;
+    expect(idea.headline).toBeTruthy();
+    expect(idea.layout).toBeTruthy();
+    // Ältere Strategien ohne Ideen bleiben gültig
+    const legacy = { ...strategy!.content } as Record<string, unknown>;
+    delete legacy.creativeIdeas;
+    await t.run('campaign.saveStrategy', { campaignId: t.campaignId, content: legacy });
+
+    const res = await t.run<{ generationJobId: string }>('creative.generate', { campaignId: t.campaignId, strategyId: st.data.strategyId, ideaIndex: 0, variants: 2, format: '1:1' });
+    const calls = await capture(async (c) => {
+      await drain(t.tenantId);
+      return c;
+    });
+    expect(calls[0]!.prompt).toContain(`„${idea.headline}“`);
+    expect(calls[0]!.prompt).toContain(idea.layout);
+    const [job] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creativeGenerationJobs).where(eq(creativeGenerationJobs.id, res.data.generationJobId)));
+    expect(job!.brief.idea).toMatchObject({ title: idea.title, headline: idea.headline });
+    const list = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creatives).where(eq(creatives.campaignId, t.campaignId)));
+    expect(list.map((c) => c.name).sort()).toEqual([`${idea.title} – Variante A`, `${idea.title} – Variante B`]);
+    await expect(t.run('creative.generate', { campaignId: t.campaignId, strategyId: st.data.strategyId, ideaIndex: 7 })).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('Anpassung per Anweisung: bisheriges Motiv als Vorlage, neue Version, erneute Freigabe nötig', async () => {
+    const t = await setup();
+    const logo = await storeUpload(deps, { tenantId: t.tenantId, userId: t.userId }, { buffer: PNG, filename: 'logo.png', declaredMime: 'image/png', purpose: 'brand', rightsStatus: 'owned' });
+    await t.run('brand.update', { colors: [{ name: 'Orange', hex: '#FF7900', role: 'primary' }], logoAssetIds: [logo.id], confirm: true });
+    await t.run('creative.generate', { campaignId: t.campaignId, prompt: 'Startmotiv', variants: 1 });
+    await drain(t.tenantId);
+    const [cr] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creatives).where(eq(creatives.campaignId, t.campaignId)));
+    const [v1] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creativeVersions).where(eq(creativeVersions.id, cr!.currentVersionId!)));
+    await t.run('creative.approve', { creativeId: cr!.id, acknowledgeChecks: true });
+
+    const r = await t.run<{ generationJobId: string }>('creative.refine', { creativeId: cr!.id, instruction: 'Hintergrund heller, Button in Orange' }, t.ai);
+    expect(r.summary).toContain('neue Version');
+    // Keine zweite Anpassung parallel
+    await expect(t.run('creative.refine', { creativeId: cr!.id, instruction: 'Noch etwas anderes' })).rejects.toMatchObject({ code: 'conflict' });
+    const calls = await capture(async (c) => {
+      await drain(t.tenantId);
+      return c;
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.baseImage).toBeTruthy();
+    expect(calls[0]!.referenceImages).toHaveLength(1);
+    expect(calls[0]!.prompt).toContain('Bild 1 ist ein bestehendes Werbemotiv');
+    expect(calls[0]!.prompt).toContain('„Hintergrund heller, Button in Orange“');
+    expect(calls[0]!.prompt).toContain(`„${v1!.copy.headline}“`);
+    const [after] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creatives).where(eq(creatives.id, cr!.id)));
+    expect(after!.status).toBe('ready');
+    const [v2] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creativeVersions).where(eq(creativeVersions.id, after!.currentVersionId!)));
+    expect(v2!.versionNo).toBe(2);
+    expect(v2!.baseAssetId).not.toBe(v1!.baseAssetId);
+    expect(v2!.copy).toEqual(v1!.copy);
+    expect(v2!.note).toBe('KI-Anpassung: Hintergrund heller, Button in Orange');
+    expect(v2!.generation).toMatchObject({ kind: 'refine', mode: 'complete', instruction: 'Hintergrund heller, Button in Orange' });
+    expect(v2!.checks.find((c) => c.key === 'spelling')!.message).toContain('angepasst');
+    // Das bisherige Motiv bleibt in Version 1 erhalten
+    const [old] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creativeVersions).where(eq(creativeVersions.id, v1!.id)));
+    expect(old!.baseAssetId).toBe(v1!.baseAssetId);
+
+    await t.run('creative.archive', { creativeId: cr!.id });
+    await expect(t.run('creative.refine', { creativeId: cr!.id, instruction: 'Geht nicht mehr' })).rejects.toMatchObject({ code: 'precondition_failed' });
+  });
+
+  it('Bildanweisungen: exakte Texte, Logo nur als Vorlage, Motiv-Modus ohne Text', () => {
+    const concept = { visual: 'Frau am Laptop im hellen Büro', layout: 'Headline oben links, Logo oben rechts, Button unten', imagePrompt: '', headline: 'Nie wieder „Papierkram“', subline: '', cta: 'Jetzt testen' };
+    const complete = buildAdImagePrompt({ mode: 'complete', format: '9:16', concept, brand: { colors: [{ hex: '#ff7900', name: 'Orange', role: 'primary' }], fonts: [], tone: '' }, hasLogo: true, referenceCount: 0, userPrompt: '' });
+    expect(complete).toContain('Überschrift (groß, kräftig): „Nie wieder Papierkram“');
+    expect(complete).toContain('Button (abgerundete Fläche): „Jetzt testen“');
+    expect(complete).not.toContain('Unterzeile');
+    expect(complete).toContain('#FF7900 (Orange)');
+    expect(complete).toContain('wie im Aufbau beschrieben');
+    expect(complete).toContain('Story-Format');
+    const layers = buildAdImagePrompt({ mode: 'layers', format: '1:1', concept, brand: null, hasLogo: false, referenceCount: 2, userPrompt: 'warmes Licht' });
+    expect(layers).toContain('Kein Text, keine Schrift, keine Logos im Bild');
+    expect(layers).toContain('Bild 1 bis 2 sind Vorlagen');
+    expect(layers).not.toContain('„Nie wieder');
+    const refine = buildRefinePrompt({ instruction: 'Hintergrund blau', format: '1:1', mode: 'unknown', imageText: null, hasLogo: false, referenceCount: 1 });
+    expect(refine).toContain('Bild 2 ist eine Vorlage');
+    expect(refine).not.toContain('Firmenlogo');
   });
 });

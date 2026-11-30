@@ -160,7 +160,7 @@
       "status": "umgesetzt",
       "impl": "generateStrategy/acceptStrategy, Creative Studio",
       "tests": "core-chain.test.ts, creatives.test.ts",
-      "note": "Ohne LLM-Zugang gekennzeichnete Testmodus-Entwürfe"
+      "note": "Ohne LLM-Zugang gekennzeichnete Testmodus-Entwürfe · Strategie enthält Creative-Ideen (Motiv, Headline, Unterzeile, Button, Aufbau, Formate)"
     },
     "E17-E18": {
       "module": "Prüfen & Freigabe",
@@ -377,14 +377,14 @@
       "status": "umgesetzt",
       "impl": "creatives.ts generateCreatives",
       "tests": "creatives.test.ts",
-      "note": "Aus Strategie/Angebot/Marke vorbelegt"
+      "note": "Aus Strategie, Angebot und Marke vorbelegt; Creative-Ideen der Strategie (Motiv, Texte im Bild, Aufbau) auswählbar"
     },
     "S02": {
       "module": "Generierung",
-      "status": "simuliert",
-      "impl": "creatives.ts + ai/openai.ts Images",
-      "tests": "creatives.test.ts",
-      "note": "Ohne OpenAI-Zugang gekennzeichnete Testbilder"
+      "status": "umgesetzt",
+      "impl": "creatives.ts (buildAdImagePrompt, runCreativeGeneration) + ai/openai.ts Images: fertiges Werbemotiv mit exakten Texten und Logo als Bildvorlage oder Motiv mit Textebenen; exakte Werbeformate mit Rückfall auf Standardgrößen",
+      "tests": "creatives.test.ts, openai-images.test.ts, e2e/creative-studio.spec.ts",
+      "note": "Ohne OpenAI-Zugang gekennzeichnete Testbilder; Bildqualität live durch OKUN zu prüfen (Schreibweise im Bild bleibt Prüfhinweis)"
     },
     "S03-S04": {
       "module": "Editor & Qualität",
@@ -424,15 +424,15 @@
     "S12": {
       "module": "KI-Vorschläge",
       "status": "umgesetzt",
-      "impl": "Konzepte je Werbeansatz",
+      "impl": "Konzepte je Werbeansatz oder je Creative-Idee der Strategie (Konzept 1 übernimmt die Idee wörtlich)",
       "tests": "creatives.test.ts",
       "note": "LLM-Qualität erst mit Zugang"
     },
     "S13": {
       "module": "Eigene Idee & Sprache",
       "status": "teilweise",
-      "impl": "Freitext-Prompt",
-      "tests": "—",
+      "impl": "Freie Eingabe wie im Bild-Chat (CreativeChat): Beschreibung, Logo, Marke, Creative-Idee und eigene Vorlagenbilder; Verlauf je Anfrage; Anpassen per Anweisung als neue Version (creative.refine)",
+      "tests": "creatives.test.ts, e2e/creative-studio.spec.ts",
       "note": "Spracheingabe im Studio offen"
     },
     "S14": {
@@ -440,7 +440,7 @@
       "status": "umgesetzt",
       "impl": "creative.createFromUpload, Asset-Prüfung",
       "tests": "—",
-      "note": "Zweckauswahl Hintergrund/Vorlage offen"
+      "note": "Vorlagenbilder (Produktfotos, Stil) im Studio anhängbar"
     },
     "S15": {
       "module": "Creative-Typ",

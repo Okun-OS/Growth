@@ -3,7 +3,7 @@
  * Jede Änderung wird automatisch gespeichert (E08) – über dieselbe Aktion, die Growth AI nutzt.
  * Parallele Änderungen (z. B. durch Growth AI) werden über die Revision erkannt (E22).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, Cloud, CloudOff, Sparkles, X } from 'lucide-react';
@@ -59,9 +59,23 @@ export interface CampaignDetail {
   evaluation: { steps: Record<WizardStep, StepState>; issues: { step: WizardStep; severity: 'blocker' | 'warning'; message: string }[]; readyForReview: boolean; progressPercent: number };
 }
 
+/** Creative-Idee aus der Strategie: Motiv, Texte im Bild, Aufbau */
+export interface CreativeIdea {
+  title: string;
+  angle: string;
+  visual: string;
+  headline: string;
+  subline: string;
+  cta: string;
+  layout: string;
+  formats: ('1:1' | '4:5' | '9:16' | '16:9' | '1.91:1')[];
+  platforms: Platform[];
+}
+
 export interface StrategyContent {
   positioning: string;
   messages: { angle: string; headline: string; text: string; platforms: Platform[] }[];
+  creativeIdeas?: CreativeIdea[];
   channelMix: { platform: Platform; share: number; rationale: string }[];
   testPlan: { hypothesis: string; variants: number; kpi: string }[];
   kpis: { name: string; target: string | null }[];
@@ -520,8 +534,9 @@ function StrategyStep({ d }: { d: CampaignDetail }) {
   );
 }
 
-export function StrategyView({ s, onAccept, accepting }: { s: CampaignDetail['strategies'][number]; onAccept?: () => void; accepting?: boolean }) {
+export function StrategyView({ s, onAccept, accepting, campaignId }: { s: CampaignDetail['strategies'][number]; onAccept?: () => void; accepting?: boolean; campaignId?: string }) {
   const content = s.content;
+  const ideas = content.creativeIdeas ?? [];
   return (
     <Card style={{ background: 'var(--surface-2)' }}>
       <div className="row row--between">
@@ -551,6 +566,20 @@ export function StrategyView({ s, onAccept, accepting }: { s: CampaignDetail['st
           </dd>
         </div>
         <div>
+          <dt className="muted small">Creative-Ideen</dt>
+          <dd style={{ margin: 0 }}>
+            {ideas.length ? (
+              <div className="idea-grid">
+                {ideas.map((idea, i) => (
+                  <CreativeIdeaCard key={`${idea.title}-${i}`} idea={idea} link={campaignId ? `/campaigns/${campaignId}/creatives?studio=generate&idea=${i}&strategy=${s.id}` : undefined} />
+                ))}
+              </div>
+            ) : (
+              <span className="muted small">Diese Version enthält noch keine Creative-Ideen. Eine neue Strategie-Version mit Growth AI ergänzt Motiv, Headline und Aufbau je Idee.</span>
+            )}
+          </dd>
+        </div>
+        <div>
           <dt className="muted small">Lead-Angebot</dt>
           <dd style={{ margin: 0 }}>{content.leadOffer}</dd>
         </div>
@@ -571,6 +600,45 @@ export function StrategyView({ s, onAccept, accepting }: { s: CampaignDetail['st
         </div>
       ) : null}
     </Card>
+  );
+}
+
+/** Eine Creative-Idee kompakt: Motiv, Texte im Bild, Aufbau; optional Sprung ins Creative Studio */
+export function CreativeIdeaCard({ idea, link, action }: { idea: CreativeIdea; link?: string; action?: ReactNode }) {
+  return (
+    <article className="idea-card">
+      <header className="row row--between" style={{ gap: 8, alignItems: 'flex-start' }}>
+        <strong>{idea.title || idea.angle}</strong>
+        {idea.formats.length ? <span className="muted small">{idea.formats.join(' · ')}</span> : null}
+      </header>
+      {idea.angle && idea.title ? <span className="muted small">{idea.angle}</span> : null}
+      <dl className="idea-card__dl small">
+        <dt>Motiv</dt>
+        <dd>{idea.visual || '–'}</dd>
+        <dt>Headline</dt>
+        <dd>„{idea.headline}“</dd>
+        {idea.subline ? (
+          <>
+            <dt>Unterzeile</dt>
+            <dd>„{idea.subline}“</dd>
+          </>
+        ) : null}
+        {idea.cta ? (
+          <>
+            <dt>Button</dt>
+            <dd>„{idea.cta}“</dd>
+          </>
+        ) : null}
+        <dt>Aufbau</dt>
+        <dd>{idea.layout || '–'}</dd>
+      </dl>
+      {link ? (
+        <Link className="btn btn--sm btn--outline" to={link}>
+          <Sparkles size={14} aria-hidden /> Im Creative Studio umsetzen
+        </Link>
+      ) : null}
+      {action}
+    </article>
   );
 }
 

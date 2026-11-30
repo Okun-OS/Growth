@@ -5,7 +5,7 @@ import { boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from
 import type { Platform } from '@okun/shared';
 import { createdAt, pk, ts, updatedAt } from './_helpers.js';
 import { tenants } from './identity.js';
-import { campaigns } from './campaigns.js';
+import { campaigns, type CreativeIdea } from './campaigns.js';
 
 export type CreativeFormat = '1:1' | '4:5' | '9:16' | '16:9' | '1.91:1';
 export type CreativeType = 'image' | 'video' | 'carousel' | 'text';
@@ -122,6 +122,8 @@ export const creativeVersions = pgTable(
     note: text('note').notNull().default(''),
     isAutosave: boolean('is_autosave').notNull().default(false),
     brandAck: jsonb('brand_ack').$type<CreativeBrandAck | null>(),
+    /** Entstehung per KI (Generierung/Anpassung); null bei Upload und manueller Bearbeitung */
+    generation: jsonb('generation').$type<CreativeGenerationInfo | null>(),
     createdBy: uuid('created_by'),
     createdByType: text('created_by_type').$type<'user' | 'ai'>().notNull().default('user'),
     createdAt: createdAt(),
@@ -129,7 +131,43 @@ export const creativeVersions = pgTable(
   (t) => [uniqueIndex('creative_versions_uq').on(t.creativeId, t.versionNo)],
 );
 
+/** Texte, die die KI direkt ins Bild gesetzt hat (Gestaltung „fertiges Werbemotiv“) */
+export interface CreativeImageText {
+  headline: string;
+  subline: string;
+  cta: string;
+}
+
+/**
+ * Wie eine Version entstanden ist (KI-Generierung oder KI-Anpassung): Gestaltung, Anweisung, verwendete Vorlagen.
+ * „complete“: Text und Logo sind Teil des Bildes; „layers“: Motiv ohne Text, Texte als bearbeitbare Ebenen.
+ */
+export interface CreativeGenerationInfo {
+  kind: 'generate' | 'refine';
+  mode: 'complete' | 'layers';
+  /** Idee bzw. Änderungswunsch des Nutzers */
+  instruction: string;
+  /** Vollständige Bildanweisung an das Bildmodell */
+  imagePrompt: string;
+  imageText: CreativeImageText | null;
+  logoAssetId: string | null;
+  referenceAssetIds: string[];
+  model: string;
+  sandbox: boolean;
+}
+
 export interface CreativeBrief {
+  /** „refine“: bestehendes Creative per Anweisung anpassen (neue Version) */
+  kind?: 'generate' | 'refine';
+  /** Gestaltung; ältere Aufträge ohne Angabe: „layers“ */
+  mode?: 'complete' | 'layers';
+  /** Logo des Markenprofils als Vorlage ins Bild übernehmen (nur „complete“) */
+  logoAssetId?: string | null;
+  /** Markenfarben, Schriften und Tonalität vorgeben */
+  useBrand?: boolean;
+  /** Creative-Idee aus der Strategie (Momentaufnahme bei Auftragserstellung) */
+  idea?: CreativeIdea | null;
+  refine?: { creativeId: string; instruction: string } | null;
   goal: string;
   offer: string;
   audience: string;
@@ -149,7 +187,7 @@ export interface CreativeBrief {
   referenceAssetIds: string[];
   negative?: string;
   /** Beim ersten Lauf erzeugte Konzepte – Wiederholungen nutzen sie erneut (keine doppelten Textkosten) */
-  generated?: { concept: string; rationale: string; headline: string; primaryText: string; description: string; cta: string; hooks: string[]; keywords: string[]; imagePrompt: string }[];
+  generated?: { concept: string; rationale: string; headline: string; subline?: string; primaryText: string; description: string; cta: string; hooks: string[]; keywords: string[]; visual?: string; layout?: string; imagePrompt: string }[];
 }
 
 /** Asynchrone Generierungsaufträge mit Teilergebnissen und Retry ohne Doppelabbuchung (S19, S40). */
@@ -166,6 +204,8 @@ export const creativeGenerationJobs = pgTable(
     variantsRequested: integer('variants_requested').notNull(),
     variantsCompleted: integer('variants_completed').notNull().default(0),
     creativeIds: jsonb('creative_ids').$type<string[]>().notNull().default([]),
+    /** Entstandene Versionen (Generierung: je Creative Version 1; Anpassung: die neue Version) – für den Verlauf */
+    resultVersionIds: jsonb('result_version_ids').$type<string[]>().notNull().default([]),
     costReservationId: uuid('cost_reservation_id'),
     estimatedCostUsdMicros: integer('estimated_cost_usd_micros').notNull().default(0),
     error: text('error'),

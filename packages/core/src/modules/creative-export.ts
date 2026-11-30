@@ -48,13 +48,31 @@ export async function exportCreatives(deps: CoreDeps, scope: { tenantId: string;
       const { row, buffer } = await readAsset(deps, scope, assetId);
       file = `motive/${String(n).padStart(2, '0')}_${safeFileName(c.name)}_${c.format.replace(':', 'x')}_v${v?.versionNo ?? 0}.${MIME_EXT[row.mimeType] ?? 'bin'}`;
       zip.binary(file, buffer, !COMPRESSED_MIME.test(row.mimeType));
-      motive = v?.renderAssetId ? 'fertiges Motiv mit Textebenen' : 'Grundbild ohne Textebenen (im Editor noch nicht gespeichert)';
+      const baked = v?.generation?.mode === 'complete';
+      motive = v?.renderAssetId
+        ? baked
+          ? 'fertiges KI-Werbemotiv mit zusätzlichen Ebenen'
+          : 'fertiges Motiv mit Textebenen'
+        : baked
+          ? 'fertiges KI-Werbemotiv (Text und Logo im Bild)'
+          : 'Grundbild ohne Textebenen (im Editor noch nicht gespeichert)';
       if (v?.checks.some((x) => x.key === 'rights' && x.message.includes('Testbild'))) motive += ' – Testbild (Testmodus)';
     }
-    const overlay = (v?.layers ?? [])
-      .filter((l) => !l.hidden && l.text?.trim() && (l.kind === 'text' || l.kind === 'cta' || l.kind === 'price'))
-      .map((l) => `${ROLE_LABEL[l.role ?? ''] ?? 'Text'}: ${l.text!.trim()}`)
-      .join(' | ');
+    // Von der KI ins Bild gesetzte Texte (Stand der Generierung) und Textebenen
+    const imageText = v?.generation?.mode === 'complete' && v.generation.imageText ? v.generation.imageText : null;
+    const baked = imageText
+      ? [
+          ['Überschrift', imageText.headline],
+          ['Unterzeile', imageText.subline],
+          ['Button', imageText.cta],
+        ]
+          .filter(([, t]) => t?.trim())
+          .map(([k, t]) => `${k}: ${t!.trim()} (im Bild)`)
+      : [];
+    const overlay = [
+      ...baked,
+      ...(v?.layers ?? []).filter((l) => !l.hidden && l.text?.trim() && (l.kind === 'text' || l.kind === 'cta' || l.kind === 'price')).map((l) => `${ROLE_LABEL[l.role ?? ''] ?? 'Text'}: ${l.text!.trim()}`),
+    ].join(' | ');
     lines.push([file, c.name, c.format, String(v?.versionNo ?? ''), STATUS_LABEL[c.status] ?? c.status, motive, v?.copy.headline ?? '', v?.copy.primaryText ?? '', v?.copy.description ?? '', v?.copy.cta ?? '', overlay].map(cell).join(';'));
   }
   zip.text('werbetexte.csv', `﻿${lines.join('\r\n')}\r\n`);

@@ -8,7 +8,7 @@ import { History, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { CAMPAIGN_GOAL_LABEL, CONVERSION_PATH_LABEL, formatDateTimeDe } from '@okun/shared';
 import { useActionMutation } from '../../../app/hooks';
 import { Badge, Button, Card, Field, Input, Notice, Textarea } from '../../../components/ui';
-import { StrategyView, type StrategyContent } from '../CampaignSetupPage';
+import { StrategyView, type CreativeIdea, type StrategyContent } from '../CampaignSetupPage';
 import { PLATFORM_NAME, type WorkspaceData } from './types';
 
 export function StrategyTab({ d }: { d: WorkspaceData }) {
@@ -61,6 +61,7 @@ export function StrategyTab({ d }: { d: WorkspaceData }) {
           <>
             <StrategyView
               s={current}
+              campaignId={c.id}
               onAccept={current.status !== 'accepted' ? () => accept.mutate({ campaignId: c.id, strategyId: current.id }) : undefined}
               accepting={accept.isPending}
             />
@@ -151,9 +152,11 @@ export function StrategyTab({ d }: { d: WorkspaceData }) {
 }
 
 function StrategyEditor({ d, base, onDone }: { d: WorkspaceData; base: StrategyContent; onDone: () => void }) {
-  const [s, setS] = useState<StrategyContent>(structuredClone(base));
+  const [s, setS] = useState<StrategyContent>(() => ({ ...structuredClone(base), creativeIdeas: structuredClone(base.creativeIdeas ?? []) }));
   const save = useActionMutation<{ campaignId: string; content: StrategyContent }>('campaign.saveStrategy', { invalidate: [['campaign', d.campaign.id]], onSuccess: onDone });
   const setMsg = (i: number, patch: Partial<StrategyContent['messages'][number]>) => setS({ ...s, messages: s.messages.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
+  const ideas = s.creativeIdeas ?? [];
+  const setIdea = (i: number, patch: Partial<CreativeIdea>) => setS({ ...s, creativeIdeas: ideas.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
   return (
     <Card glow>
       <h2 className="card__title">Strategie bearbeiten</h2>
@@ -185,11 +188,50 @@ function StrategyEditor({ d, base, onDone }: { d: WorkspaceData; base: StrategyC
             </div>
           ) : null}
         </fieldset>
+        <fieldset className="stack" style={{ border: 0, padding: 0, gap: 10 }}>
+          <legend style={{ fontWeight: 600, marginBottom: 6 }}>Creative-Ideen</legend>
+          <p className="muted small" style={{ margin: 0 }}>
+            Was auf dem Bild zu sehen ist, welche Texte im Bild stehen und wie es aufgebaut ist – das Creative Studio setzt die Ideen um.
+          </p>
+          {ideas.map((m, i) => (
+            <div key={i} className="card" style={{ background: 'var(--surface-2)' }}>
+              <div className="grid grid--2">
+                <Field label="Titel">{(p) => <Input {...p} maxLength={80} value={m.title} onChange={(e) => setIdea(i, { title: e.target.value })} />}</Field>
+                <Field label="Ansatz">{(p) => <Input {...p} maxLength={120} value={m.angle} onChange={(e) => setIdea(i, { angle: e.target.value })} />}</Field>
+              </div>
+              <Field label="Motiv (was ist zu sehen?)">{(p) => <Textarea {...p} rows={2} maxLength={600} value={m.visual} onChange={(e) => setIdea(i, { visual: e.target.value })} />}</Field>
+              <div className="grid grid--3">
+                <Field label="Headline im Bild" hint={`${m.headline.length}/40 empfohlen`}>
+                  {(p) => <Input {...p} maxLength={80} value={m.headline} onChange={(e) => setIdea(i, { headline: e.target.value })} />}
+                </Field>
+                <Field label="Unterzeile (optional)">{(p) => <Input {...p} maxLength={160} value={m.subline} onChange={(e) => setIdea(i, { subline: e.target.value })} />}</Field>
+                <Field label="Button-Text">{(p) => <Input {...p} maxLength={30} value={m.cta} onChange={(e) => setIdea(i, { cta: e.target.value })} />}</Field>
+              </div>
+              <Field label="Aufbau" hint="z. B. „Headline oben links, Motiv rechts, Logo oben rechts, Button unten“">
+                {(p) => <Textarea {...p} rows={2} maxLength={400} value={m.layout} onChange={(e) => setIdea(i, { layout: e.target.value })} />}
+              </Field>
+              <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} onClick={() => setS({ ...s, creativeIdeas: ideas.filter((_, j) => j !== i) })}>
+                Idee entfernen
+              </Button>
+            </div>
+          ))}
+          {ideas.length < 6 ? (
+            <div>
+              <Button
+                size="sm"
+                icon={<Plus size={14} />}
+                onClick={() => setS({ ...s, creativeIdeas: [...ideas, { title: '', angle: '', visual: '', headline: '', subline: '', cta: '', layout: '', formats: ['4:5', '1:1'], platforms: d.campaign.platforms }] })}
+              >
+                Creative-Idee hinzufügen
+              </Button>
+            </div>
+          ) : null}
+        </fieldset>
         <Field label="Annahmen (eine pro Zeile)">
           {(p) => <Textarea {...p} rows={3} value={s.assumptions.join('\n')} onChange={(e) => setS({ ...s, assumptions: e.target.value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 12) })} />}
         </Field>
         <div className="row">
-          <Button variant="primary" loading={save.isPending} disabled={s.messages.some((m) => !m.headline.trim())} onClick={() => save.mutate({ campaignId: d.campaign.id, content: s })}>
+          <Button variant="primary" loading={save.isPending} disabled={s.messages.some((m) => !m.headline.trim()) || ideas.some((m) => !m.headline.trim())} onClick={() => save.mutate({ campaignId: d.campaign.id, content: s })}>
             Als neue Version speichern
           </Button>
           <Button variant="ghost" onClick={onDone}>

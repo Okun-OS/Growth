@@ -36,6 +36,7 @@ import {
   Type,
   Undo2,
   Unlock,
+  Wand2,
 } from 'lucide-react';
 import { formatDateTimeDe } from '@okun/shared';
 import { apiGet, apiUpload, errorMessage, newIdempotencyKey, runAction } from '../../../../app/api';
@@ -47,8 +48,20 @@ import { liveChecks, lumaMap, type LumaMap } from './liveChecks';
 import { DEFAULT_ADJUST, FORMAT_LABEL, ICON_LABEL, ICON_PATHS, layerName, renderCreativePng, SHAPE_LABEL, type BaseAdjust, type CreativeFormat, type IconKind, type Layer, type ShapeKind } from './render';
 import { useEditorHistory } from './useEditorHistory';
 
+/** Entstehung einer Version per KI (fertiges Werbemotiv oder Motiv mit Textebenen) */
+export interface CreativeGeneration {
+  kind: 'generate' | 'refine';
+  mode: 'complete' | 'layers';
+  instruction: string;
+  imageText: { headline: string; subline: string; cta: string } | null;
+  logoAssetId: string | null;
+  referenceAssetIds: string[];
+  sandbox: boolean;
+}
+
 export interface CreativeItem {
   id: string;
+  campaignId: string;
   name: string;
   format: CreativeFormat;
   status: 'draft' | 'generating' | 'ready' | 'approved' | 'active' | 'archived' | 'failed';
@@ -71,6 +84,7 @@ export interface CreativeItem {
     note: string;
     isAutosave: boolean;
     createdAt: string;
+    generation?: CreativeGeneration | null;
   } | null;
 }
 
@@ -129,7 +143,20 @@ function Swatches({ label, value, palette, onChange, allowNone }: { label: strin
   );
 }
 
-export function CreativeEditor({ creative, campaignId, brand, onClose }: { creative: CreativeItem; campaignId: string; brand: { colors: { hex: string; name: string }[]; fonts?: { family: string }[]; logoAssetIds: string[] } | null; onClose: () => void }) {
+export function CreativeEditor({
+  creative,
+  campaignId,
+  brand,
+  onClose,
+  onRefine,
+}: {
+  creative: CreativeItem;
+  campaignId: string;
+  brand: { colors: { hex: string; name: string }[]; fonts?: { family: string }[]; logoAssetIds: string[] } | null;
+  onClose: () => void;
+  /** Anpassung per KI-Anweisung öffnen (schließt den Editor) */
+  onRefine?: () => void;
+}) {
   const qc = useQueryClient();
   const toast = useToast();
   const v = creative.version;
@@ -342,7 +369,20 @@ export function CreativeEditor({ creative, campaignId, brand, onClose }: { creat
             <button type="button" className="icon-btn" aria-label="Sichere Bereiche anzeigen" title="Sichere Bereiche" aria-pressed={showSafe} onClick={() => setShowSafe((s) => !s)}>
               <ScanLine size={18} />
             </button>
+            {onRefine && v?.baseAssetId ? (
+              <>
+                <span className="editor-toolbar__sep" aria-hidden />
+                <Button size="sm" icon={<Wand2 size={14} />} disabled={dirty} title={dirty ? 'Bitte zuerst speichern' : 'Bild per Anweisung ändern – ergibt eine neue Version'} onClick={onRefine}>
+                  Mit KI anpassen
+                </Button>
+              </>
+            ) : null}
           </div>
+          {v?.generation?.mode === 'complete' ? (
+            <p className="muted small" style={{ margin: 0 }}>
+              Text und Logo sind Teil des KI-Bildes. Ändern kannst du sie mit „Mit KI anpassen“ – oder du legst zusätzliche Ebenen darüber.
+            </p>
+          ) : null}
           <EditorStage
             layers={layers}
             format={creative.format}

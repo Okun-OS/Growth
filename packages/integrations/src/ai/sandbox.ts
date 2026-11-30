@@ -224,6 +224,30 @@ const SANDBOX_JSON: Record<string, (input: Record<string, unknown>) => unknown> 
         { angle: 'Ergebnisorientiert', headline: 'Messbar mehr Effizienz', text: 'Stelle ein überprüfbares Ergebnis in den Mittelpunkt – keine unbelegten Zahlen verwenden.', platforms },
         { angle: 'Provokativ', headline: 'Deine Konkurrenz ist schon weiter.', text: 'Aufmerksamkeitsstarker Einstieg; Aussagen vor Veröffentlichung belegen.', platforms },
       ],
+      creativeIdeas: [
+        {
+          title: '[Testmodus] Vorher – nachher',
+          angle: 'Problemorientiert',
+          visual: `Person aus der Zielgruppe (${audience}) im Arbeitsalltag, links gestresst am Schreibtisch, rechts entspannt – Platzhalter-Motiv, bitte konkretisieren.`,
+          headline: 'Schluss mit dem Chaos',
+          subline: `${offer} – Platzhaltertext (Testmodus)`,
+          cta: 'Jetzt anfragen',
+          layout: 'Headline groß oben links, Motiv rechts, Logo oben rechts, Button unten links.',
+          formats: ['4:5', '1:1'],
+          platforms,
+        },
+        {
+          title: '[Testmodus] Ergebnis im Fokus',
+          angle: 'Ergebnisorientiert',
+          visual: 'Aufgeräumter Arbeitsplatz mit Smartphone, das ein klares Ergebnis zeigt – Platzhalter-Motiv.',
+          headline: 'Mehr Zeit fürs Wesentliche',
+          subline: '',
+          cta: 'Mehr erfahren',
+          layout: 'Motiv vollflächig, Headline mittig auf dunkler Fläche, Button darunter, Logo unten rechts.',
+          formats: ['1:1', '9:16'],
+          platforms,
+        },
+      ],
       channelMix: platforms.map((p) => ({ platform: p, share: Math.round(100 / platforms.length), rationale: 'Gleichverteilung als Startannahme (Testmodus).' })),
       testPlan: [{ hypothesis: 'Problemorientierte Ansprache erzielt niedrigere Kosten pro Lead als ergebnisorientierte.', variants: 2, kpi: 'Kosten pro qualifiziertem Lead' }],
       kpis: [
@@ -246,20 +270,27 @@ const SANDBOX_JSON: Record<string, (input: Record<string, unknown>) => unknown> 
     const angles = ['provocative', 'problem', 'result', 'comparison', 'product'] as const;
     const labels: Record<string, string> = { provocative: 'Provokativ', problem: 'Problemorientiert', result: 'Ergebnisorientiert', comparison: 'Vergleich', product: 'Produkt' };
     const offer = str(i.offer, 'Dein Angebot');
+    // Creative-Idee aus der Strategie: Konzept 1 übernimmt sie wörtlich (wie vom echten Modell verlangt)
+    const idea = i.idea && typeof i.idea === 'object' ? (i.idea as Record<string, unknown>) : null;
     return {
       concepts: Array.from({ length: n }, (_, k) => {
         const angle = angles[k % angles.length]!;
-        return {
+        const base = {
           concept: angle,
           rationale: `[Testmodus] ${labels[angle]}er Ansatz als Platzhalter.`,
           headline: angle === 'problem' ? 'Wie viel Zeit kosten dich manuelle Prozesse?' : angle === 'provocative' ? 'Deine Konkurrenz automatisiert bereits.' : 'Mehr Effizienz. Mehr Wachstum.',
+          subline: '',
           primaryText: `${offer} – Testmodus-Text. Bitte mit echtem Modell oder manuell formulieren.`,
           description: 'Jetzt unverbindlich informieren.',
           cta: 'Mehr erfahren',
           hooks: ['Testmodus-Hook'],
           keywords: [],
+          visual: `[Testmodus] Platzhalter-Motiv (${labels[angle]}) für ${offer}`,
+          layout: 'Headline oben, Motiv mittig, Button unten, Logo oben rechts.',
           imagePrompt: `Werbemotiv (${labels[angle]}) für ${offer}`,
         };
+        if (!idea || k > 0) return base;
+        return { ...base, headline: str(idea.headline, base.headline), subline: str(idea.subline, ''), cta: str(idea.cta, base.cta), visual: str(idea.visual, base.visual), layout: str(idea.layout, base.layout) };
       }),
     };
   },
@@ -344,15 +375,21 @@ export class SandboxImageProvider implements ImageProvider {
   readonly mode = 'sandbox' as const;
 
   async generate(req: ImageRequest): Promise<ImageResult> {
-    const [w, h] = req.size === '1024x1536' ? [1024, 1536] : req.size === '1536x1024' ? [1536, 1024] : [1024, 1024];
+    const m = /^(\d+)x(\d+)$/.exec(req.size);
+    const [w, h] = m ? [Number(m[1]), Number(m[2])] : [1024, 1024];
+    const label = escapeXml((req.previewText ?? req.prompt).slice(0, 80));
+    // Schriftgröße so wählen, dass der Text in die Breite passt (Testbild)
+    const fontSize = Math.round(Math.min(w / 18, (w * 1.7) / Math.max(label.length, 1)));
+    const headline = req.previewText ? `<text x="50%" y="${Math.round(h * 0.42)}" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="${fontSize}" fill="#F5F6F7">${label}</text>` : '';
     const images = Array.from({ length: req.count }, (_, k) => {
       const hue = (24 + k * 37) % 360;
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
 <defs><radialGradient id="g" cx="70%" cy="30%" r="80%"><stop offset="0" stop-color="hsl(${hue},100%,50%)" stop-opacity=".9"/><stop offset=".55" stop-color="#16181B"/><stop offset="1" stop-color="#080A0D"/></radialGradient></defs>
 <rect width="100%" height="100%" fill="url(#g)"/>
 <path d="M0 ${h * 0.72} C ${w * 0.3} ${h * 0.55}, ${w * 0.6} ${h * 0.9}, ${w} ${h * 0.6}" stroke="#FF7900" stroke-width="6" fill="none" opacity=".8"/>
+${headline}
 <text x="50%" y="${h - 48}" text-anchor="middle" font-family="Inter, sans-serif" font-size="28" fill="#F5F6F7" opacity=".75">TESTBILD – kein KI-Bild (Testmodus)</text>
-<text x="50%" y="${h - 16}" text-anchor="middle" font-family="Inter, sans-serif" font-size="18" fill="#9CA3AF" opacity=".75">${escapeXml(req.prompt.slice(0, 80))}</text>
+<text x="50%" y="${h - 16}" text-anchor="middle" font-family="Inter, sans-serif" font-size="18" fill="#9CA3AF" opacity=".75">${req.previewText ? `${(req.referenceImages?.length ?? 0) + (req.baseImage ? 1 : 0)} Vorlage(n) übergeben` : label}</text>
 </svg>`;
       return { data: Buffer.from(svg, 'utf8'), mimeType: 'image/svg+xml', width: w, height: h };
     });

@@ -324,7 +324,8 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
   // ------------------------------------------------------------ Creative Studio (S05–S38)
   app.get<{ Params: { id: string } }>('/api/campaigns/:id/creatives', async (req) => {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-    return scoped(deps, req, (tx) => creativeStudio(deps, tx, id));
+    const q = z.object({ strategy: z.string().uuid().optional().catch(undefined) }).parse(req.query);
+    return scoped(deps, req, (tx) => creativeStudio(deps, tx, id, { strategyId: q.strategy }));
   });
   // S21/S33: ausgewählte Creatives als ZIP (Motive + Werbetexte separat) – rein lesend
   app.get<{ Params: { id: string } }>('/api/campaigns/:id/creatives/export', { config: { rateLimit: { max: 20, timeWindow: '5 minutes' } } }, async (req, reply) => {

@@ -131,42 +131,61 @@ export class OpenAiChatProvider implements ChatProvider {
   }
 }
 
-const SIZE_DIM: Record<ImageRequest['size'], [number, number]> = {
-  '1024x1024': [1024, 1024],
-  '1024x1536': [1024, 1536],
-  '1536x1024': [1536, 1024],
-  auto: [1024, 1024],
-};
+/** Abmessungen aus dem PNG-Kopf (IHDR); null bei anderen Formaten */
+export function pngDimensions(data: Buffer): { width: number; height: number } | null {
+  if (data.length < 24 || data.readUInt32BE(0) !== 0x89504e47 || data.toString('ascii', 12, 16) !== 'IHDR') return null;
+  return { width: data.readUInt32BE(16), height: data.readUInt32BE(20) };
+}
+
+function sizeDims(size: ImageRequest['size']): [number, number] {
+  const m = /^(\d+)x(\d+)$/.exec(size);
+  return m ? [Number(m[1]), Number(m[2])] : [1024, 1024];
+}
+
+const EXT_OF: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
 
 export class OpenAiImageProvider implements ImageProvider {
   readonly id = 'openai' as const;
   readonly mode = 'live' as const;
   constructor(private readonly client: OpenAI) {}
 
+  private async request(req: ImageRequest, size: ImageRequest['size']) {
+    const refs = req.baseImage ? [req.baseImage, ...(req.referenceImages ?? [])] : (req.referenceImages ?? []);
+    // Mit Vorlagen (Basisbild, Logo, Produktfotos) über den Bearbeitungs-Endpunkt; das erste Bild ist das Basisbild
+    return refs.length
+      ? this.client.images.edit({
+          model: req.model,
+          prompt: req.prompt,
+          image: await Promise.all(refs.slice(0, 16).map((r, i) => toFile(r.data, `bild-${i + 1}.${EXT_OF[r.mimeType] ?? 'png'}`, { type: r.mimeType }))),
+          size,
+          quality: req.quality,
+          n: req.count,
+          output_format: 'png',
+        })
+      : this.client.images.generate({ model: req.model, prompt: req.prompt, size, quality: req.quality, n: req.count, output_format: 'png' });
+  }
+
   async generate(req: ImageRequest): Promise<ImageResult> {
     try {
-      const refs = req.baseImage ? [req.baseImage, ...(req.referenceImages ?? [])] : (req.referenceImages ?? []);
-      const result = refs.length
-        ? await this.client.images.edit({
-            model: req.model,
-            prompt: req.prompt,
-            image: await Promise.all(refs.map((r, i) => toFile(r.data, `ref-${i}.${r.mimeType.split('/')[1] ?? 'png'}`, { type: r.mimeType }))),
-            size: req.size === 'auto' ? 'auto' : req.size,
-            quality: req.quality,
-            n: req.count,
-          })
-        : await this.client.images.generate({
-            model: req.model,
-            prompt: req.prompt,
-            size: req.size,
-            quality: req.quality,
-            n: req.count,
-            output_format: 'png',
-          });
-      const [w, h] = SIZE_DIM[req.size];
+      let size = req.size;
+      let result;
+      try {
+        result = await this.request(req, size);
+      } catch (err) {
+        // Exakte Auflösung nicht unterstützt → einmalig mit der Standardgröße wiederholen
+        const sizeRejected = err instanceof OpenAI.BadRequestError && (err.param === 'size' || /size|resolution|dimension|aufl/i.test(err.message) || err.message.includes(String(size)));
+        if (!sizeRejected || !req.fallbackSize || req.fallbackSize === size) throw err;
+        size = req.fallbackSize;
+        result = await this.request(req, size);
+      }
+      const [w, h] = sizeDims(size);
       const images = (result.data ?? [])
         .filter((d) => d.b64_json)
-        .map((d) => ({ data: Buffer.from(d.b64_json!, 'base64'), mimeType: 'image/png', width: w, height: h }));
+        .map((d) => {
+          const data = Buffer.from(d.b64_json!, 'base64');
+          const dims = pngDimensions(data);
+          return { data, mimeType: 'image/png', width: dims?.width ?? w, height: dims?.height ?? h };
+        });
       if (!images.length) throw new ExternalServiceError('openai', 'no_image', 'OpenAI lieferte kein Bild.', true);
       return { images, model: req.model, isSandbox: false };
     } catch (err) {
