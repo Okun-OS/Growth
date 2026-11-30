@@ -357,7 +357,7 @@ export const usePageAsDestination = defineAction({
 
 // ---------------------------------------------------------------- KI-Entwurf (L01, L13, L15)
 
-const aiPageSchema = z.object({
+export const aiPageSchema = z.object({
   headline: z.string().max(140),
   highlight: z.string().max(80),
   subline: z.string().max(400),
@@ -436,7 +436,7 @@ export const generatePage = defineAction({
 
 // ---------------------------------------------------------------- KI-Bearbeitung einzelner Abschnitte (L24)
 
-const rewriteResultSchema = z.object({
+export const rewriteResultSchema = z.object({
   texts: z.array(z.object({ path: z.string().max(60), text: z.string().max(4000) })).max(60),
   note: z.string().max(500).default(''),
 });

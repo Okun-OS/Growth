@@ -42,7 +42,7 @@ export const APPROACH_LABEL: Record<(typeof APPROACHES)[number], string> = { pro
 
 const FORMAT_SIZE: Record<CreativeFormat, ImageRequest['size']> = { '1:1': '1024x1024', '4:5': '1024x1536', '9:16': '1024x1536', '16:9': '1536x1024', '1.91:1': '1536x1024' };
 
-const conceptSchema = z.object({
+export const conceptSchema = z.object({
   concepts: z
     .array(
       z.object({

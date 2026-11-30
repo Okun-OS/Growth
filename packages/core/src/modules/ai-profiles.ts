@@ -225,7 +225,7 @@ export const restoreAiProfileVersion = defineAction({
 
 // ---------------------------------------------------------------- Testen (U29, U34) – isoliert, ohne externe Aktionen
 
-const testAnswerSchema = z.object({
+export const testAnswerSchema = z.object({
   answer: z.string().max(3000),
   usedSourceIds: z.array(z.string().max(64)).max(10),
   uncertainties: z.array(z.string().max(300)).max(6),

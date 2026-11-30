@@ -266,7 +266,7 @@ export const setterWeakPointsAction = defineAction({
 
 const PURPOSE_LABEL: Record<string, string> = { first_message: 'Erstnachricht', followup: 'Follow-up', reminder: 'Terminerinnerung', booking_confirmation: 'Terminbestätigung' };
 
-const revisionResultSchema = z.object({
+export const revisionResultSchema = z.object({
   body: z.string().max(1500),
   rationale: z.string().max(800).default(''),
   note: z.string().max(500).default(''),

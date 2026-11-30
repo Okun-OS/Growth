@@ -13,6 +13,81 @@ import { ExternalServiceError } from '../types.js';
 
 type BetaParam = Anthropic.Beta.BetaMessageParam;
 
+/** String-Formate, die strukturierte Ausgaben bei Anthropic unterstützen */
+const SUPPORTED_FORMATS = new Set(['date-time', 'time', 'date', 'duration', 'email', 'hostname', 'uri', 'ipv4', 'ipv6', 'uuid']);
+/** Schlüssel, deren Werte Schema-Maps sind (Eigenschaftsnamen dürfen wie Schlüsselwörter heißen, z. B. „format“) */
+const SCHEMA_MAPS = new Set(['properties', '$defs', 'definitions']);
+
+/**
+ * JSON-Schema für strukturierte Ausgaben (output_config.format) auf den von Anthropic unterstützten Umfang bringen:
+ * keine Zahlen-, Längen- und komplexen Array-Grenzen (maxItems, minItems > 1), additionalProperties immer false,
+ * oneOf → anyOf, nur unterstützte Formate. Entfernte Grenzen wandern als Hinweis in die Beschreibung, damit das
+ * Modell sie trotzdem einhält; geprüft werden sie danach weiterhin mit dem Zod-Schema der Aufrufer.
+ */
+export function anthropicJsonSchema(schema: unknown): Record<string, unknown> {
+  const walk = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(walk);
+    if (!node || typeof node !== 'object') return node;
+    const out: Record<string, unknown> = {};
+    const hints: string[] = [];
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      if (SCHEMA_MAPS.has(k) && v && typeof v === 'object') {
+        out[k] = Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([name, sub]) => [name, walk(sub)]));
+        continue;
+      }
+      switch (k) {
+        case '$schema':
+        case 'default':
+        case 'propertyNames':
+        case 'pattern':
+          break;
+        case 'minLength':
+          if (Number(v) > 0) hints.push(`mindestens ${v} Zeichen`);
+          break;
+        case 'maxLength':
+          hints.push(`höchstens ${v} Zeichen`);
+          break;
+        case 'minimum':
+        case 'exclusiveMinimum':
+          hints.push(`${k === 'minimum' ? 'mindestens' : 'größer als'} ${v}`);
+          break;
+        case 'maximum':
+        case 'exclusiveMaximum':
+          hints.push(`${k === 'maximum' ? 'höchstens' : 'kleiner als'} ${v}`);
+          break;
+        case 'multipleOf':
+          hints.push(`Vielfaches von ${v}`);
+          break;
+        case 'minItems':
+          if (v === 0 || v === 1) out.minItems = v;
+          else hints.push(`mindestens ${v} Einträge`);
+          break;
+        case 'maxItems':
+          hints.push(`höchstens ${v} Einträge`);
+          break;
+        case 'uniqueItems':
+          if (v) hints.push('keine doppelten Einträge');
+          break;
+        case 'format':
+          if (typeof v === 'string' && SUPPORTED_FORMATS.has(v)) out.format = v;
+          break;
+        case 'oneOf':
+          out.anyOf = walk(v);
+          break;
+        case 'additionalProperties':
+          out.additionalProperties = false;
+          break;
+        default:
+          out[k] = walk(v);
+      }
+    }
+    if (out.type === 'object' || out.properties) out.additionalProperties = false;
+    if (hints.length) out.description = [typeof out.description === 'string' ? out.description : '', `(${hints.join(', ')})`].filter(Boolean).join(' ');
+    return out;
+  };
+  return walk(schema) as Record<string, unknown>;
+}
+
 function supportsServerFallback(model: string): boolean {
   return /^claude-(opus|sonnet)-5-5|^claude-fable/.test(model);
 }
@@ -119,7 +194,7 @@ export class AnthropicChatProvider implements ChatProvider {
         max_tokens: req.maxTokens ?? 16000,
         system: req.system,
         messages: [{ role: 'user', content: req.prompt }],
-        output_config: { format: { type: 'json_schema', schema: req.schema }, ...(req.effort ? { effort: req.effort } : {}) },
+        output_config: { format: { type: 'json_schema', schema: anthropicJsonSchema(req.schema) }, ...(req.effort ? { effort: req.effort } : {}) },
         ...(fallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
       });
       if (message.stop_reason === 'refusal') {

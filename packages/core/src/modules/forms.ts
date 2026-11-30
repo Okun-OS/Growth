@@ -359,7 +359,7 @@ export const useFormAsDestination = defineAction({
   },
 });
 
-const questionSuggestion = z.object({
+export const questionSuggestion = z.object({
   questions: z
     .array(z.object({ label: z.string().max(200), type: z.enum(['single_choice', 'multi_choice']), options: z.array(z.string().max(120)).min(2).max(6), points: z.array(z.number().int().min(-100).max(100)).max(6), reason: z.string().max(300) }))
     .max(5),

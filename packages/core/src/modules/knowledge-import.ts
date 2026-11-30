@@ -156,7 +156,7 @@ function ruleSuggestions(start: string, pages: { url: string; page: ExtractedPag
 
 // ---------------------------------------------------------------- KI-Extraktion mit Prüfung
 
-const aiExtraction = z.object({
+export const aiExtraction = z.object({
   entries: z
     .array(
       z.object({
