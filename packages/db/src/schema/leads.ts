@@ -212,3 +212,14 @@ export const suppressionList = pgTable(
   },
   (t) => [uniqueIndex('suppression_list_uq').on(t.tenantId, t.channel, t.valueNormalized)],
 );
+
+/**
+ * Lead-Center-Einstellungen je Unternehmen (LC12, LC13): automatische Zuweisung neuer Leads im Rundlauf.
+ * Der Zeiger wird unter Zeilensperre weitergesetzt (keine Doppelzuweisung bei gleichzeitigen Leads).
+ */
+export const leadCenterSettings = pgTable('lead_center_settings', {
+  tenantId: uuid('tenant_id').primaryKey().references(() => tenants.id),
+  assignment: jsonb('assignment').$type<{ enabled: boolean; userIds: string[]; cursor: number; onlyCampaignLeads: boolean }>().notNull().default({ enabled: false, userIds: [], cursor: 0, onlyCampaignLeads: false }),
+  updatedBy: uuid('updated_by'),
+  updatedAt: updatedAt(),
+});

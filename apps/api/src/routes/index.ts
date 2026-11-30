@@ -11,6 +11,7 @@ import { registerPublicFormRoutes } from './public-forms.js';
 import { registerWebhookRoutes } from './webhooks.js';
 import { registerPublicPageRoutes } from './public-pages.js';
 import { registerSetterRoutes } from './setter.js';
+import { registerLeadCenterRoutes } from './lead-center.js';
 
 export async function registerAppRoutes(app: FastifyInstance, deps: CoreDeps) {
   await registerNotificationRoutes(app, deps);
@@ -21,4 +22,5 @@ export async function registerAppRoutes(app: FastifyInstance, deps: CoreDeps) {
   await registerWebhookRoutes(app, deps);
   await registerPublicPageRoutes(app, deps);
   await registerSetterRoutes(app, deps);
+  await registerLeadCenterRoutes(app, deps);
 }

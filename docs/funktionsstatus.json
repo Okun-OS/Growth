@@ -589,13 +589,6 @@
       "tests": "—",
       "note": ""
     },
-    "LC11": {
-      "module": "CRM & Integrationen",
-      "status": "teilweise",
-      "impl": "Link Integrationscenter",
-      "tests": "—",
-      "note": ""
-    },
     "LC12-LC13": {
       "module": "Automatisierung, Einstellungen",
       "status": "offen",
@@ -616,13 +609,6 @@
       "impl": "components/leads/LeadList.tsx",
       "tests": "Playwright, core-chain.test.ts",
       "note": "Drag-and-drop, Sammelaktionen mit Einzelprotokoll"
-    },
-    "LC25": {
-      "module": "Schnellmenü",
-      "status": "teilweise",
-      "impl": "RowMenu",
-      "tests": "—",
-      "note": "Export offen"
     },
     "LC26-LC27": {
       "module": "Profil & Aktivitäten",
@@ -651,13 +637,6 @@
       "impl": "Anzeige",
       "tests": "—",
       "note": "Buchung/Setter-Verlauf mit Setter-Modul"
-    },
-    "LC32": {
-      "module": "Nachricht & Übergabe",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
     },
     "LC33": {
       "module": "Automatischer Lead-Eingang",
@@ -917,13 +896,6 @@
       "impl": "company.ts, CompanySettings",
       "tests": "—",
       "note": "Versionierung, Bestätigung"
-    },
-    "U22": {
-      "module": "Qualifizierungsvorgaben",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
     },
     "U23-U25": {
       "module": "Logos, Farben, Regeln",
@@ -1952,6 +1924,97 @@
       "status": "umgesetzt",
       "impl": "campaign.setAutomation (bestätigte Regeln), Autopilot-Grenzen",
       "tests": "packages/core/test/optimization.test.ts",
+      "note": ""
+    },
+    "LC08": {
+      "module": "Qualifizierung",
+      "status": "umgesetzt",
+      "impl": "LeadCenterSections › Qualifizierung (Profile, Kriterien, Punkte, Ausschlüsse, Übergabe; Quote nach Quelle/Kampagne)",
+      "tests": "packages/core/test/lead-center.test.ts",
+      "note": ""
+    },
+    "LC09": {
+      "module": "WhatsApp-Setter",
+      "status": "umgesetzt",
+      "impl": "Bereich verlinkt auf Leads › KI-WhatsApp-Setter",
+      "tests": "setter.test.ts",
+      "note": ""
+    },
+    "LC10": {
+      "module": "Termine & Kalender",
+      "status": "umgesetzt",
+      "impl": "Terminliste, 7-Tage-Ansicht, Status, Umbuchung, Kalender-Storno",
+      "tests": "packages/core/test/lead-center.test.ts",
+      "note": "Kalender-Liveadapter folgen (Testkalender)"
+    },
+    "LC11": {
+      "module": "CRM & Integrationen",
+      "status": "umgesetzt",
+      "impl": "Verbundene CRM, Sync-Status je Lead, Wiederholung ohne Dubletten (crm.retryFailed)",
+      "tests": "packages/core/test/lead-center.test.ts, setter.test.ts",
+      "note": ""
+    },
+    "LC12": {
+      "module": "Automatisierung",
+      "status": "umgesetzt",
+      "impl": "Rundlauf-Zuweisung (lead_center_settings), Überblick der Abläufe, unternehmensweiter Not-Aus",
+      "tests": "packages/core/test/lead-center.test.ts",
+      "note": ""
+    },
+    "LC13": {
+      "module": "Einstellungen",
+      "status": "umgesetzt",
+      "impl": "Rollen & Rechte aus der Rollenmatrix, Kontaktregeln, protokollierter CSV-Export",
+      "tests": "packages/core/test/lead-center.test.ts",
+      "note": "Aufbewahrungsfristen offen"
+    },
+    "LC25": {
+      "module": "Favorit & Schnellmenü",
+      "status": "umgesetzt",
+      "impl": "RowMenu, Favoriten; CSV-Export mit Formelschutz und Audit",
+      "tests": "packages/core/test/lead-center.test.ts",
+      "note": ""
+    },
+    "LC30": {
+      "module": "Nächster Schritt & Termin",
+      "status": "umgesetzt",
+      "impl": "Nächster Schritt, manueller Termin im Lead-Panel (appointment.create)",
+      "tests": "packages/core/test/lead-center.test.ts",
+      "note": ""
+    },
+    "LC31": {
+      "module": "WhatsApp-Verlauf",
+      "status": "umgesetzt",
+      "impl": "Letzte Nachrichten mit Status im Lead-Panel, Sprung in den Setter-Chat",
+      "tests": "setter-api.test.ts",
+      "note": ""
+    },
+    "LC32": {
+      "module": "Nachricht & Übergabe",
+      "status": "umgesetzt",
+      "impl": "Setter-Chat: Übernahme/Pause, Nachrichten nur nach Kontakt-/Kanalprüfung (24-h-Fenster, Vorlagen)",
+      "tests": "setter.test.ts",
+      "note": "Anhänge/Spracheingabe im Chat folgen"
+    },
+    "LC36": {
+      "module": "Kalender & Conversion-Feedback",
+      "status": "teilweise",
+      "impl": "Stattgefunden/No-show/Absage/Umbuchung werden ins CRM übertragen",
+      "tests": "packages/core/test/lead-center.test.ts",
+      "note": "Conversion-Signale an Werbeplattformen nach Consent-Freigabe"
+    },
+    "LC37": {
+      "module": "Proaktive Growth AI Optimierung",
+      "status": "teilweise",
+      "impl": "Optimization Engine: Leadqualität, Setter-Antwortquote, qualifizierte Leads ohne Termin",
+      "tests": "optimization.test.ts",
+      "note": ""
+    },
+    "U22": {
+      "module": "Qualifizierungsvorgaben",
+      "status": "umgesetzt",
+      "impl": "qualification.saveProfile/deleteProfile (qualification_profiles)",
+      "tests": "packages/core/test/lead-center.test.ts",
       "note": ""
     }
   }

@@ -16,10 +16,12 @@ import {
   contactConsents,
   contacts,
   conversations,
+  leadCenterSettings,
   leadDisputes,
   leadEvents,
   leadNotes,
   leads,
+  memberships,
   suppressionList,
   tariffContracts,
   users,
@@ -88,6 +90,24 @@ async function activeTariffAt(tx: Tx, at: Date): Promise<{ tariff: Tariff | 'non
     .where(and(inArray(tariffContracts.status, ['active', 'ended']), lte(tariffContracts.effectiveFrom, at), or(isNull(tariffContracts.effectiveTo), gt(tariffContracts.effectiveTo, at))))
     .limit(1);
   return c ? { tariff: c.tariff, contractId: c.id } : { tariff: 'none', contractId: null };
+}
+
+/** Rundlauf-Zuweisung unter Zeilensperre; überspringt inaktive Mitglieder und Betrachter. */
+async function autoAssign(tx: Tx, tenantId: string, leadId: string, hasCampaign: boolean) {
+  const [cfg] = await tx.select().from(leadCenterSettings).where(eq(leadCenterSettings.tenantId, tenantId)).for('update');
+  const a = cfg?.assignment;
+  if (!a?.enabled || !a.userIds.length || (a.onlyCampaignLeads && !hasCampaign)) return;
+  const active = await tx
+    .select({ userId: memberships.userId })
+    .from(memberships)
+    .where(and(eq(memberships.status, 'active'), inArray(memberships.userId, a.userIds), sql`${memberships.role} <> 'viewer'`));
+  const eligible = a.userIds.filter((u) => active.some((m) => m.userId === u));
+  if (!eligible.length) return;
+  const userId = eligible[a.cursor % eligible.length]!;
+  await tx.update(leadCenterSettings).set({ assignment: { ...a, cursor: (a.cursor + 1) % 1_000_000 }, updatedAt: new Date() }).where(eq(leadCenterSettings.tenantId, tenantId));
+  await tx.update(leads).set({ assigneeUserId: userId }).where(eq(leads.id, leadId));
+  await tx.insert(leadEvents).values({ tenantId, leadId, type: 'assignment', actorType: 'system', summary: 'Automatisch zugewiesen (Rundlauf)', payload: { userId } });
+  await notify(tx, { tenantId, userId, type: 'lead_new', title: 'Dir wurde ein neuer Lead zugewiesen', linkPath: `/leads?lead=${leadId}`, dedupeKey: `assign:${leadId}`, email: false });
 }
 
 /**
@@ -315,7 +335,12 @@ export async function ingestLead(tx: Tx, tenantId: string, input: LeadIngestInpu
     await enqueueJob(tx, 'billing.reportLead', { tenantId, payload: { recordId: record.id }, singletonKey: `billing:${record.id}` });
   }
 
-  // 8) Benachrichtigung, Setter und CRM anstoßen
+  // 8) Automatische Zuweisung im Rundlauf (LC12) – nicht für Test-, Dubletten- oder Importleads
+  if (!input.isTest && !duplicateOf && input.platform !== 'import') {
+    await autoAssign(tx, tenantId, l.id, Boolean(campaignId));
+  }
+
+  // 9) Benachrichtigung, Setter und CRM anstoßen
   if (!input.isTest) {
     const who = `${c.firstName || names.first} ${c.lastName || names.last}`.trim() || c.email || 'Neuer Kontakt';
     await notify(tx, { tenantId, type: 'lead_new', title: `Neuer Lead: ${who}`, body: duplicateOf ? 'Dublette eines bestehenden Kontakts' : '', linkPath: `/leads?lead=${l.id}`, dedupeKey: `lead:${l.id}`, email: false });

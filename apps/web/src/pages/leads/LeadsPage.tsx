@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, CalendarCheck, Coins, Handshake, MessageCircle, Plus, Sparkles, Upload, UserCheck, Users } from 'lucide-react';
+import { BarChart3, CalendarCheck, ChevronRight, Coins, Handshake, Link2, MessageCircle, Plus, Settings2, Sparkles, Upload, UserCheck, Users, Zap } from 'lucide-react';
 import { formatCurrencyCents, formatNumber, formatPercent, type ResolvedPeriod } from '@okun/shared';
 import { apiGet } from '../../app/api';
 import { usePeriod } from '../../app/hooks';
@@ -15,6 +15,7 @@ import { GrowthAiInput } from '../../components/GrowthAiInput';
 import { LeadList } from '../../components/leads/LeadList';
 import { startConversation } from '../ai/startConversation';
 import { ManualLeadModal, ImportLeadsModal } from './LeadCreateModals';
+import { AppointmentsSection, AutomationSection, CrmSection, QualificationSection, SettingsSection } from './LeadCenterSections';
 
 interface Metric {
   current: number | null;
@@ -32,15 +33,22 @@ interface Summary {
 }
 
 const LOCAL_NAV = [
-  { key: 'pipeline', label: 'Leads & Pipeline' },
-  { key: 'performance', label: 'Performance' },
+  { key: 'pipeline', label: 'Leads & Pipeline', icon: <BarChart3 size={18} aria-hidden /> },
+  { key: 'qualification', label: 'Qualifizierung', icon: <UserCheck size={18} aria-hidden /> },
+  { key: 'setter', label: 'WhatsApp-Setter (KI)', icon: <MessageCircle size={18} aria-hidden />, to: '/leads/setter' },
+  { key: 'appointments', label: 'Termine & Kalender', icon: <CalendarCheck size={18} aria-hidden /> },
+  { key: 'crm', label: 'CRM & Integrationen', icon: <Link2 size={18} aria-hidden /> },
+  { key: 'automation', label: 'Automatisierung', icon: <Zap size={18} aria-hidden /> },
+  { key: 'settings', label: 'Einstellungen', icon: <Settings2 size={18} aria-hidden /> },
 ] as const;
+const SECTIONS = ['performance', 'qualification', 'appointments', 'crm', 'automation', 'settings'] as const;
+type Section = (typeof SECTIONS)[number] | 'pipeline';
 
 export default function LeadsPage() {
   const { section } = useParams();
   const navigate = useNavigate();
   const period = usePeriod();
-  const active = section === 'performance' ? 'performance' : 'pipeline';
+  const active: Section = (SECTIONS as readonly string[]).includes(section ?? '') ? (section as Section) : 'pipeline';
   const q = useQuery({ queryKey: ['leads-summary', period.query], queryFn: () => apiGet<Summary>('/api/leads/summary', period.query) });
   const campaignsQ = useQuery({ queryKey: ['campaign-options'], queryFn: () => apiGet<{ id: string; name: string; status: string }[]>('/api/campaigns/options') });
   const [manual, setManual] = useState(false);
@@ -73,6 +81,9 @@ export default function LeadsPage() {
         </div>
         <div className="row" style={{ flexWrap: 'wrap' }}>
           <PeriodSelect value={period} />
+          <Link to="/leads/performance" className="btn btn--outline" aria-current={active === 'performance' ? 'page' : undefined}>
+            <BarChart3 size={16} aria-hidden /> Performance <ChevronRight size={14} aria-hidden />
+          </Link>
           <Button icon={<Upload size={16} />} onClick={() => setImporting(true)}>
             Importieren
           </Button>
@@ -135,16 +146,10 @@ export default function LeadsPage() {
 
       <nav className="subnav" aria-label="Bereiche des Lead Centers">
         {LOCAL_NAV.map((n) => (
-          <Link key={n.key} to={`/leads${n.key === 'pipeline' ? '' : `/${n.key}`}`} className="subnav__item" aria-current={active === n.key ? 'page' : undefined}>
-            {n.label}
+          <Link key={n.key} to={'to' in n ? n.to : `/leads${n.key === 'pipeline' ? '' : `/${n.key}`}`} className="subnav__item" aria-current={active === n.key ? 'page' : undefined}>
+            {n.icon} {n.label}
           </Link>
         ))}
-        <Link to="/leads/setter" className="subnav__item">
-          <MessageCircle size={18} aria-hidden /> KI-WhatsApp-Setter
-        </Link>
-        <Link to="/settings/integrations" className="subnav__item">
-          CRM & Integrationen
-        </Link>
       </nav>
 
       {/* LC14/LC15 */}
@@ -162,6 +167,11 @@ export default function LeadsPage() {
 
       {active === 'pipeline' ? <LeadList campaigns={(campaignsQ.data ?? []).filter((c) => c.status !== 'archived')} /> : null}
       {active === 'performance' ? <LeadPerformance d={d} /> : null}
+      {active === 'qualification' ? <QualificationSection /> : null}
+      {active === 'appointments' ? <AppointmentsSection /> : null}
+      {active === 'crm' ? <CrmSection /> : null}
+      {active === 'automation' ? <AutomationSection /> : null}
+      {active === 'settings' ? <SettingsSection /> : null}
 
       <ManualLeadModal open={manual} onClose={() => setManual(false)} campaigns={campaignsQ.data ?? []} />
       <ImportLeadsModal open={importing} onClose={() => setImporting(false)} campaigns={campaignsQ.data ?? []} />

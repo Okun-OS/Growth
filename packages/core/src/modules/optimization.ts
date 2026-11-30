@@ -31,6 +31,7 @@ import {
   monitorRuns,
   platformMetricsDaily,
   recommendations,
+  tenants,
   withTenant,
   type Tx,
 } from '@okun/db';
@@ -178,9 +179,13 @@ export async function campaignSnapshot(tx: Tx, campaignId: string, now = new Dat
 const PRIORITY = { critical: 90, warn: 60, info: 30 } as const;
 const signalId = (s: Signal) => (s.subjectId ? `${s.key}:${s.subjectId}` : s.key);
 
-async function globalStop(tx: Tx) {
+/** Globaler Not-Aus (Superadmin) oder Not-Aus des Unternehmens für eigene Automatisierungen (A04, P39). */
+async function globalStop(tx: Tx, tenantId?: string) {
   const [f] = await tx.select({ on: featureFlags.defaultEnabled }).from(featureFlags).where(eq(featureFlags.key, 'global_job_stop'));
-  return Boolean(f?.on);
+  if (f?.on) return true;
+  if (!tenantId) return false;
+  const [t] = await tx.select({ stop: tenants.automationEmergencyStop }).from(tenants).where(eq(tenants.id, tenantId));
+  return Boolean(t?.stop);
 }
 
 export async function monitorCampaign(deps: CoreDeps, tenantId: string, campaignId: string, now = new Date()) {
@@ -252,7 +257,7 @@ async function autopilotPass(tx: Tx, tenantId: string, campaignId: string, pause
   if (!p?.confirmedAt) return { executed: 0, reason: 'rules_not_confirmed' };
   if (p.emergencyStop) return { executed: 0, reason: 'emergency_stop' };
   if (paused) return { executed: 0, reason: 'data_not_reliable' };
-  if (await globalStop(tx)) return { executed: 0, reason: 'global_stop' };
+  if (await globalStop(tx, tenantId)) return { executed: 0, reason: 'global_stop' };
   const [today] = await tx
     .select({ n: sql<number>`count(*)::int` })
     .from(changeLog)
@@ -293,7 +298,7 @@ export async function executeRecommendation(deps: CoreDeps, tenantId: string, re
     if (opts.autopilot) {
       // Erneute Prüfung direkt vor der Ausführung (Not-Aus kann inzwischen gesetzt sein)
       const [p] = await tx.select().from(automationPolicies).where(eq(automationPolicies.campaignId, r.campaignId!));
-      if (!p?.confirmedAt || p.emergencyStop || (await globalStop(tx))) {
+      if (!p?.confirmedAt || p.emergencyStop || (await globalStop(tx, tenantId))) {
         await tx.update(recommendations).set({ status: 'open', decidedAt: null, decisionNote: 'Autopilot gestoppt – erneut zur Freigabe vorgelegt' }).where(eq(recommendations.id, r.id));
         return { skip: 'stopped' as const };
       }

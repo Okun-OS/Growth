@@ -483,25 +483,78 @@ function AppointmentsSection({ d }: { d: LeadDetail }) {
           </span>
         </div>
       ))}
-      <Notice tone="info">Termine werden erst nach echter Kalenderverfügbarkeit gebucht. Ein Statuswechsel bucht keinen Termin. Kalender verbindest du im <Link to="/settings/integrations">Integrationscenter</Link>.</Notice>
+      <ManualAppointment leadId={d.lead.id} isTest={d.lead.isTest} />
+      <Notice tone="info">Automatische Buchungen (Setter, Landingpage) prüfen die echte Kalenderverfügbarkeit. Ein Statuswechsel bucht keinen Termin. Kalender verbindest du im <Link to="/settings/integrations">Integrationscenter</Link>; alle Termine siehst du unter <Link to="/leads/appointments">Termine & Kalender</Link>.</Notice>
     </div>
   );
 }
 
+/** Telefonisch o. ä. vereinbarten Termin erfassen (LC30) – manueller Termin ohne Kalendereintrag. */
+function ManualAppointment({ leadId, isTest }: { leadId: string; isTest: boolean }) {
+  const [when, setWhen] = useState('');
+  const [duration, setDuration] = useState(30);
+  const create = useActionMutation('appointment.create', { invalidate: [['lead', leadId], ['lead-appointments']], onSuccess: () => setWhen('') });
+  if (isTest) return null;
+  return (
+    <form
+      className="row"
+      style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (when) create.mutate({ leadId, startsAt: new Date(when).toISOString(), durationMinutes: duration });
+      }}
+    >
+      <Field label="Vereinbarten Termin erfassen">{(p) => <Input {...p} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />}</Field>
+      <Field label="Dauer (Min.)">{(p) => <Input {...p} type="number" min={10} max={480} value={duration} onChange={(e) => setDuration(Math.max(10, Math.min(480, Number(e.target.value) || 30)))} style={{ width: 100 }} />}</Field>
+      <Button type="submit" size="sm" loading={create.isPending} disabled={!when}>
+        Termin erfassen
+      </Button>
+    </form>
+  );
+}
+
+/** WhatsApp-Verlauf (LC31, LC32): letzte Nachrichten mit Status; Antworten und Übernahme im Setter-Chat. */
 function WhatsappSection({ d }: { d: LeadDetail }) {
+  const conv = useQuery({
+    queryKey: ['setter-conversation', d.conversation?.id],
+    queryFn: () => apiGet<{ conversation: { aiState: 'active' | 'paused' | 'stopped'; handoverReason: string | null }; window: { open: boolean; endsAt: string | null }; messages: { id: string; direction: 'in' | 'out'; author: string; body: string; status: string; blockReason: string | null; createdAt: string }[] }>(`/api/setter/conversations/${d.conversation!.id}`),
+    enabled: Boolean(d.conversation),
+  });
+  const last = (conv.data?.messages ?? []).slice(-6);
   return (
     <div className="stack">
       <p>
-        <MessageCircle size={16} aria-hidden /> Opt-in: {d.lead.consent.whatsapp?.granted ? 'erteilt' : 'nicht erteilt'}
+        <MessageCircle size={16} aria-hidden /> Opt-in: {d.lead.consent.whatsapp?.granted ? `erteilt (${d.lead.consent.whatsapp.source}, ${formatDateTimeDe(d.lead.consent.whatsapp.at)})` : 'nicht erteilt'}
       </p>
       {d.conversation ? (
-        <p>
-          Gesprächsstatus: <strong>{d.conversation.status}</strong> · zuletzt {formatDateTimeDe(d.conversation.updatedAt)}
-        </p>
+        <>
+          <p className="small">
+            {conv.data ? (conv.data.conversation.aiState === 'active' ? 'KI-Setter aktiv' : conv.data.conversation.aiState === 'paused' ? `Mensch übernimmt${conv.data.conversation.handoverReason ? ` – ${conv.data.conversation.handoverReason}` : ''}` : 'Gestoppt (Opt-out/Kontaktstopp)') : 'Lädt …'}
+            {conv.data ? ` · 24-Stunden-Fenster ${conv.data.window.open ? 'offen' : 'geschlossen'}` : ''}
+          </p>
+          <div className="lead-wa">
+            {last.length ? (
+              last.map((m) => (
+                <div key={m.id} className={`lead-wa__msg ${m.direction === 'in' ? 'is-in' : 'is-out'}`}>
+                  <span className="muted small">
+                    {m.direction === 'in' ? 'Lead' : m.author === 'ai' ? 'KI-Setter' : 'Team'} · {formatDateTimeDe(m.createdAt)}
+                    {m.status === 'blocked' || m.status === 'cancelled' ? ' · nicht gesendet' : ''}
+                  </span>
+                  <p>{m.body}</p>
+                </div>
+              ))
+            ) : (
+              <p className="muted small">Noch keine Nachrichten.</p>
+            )}
+          </div>
+          <Link to={`/leads/setter?c=${d.conversation.id}`} className="btn btn--outline btn--sm">
+            Chat öffnen – antworten oder übernehmen
+          </Link>
+        </>
       ) : (
         <p className="muted">Kein WhatsApp-Verlauf vorhanden.</p>
       )}
-      <Notice tone="info">Nachrichten werden nur mit gültigem Opt-in, genehmigten Vorlagen bzw. im 24-Stunden-Fenster gesendet. Der Setter-Verlauf mit Übernahme durch Menschen ist Teil des Setter-Moduls.</Notice>
+      <Notice tone="info">Nachrichten werden nur mit gültigem Opt-in, genehmigten Vorlagen bzw. im 24-Stunden-Fenster gesendet. Im Chat kannst du die KI pausieren und selbst antworten.</Notice>
     </div>
   );
 }

@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 295 · 🟡 teilweise: 127 · 🧪 Testadapter: 21 · ⬜ offen: 88 · ⛔ blockiert: 13 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 306 · 🟡 teilweise: 125 · 🧪 Testadapter: 21 · ⬜ offen: 79 · ⛔ blockiert: 13 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -22,9 +22,9 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | KI-Landingpage-Builder (S. 38, 55–61) | 40 | 🟡 teilweise: 15 · ✅ umgesetzt: 22 · ⬜ offen: 3 |
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ✅ umgesetzt: 6 · 🟡 teilweise: 6 |
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
-| Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 21 · ⬜ offen: 8 · 🟡 teilweise: 10 · 🧪 Testadapter: 1 |
+| Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 31 · 🟡 teilweise: 8 · 🧪 Testadapter: 1 |
 | KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 28 · 🟡 teilweise: 8 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
-| Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 18 · ⬜ offen: 15 · 🟡 teilweise: 7 |
+| Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 19 · ⬜ offen: 14 · 🟡 teilweise: 7 |
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 14 · ⬜ offen: 11 · ⛔ blockiert: 4 · 🟡 teilweise: 10 · 🧪 Testadapter: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 9 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 21 · ⛔ blockiert: 3 · 🟡 teilweise: 7 · 🧪 Testadapter: 4 · ⬜ offen: 5 |
@@ -361,12 +361,12 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | LC05 | Umsatz | 72 | Kennzahlen & Pipeline | ✅ umgesetzt | apps/web/src/pages/leads/LeadsPage.tsx, /api/leads/summary | settings-api.test.ts | Anfragen und Kontakte getrennt |
 | LC06 | Performance | 72 | Kennzahlen & Pipeline | ✅ umgesetzt | apps/web/src/pages/leads/LeadsPage.tsx, /api/leads/summary | settings-api.test.ts | Anfragen und Kontakte getrennt |
 | LC07 | Leads & Pipeline | 72 | Kennzahlen & Pipeline | ✅ umgesetzt | apps/web/src/pages/leads/LeadsPage.tsx, /api/leads/summary | settings-api.test.ts | Anfragen und Kontakte getrennt |
-| LC08 | Qualifizierung | 72 | Qualifizierung, Setter, Termine | ⬜ offen | — | — |  |
-| LC09 | WhatsApp-Setter | 72 | Qualifizierung, Setter, Termine | ⬜ offen | — | — |  |
-| LC10 | Termine & Kalender | 73 | Qualifizierung, Setter, Termine | ⬜ offen | — | — |  |
-| LC11 | CRM & Integrationen | 73 | CRM & Integrationen | 🟡 teilweise | Link Integrationscenter | — |  |
-| LC12 | Automatisierung | 73 | Automatisierung, Einstellungen | ⬜ offen | — | — |  |
-| LC13 | Einstellungen | 73 | Automatisierung, Einstellungen | ⬜ offen | — | — |  |
+| LC08 | Qualifizierung | 72 | Qualifizierung | ✅ umgesetzt | LeadCenterSections › Qualifizierung (Profile, Kriterien, Punkte, Ausschlüsse, Übergabe; Quote nach Quelle/Kampagne) | packages/core/test/lead-center.test.ts |  |
+| LC09 | WhatsApp-Setter | 72 | WhatsApp-Setter | ✅ umgesetzt | Bereich verlinkt auf Leads › KI-WhatsApp-Setter | setter.test.ts |  |
+| LC10 | Termine & Kalender | 73 | Termine & Kalender | ✅ umgesetzt | Terminliste, 7-Tage-Ansicht, Status, Umbuchung, Kalender-Storno | packages/core/test/lead-center.test.ts | Kalender-Liveadapter folgen (Testkalender) |
+| LC11 | CRM & Integrationen | 73 | CRM & Integrationen | ✅ umgesetzt | Verbundene CRM, Sync-Status je Lead, Wiederholung ohne Dubletten (crm.retryFailed) | packages/core/test/lead-center.test.ts, setter.test.ts |  |
+| LC12 | Automatisierung | 73 | Automatisierung | ✅ umgesetzt | Rundlauf-Zuweisung (lead_center_settings), Überblick der Abläufe, unternehmensweiter Not-Aus | packages/core/test/lead-center.test.ts |  |
+| LC13 | Einstellungen | 73 | Einstellungen | ✅ umgesetzt | Rollen & Rechte aus der Rollenmatrix, Kontaktregeln, protokollierter CSV-Export | packages/core/test/lead-center.test.ts | Aufbewahrungsfristen offen |
 | LC14 | Growth AI Lead Assistant | 73 | Lead Assistant & Analyse | 🟡 teilweise | assistant, insights.appointmentFunnel | — | LLM-Zugang nötig |
 | LC15 | Lead-Analyse starten | 73 | Lead Assistant & Analyse | 🟡 teilweise | assistant, insights.appointmentFunnel | — | LLM-Zugang nötig |
 | LC16 | Vertriebspipeline | 73 | Pipeline, Liste, Filter, Detail | ✅ umgesetzt | components/leads/LeadList.tsx | Playwright, core-chain.test.ts | Drag-and-drop, Sammelaktionen mit Einzelprotokoll |
@@ -378,19 +378,19 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | LC22 | Pagination & Auswahl | 74 | Pipeline, Liste, Filter, Detail | ✅ umgesetzt | components/leads/LeadList.tsx | Playwright, core-chain.test.ts | Drag-and-drop, Sammelaktionen mit Einzelprotokoll |
 | LC23 | Lead manuell anlegen / importieren | 74 | Pipeline, Liste, Filter, Detail | ✅ umgesetzt | components/leads/LeadList.tsx | Playwright, core-chain.test.ts | Drag-and-drop, Sammelaktionen mit Einzelprotokoll |
 | LC24 | Status & Zuständigkeit | 74 | Pipeline, Liste, Filter, Detail | ✅ umgesetzt | components/leads/LeadList.tsx | Playwright, core-chain.test.ts | Drag-and-drop, Sammelaktionen mit Einzelprotokoll |
-| LC25 | Favorit & Schnellmenü | 74 | Schnellmenü | 🟡 teilweise | RowMenu | — | Export offen |
+| LC25 | Favorit & Schnellmenü | 74 | Favorit & Schnellmenü | ✅ umgesetzt | RowMenu, Favoriten; CSV-Export mit Formelschutz und Audit | packages/core/test/lead-center.test.ts |  |
 | LC26 | Übersicht & Kontaktdaten | 75 | Profil & Aktivitäten | ✅ umgesetzt | LeadDetailPanel | — |  |
 | LC27 | Aktivitäten | 75 | Profil & Aktivitäten | ✅ umgesetzt | LeadDetailPanel | — |  |
 | LC28 | Notizen & Dateien | 75 | Notizen & Dateien | 🟡 teilweise | Notizen | — | Anhänge offen |
 | LC29 | Qualifizierung & Lead-Score | 75 | Qualifizierung & Score | ✅ umgesetzt | LeadDetailPanel | core-chain.test.ts | Getrennt von Abrechnung |
-| LC30 | Nächster Schritt & Termin | 75 | Termine & WhatsApp-Verlauf | 🟡 teilweise | Anzeige | — | Buchung/Setter-Verlauf mit Setter-Modul |
-| LC31 | WhatsApp-Verlauf | 75 | Termine & WhatsApp-Verlauf | 🟡 teilweise | Anzeige | — | Buchung/Setter-Verlauf mit Setter-Modul |
-| LC32 | Nachricht & Übergabe | 75 | Nachricht & Übergabe | ⬜ offen | — | — |  |
+| LC30 | Nächster Schritt & Termin | 75 | Nächster Schritt & Termin | ✅ umgesetzt | Nächster Schritt, manueller Termin im Lead-Panel (appointment.create) | packages/core/test/lead-center.test.ts |  |
+| LC31 | WhatsApp-Verlauf | 75 | WhatsApp-Verlauf | ✅ umgesetzt | Letzte Nachrichten mit Status im Lead-Panel, Sprung in den Setter-Chat | setter-api.test.ts |  |
+| LC32 | Nachricht & Übergabe | 75 | Nachricht & Übergabe | ✅ umgesetzt | Setter-Chat: Übernahme/Pause, Nachrichten nur nach Kontakt-/Kanalprüfung (24-h-Fenster, Vorlagen) | setter.test.ts | Anhänge/Spracheingabe im Chat folgen |
 | LC33 | Automatischer Lead-Eingang | 76 | Automatischer Lead-Eingang | 🟡 teilweise | ingestLead, lead-webhooks.ts, submitPublicForm | core-chain.test.ts, lead-webhooks.test.ts, forms.test.ts | OKUN-Formulare live; Meta/Google-Webhooks implementiert, mit echten Konten noch nicht getestet; Setter-Start nach Lead-Eingang umgesetzt (setter-runtime.ts) |
 | LC34 | Dubletten & Identität | 76 | Dubletten & Identität | ✅ umgesetzt | ingestLead | core-chain.test.ts |  |
 | LC35 | CRM-Synchronisierung | 76 | CRM-Synchronisierung | 🧪 Testadapter | lead-followups.ts | lead-followups.test.ts | Engine mit externen Referenzen; nur Test-CRM |
-| LC36 | Kalender & Conversion-Feedback | 76 | Feedback & Optimierung | ⬜ offen | — | — |  |
-| LC37 | Proaktive Growth AI Optimierung | 76 | Feedback & Optimierung | ⬜ offen | — | — |  |
+| LC36 | Kalender & Conversion-Feedback | 76 | Kalender & Conversion-Feedback | 🟡 teilweise | Stattgefunden/No-show/Absage/Umbuchung werden ins CRM übertragen | packages/core/test/lead-center.test.ts | Conversion-Signale an Werbeplattformen nach Consent-Freigabe |
+| LC37 | Proaktive Growth AI Optimierung | 76 | Proaktive Growth AI Optimierung | 🟡 teilweise | Optimization Engine: Leadqualität, Setter-Antwortquote, qualifizierte Leads ohne Termin | optimization.test.ts |  |
 | LC38 | KI-Aktionszugriff | 76 | KI-Zugriff & Kontaktregeln | 🟡 teilweise | Aktionen, Kontaktstopp, Opt-in-Prüfung | lead-followups.test.ts |  |
 | LC39 | Datenschutz & Kontaktregeln | 76 | KI-Zugriff & Kontaktregeln | 🟡 teilweise | Aktionen, Kontaktstopp, Opt-in-Prüfung | lead-followups.test.ts |  |
 | LC40 | Abrechenbare Leads & Audit | 76 | Abrechenbare Leads | ✅ umgesetzt | billing-rules.ts | core-chain.test.ts |  |
@@ -465,7 +465,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | U19 | Angebot auswählen | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings | — | Versionierung, Bestätigung |
 | U20 | Zielgruppenprofile | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings | — | Versionierung, Bestätigung |
 | U21 | Zielgruppen entwickeln | 88 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings | — | Versionierung, Bestätigung |
-| U22 | Qualifizierungsvorgaben | 88 | Qualifizierungsvorgaben | ⬜ offen | — | — |  |
+| U22 | Qualifizierungsvorgaben | 88 | Qualifizierungsvorgaben | ✅ umgesetzt | qualification.saveProfile/deleteProfile (qualification_profiles) | packages/core/test/lead-center.test.ts |  |
 | U23 | Logos und Medien | 88 | Logos, Farben, Regeln | ✅ umgesetzt | brand.update, BrandSettings | — |  |
 | U24 | Farben und Typografie | 88 | Logos, Farben, Regeln | ✅ umgesetzt | brand.update, BrandSettings | — |  |
 | U25 | Brand-Regeln | 88 | Logos, Farben, Regeln | ✅ umgesetzt | brand.update, BrandSettings | — |  |
