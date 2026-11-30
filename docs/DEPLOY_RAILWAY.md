@@ -342,9 +342,13 @@ LOG_LEVEL=info
 
 ### Was live erst nach Freigaben der Plattformen geht
 
-- **Meta, Google Ads, WhatsApp**: brauchen App-Prüfungen bzw. API-Zugänge der Plattformen (Wochen). Bis dahin zeigen
-  diese Funktionen „nicht verbunden“ – keine Veröffentlichung, keine Plattform-Leads, keine Testdaten. Eigene Formulare,
-  Landingpages, Lead Center, Growth AI und Abrechnung funktionieren unabhängig davon.
+- **Meta, Google Ads, WhatsApp**: Live-Veröffentlichung ist **noch nicht umgesetzt**. Vorhanden sind die
+  Publishing-Engine (Freigabe, Schritte, Wiederholung, Abgleich), Entwürfe, Creatives und der Testmodus; es fehlen die
+  Live-Anmeldung beim Anbieter (OAuth) und die Live-Adapter für die Marketing-APIs. Voraussetzung auf OKUN-Seite:
+  Meta-Entwickler-App mit Unternehmensverifizierung und App-Prüfung, Google-Cloud-Projekt mit OAuth-Freigabe und
+  Google-Ads-Entwicklertoken (Basic/Standard Access), dazu Testwerbekonten für die Abnahme ohne Ausgaben. Bis dahin
+  zeigen diese Funktionen „nicht verbunden“ – keine Veröffentlichung, keine Plattform-Leads, keine Testdaten. Eigene
+  Formulare, Landingpages, Lead Center, Growth AI und Abrechnung funktionieren unabhängig davon.
 - **Dokument-Import** (Wissensbasis): live nur mit Schadsoftware-Prüfung. Optional einen Railway-Service aus dem Image
   `clamav/clamav` anlegen und `MALWARE_SCANNER=clamav`, `CLAMAV_HOST=<service>.railway.internal`, `CLAMAV_PORT=3310`
   setzen; sonst bleibt nur der Dokument-Import gesperrt.
