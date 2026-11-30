@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 326 · 🟡 teilweise: 123 · 🧪 Testadapter: 21 · ⬜ offen: 60 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 336 · 🟡 teilweise: 120 · 🧪 Testadapter: 21 · ⬜ offen: 53 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -25,7 +25,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 31 · 🟡 teilweise: 8 · 🧪 Testadapter: 1 |
 | KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 29 · 🟡 teilweise: 7 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
 | Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 34 · 🟡 teilweise: 5 · ⛔ blockiert: 1 |
-| Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 17 · ⬜ offen: 8 · ⛔ blockiert: 4 · 🟡 teilweise: 10 · 🧪 Testadapter: 1 |
+| Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · ⛔ blockiert: 4 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 9 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 22 · ⛔ blockiert: 3 · 🟡 teilweise: 8 · 🧪 Testadapter: 4 · ⬜ offen: 3 |
 | Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 22 · 🟡 teilweise: 7 · ⬜ offen: 11 |
@@ -490,10 +490,10 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | ID | Funktion | Seite(n) | Modul | Status | Umsetzung | Tests | Hinweis |
 |---|---|---|---|---|---|---|---|
 | I01 | Integrationen | 92 | Integrationen | ✅ umgesetzt | IntegrationsSettings | settings-api.test.ts |  |
-| I02 | Daten-Synchronisation | 92 | Daten-Synchronisation | ⬜ offen | — | — |  |
+| I02 | Daten-Synchronisation | 92 | Daten-Synchronisation | ✅ umgesetzt | Integrationscenter › Daten-Synchronisation: Datenarten, letzte Aktualisierung und Datenalter, Zustand, letzter Lauf, Laufprotokoll je Verbindung | packages/core/test/integrations.test.ts |  |
 | I03 | API & Webhooks | 92 | API & Webhooks | ✅ umgesetzt | Einstellungen › API & Webhooks (ApiSettings), nur Inhaber/Admin | apps/api/test/public-api.test.ts |  |
-| I04 | Zugriffsrechte | 92 | Zugriffsrechte | ⬜ offen | — | — |  |
-| I05 | Einstellungen | 93 | Einstellungen | ⬜ offen | — | — |  |
+| I04 | Zugriffsrechte | 92 | Zugriffsrechte | ✅ umgesetzt | Gewährte Anbieter-Rechte und Ressourcen je Verbindung; Nutzung in OKUN je Funktion (Veröffentlichung, Lead-Übernahme, Setter, CRM, Terminbuchung) – serverseitig durchgesetzt; Rollenübersicht | packages/core/test/integrations.test.ts | Rechte beim Anbieter erweitert nur der Nutzer über die offizielle Autorisierung |
+| I05 | Einstellungen | 93 | Einstellungen | ✅ umgesetzt | integration.saveSettings: automatische Abgleiche, Meldung bei Handlungsbedarf, Schwelle für veraltete Daten | packages/core/test/integrations.test.ts |  |
 | I06 | Kennzahlen | 93 | Kennzahlen, Protokoll, Bibliothek, Details | ✅ umgesetzt | integrations.ts, IntegrationsSettings | settings-api.test.ts | Nur produktiv konfigurierte Adapter als live verfügbar |
 | I07 | Verbindungsprotokoll | 93 | Kennzahlen, Protokoll, Bibliothek, Details | ✅ umgesetzt | integrations.ts, IntegrationsSettings | settings-api.test.ts | Nur produktiv konfigurierte Adapter als live verfügbar |
 | I08 | Zurück-Navigation | 93 | Kennzahlen, Protokoll, Bibliothek, Details | ✅ umgesetzt | integrations.ts, IntegrationsSettings | settings-api.test.ts | Nur produktiv konfigurierte Adapter als live verfügbar |
@@ -503,32 +503,32 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | I12 | System verbinden | 93 | System verbinden | ⛔ blockiert | startLiveConnect | settings-api.test.ts | Live-OAuth erst mit Zugängen; Testverbindung verfügbar |
 | I13 | Mehrere Konten | 94 | Mehrere Konten | 🟡 teilweise | integrationResources | — |  |
 | I14 | Verbindung verwalten | 94 | Verbindung verwalten | ✅ umgesetzt | integration.test/disconnect | — | Trennen stoppt externe Anzeigen nicht (Hinweis) |
-| I15 | Growth AI Setup | 94 | Growth AI Setup | ⬜ offen | — | — |  |
-| I16 | Einrichtungsfortschritt | 94 | Einrichtungsfortschritt | ✅ umgesetzt | onboardingState | settings-api.test.ts |  |
+| I15 | Growth AI Setup | 94 | Growth AI Setup | 🟡 teilweise | Setup-Assistent mit Fokus „integrations“: fehlende/gestörte Verbindungen mit Lösung im Kontext; darf testen, Synchronisierung nur mit Freigabe, keine Rechteerweiterung | packages/core/test/integrations.test.ts | Gesprächsführung erst mit verbundenem Sprachmodell |
+| I16 | Einrichtungsfortschritt | 94 | Einrichtungsfortschritt | ✅ umgesetzt | Pflicht- und optionale Schritte (Werbekonten Pflicht; WhatsApp, CRM, Kalender, Tracking, Datenabgleich optional) im Integrationscenter und Onboarding | packages/core/test/integrations.test.ts |  |
 | I17 | Meta Ads | 94 | Meta, Google, WhatsApp | ⛔ blockiert | Testadapter | publishing.test.ts | Live-Zugänge fehlen |
 | I18 | Google Ads | 94 | Meta, Google, WhatsApp | ⛔ blockiert | Testadapter | publishing.test.ts | Live-Zugänge fehlen |
 | I19 | WhatsApp Business | 94 | Meta, Google, WhatsApp | ⛔ blockiert | Testadapter | publishing.test.ts | Live-Zugänge fehlen |
 | I20 | CRM-Anbindung | 94 | CRM | 🧪 Testadapter | lead-followups.ts | lead-followups.test.ts |  |
-| I21 | Kalender | 95 | Kalender, Tracking, Automatisierung | ⬜ offen | — | — |  |
-| I22 | Tracking | 95 | Kalender, Tracking, Automatisierung | ⬜ offen | — | — |  |
-| I23 | Automatisierung | 95 | Kalender, Tracking, Automatisierung | ⬜ offen | — | — |  |
-| I24 | Feldzuordnung | 95 | Feldzuordnung, Richtung | 🟡 teilweise | fieldMappings (Standardzuordnung) | lead-followups.test.ts | Oberfläche offen |
-| I25 | Synchronisierungsrichtung | 95 | Feldzuordnung, Richtung | 🟡 teilweise | fieldMappings (Standardzuordnung) | lead-followups.test.ts | Oberfläche offen |
-| I26 | Lead-Import | 95 | Import, Feedback, Sync | 🟡 teilweise | Worker-Jobs | — |  |
-| I27 | Vertriebsfeedback | 95 | Import, Feedback, Sync | 🟡 teilweise | Worker-Jobs | — |  |
-| I28 | Synchronisierung starten | 95 | Import, Feedback, Sync | 🟡 teilweise | Worker-Jobs | — |  |
-| I29 | Automatische Synchronisierung | 96 | Import, Feedback, Sync | 🟡 teilweise | Worker-Jobs | — |  |
-| I30 | Fehlererkennung | 96 | Import, Feedback, Sync | 🟡 teilweise | Worker-Jobs | — |  |
+| I21 | Kalender | 95 | Kalender | 🟡 teilweise | Testkalender mit Verfügbarkeitsprüfung, Buchung nur in freien Zeiten, Nutzung je Verbindung | setter.test.ts, integrations.test.ts | Live-Adapter Google/Microsoft/Cal.com nach OAuth-Freigabe |
+| I22 | Tracking | 95 | Tracking | ⬜ offen | Katalog: Google Tag Manager, GA4 als „nicht verfügbar“ | — | Erst nach freigegebenem Consent-Konzept |
+| I23 | Automatisierung | 95 | Automatisierung | ✅ umgesetzt | Make, Zapier und eigene Systeme über signierte Webhooks (freigegebene Ereignisse) und REST-API mit eingeschränkten Schlüsseln | public-api.test.ts |  |
+| I24 | Feldzuordnung | 95 | Feldzuordnung | ✅ umgesetzt | Editor: Quell-/Zielfelder, Pflichtfelder, Statusmapping, führendes System, Vorschau mit Testlead bzw. gekennzeichneten Beispieldaten; Validierung (Dubletten-Schlüssel, doppelte Ziele); Pflichtfelder blockieren unvollständige Übertragung | packages/core/test/integrations.test.ts |  |
+| I25 | Synchronisierungsrichtung | 95 | Synchronisierungsrichtung | 🟡 teilweise | Richtung je Datenart und Konfliktregel festlegbar; „nur eingehend“ sendet nichts | packages/core/test/integrations.test.ts | Eingehende Synchronisierung (CRM → OKUN) mit den Live-Adaptern |
+| I26 | Lead-Import | 95 | Lead-Import | 🟡 teilweise | Ereignisgesteuerte Aufnahme (Meta/Google) mit externen IDs, Dubletten und Zuordnung; Übernahme je Verbindung abschaltbar | lead-webhooks.test.ts | Nachladen fehlender Ereignisse mit Live-Zugängen |
+| I27 | Vertriebsfeedback | 95 | Vertriebsfeedback | 🟡 teilweise | Qualifikation, Termine, Abschlüsse und Umsatz im Lead Center; Übertragung ins CRM | lead-center.test.ts | Conversion-Rückmeldung an Plattformen nach Consent-Freigabe |
+| I28 | Synchronisierung starten | 95 | Synchronisierung starten | ✅ umgesetzt | integration.syncNow je Verbindung oder global (externe Wirkung → Growth AI nur mit Freigabe); Fortschritt, Ergebnis, betroffene Datensätze | packages/core/test/integrations.test.ts |  |
+| I29 | Automatische Synchronisierung | 96 | Automatische Synchronisierung | ✅ umgesetzt | Webhooks + geplante Abgleiche (Kampagnenstatus 15 min, stündliche Wartung: CRM-Wiederholung, Vorlagenstatus); letzte Aktualisierung und Datenalter sichtbar | packages/core/test/integrations.test.ts |  |
+| I30 | Fehlererkennung | 96 | Fehlererkennung | ✅ umgesetzt | Abgelaufene/entzogene Rechte (Status „abgelaufen“), fehlende Rechte/Zahlung, Fehler, veraltete Daten, abgelehnte Datensätze (Pflichtfelder); betroffene Funktionen und Kampagnen markiert | packages/core/test/integrations.test.ts |  |
 | I31 | Wiederholung und Abgleich | 96 | Wiederholung & Abgleich | ✅ umgesetzt | Job-Queue, externe Referenzen | lead-followups.test.ts, publishing.test.ts |  |
-| I32 | Benachrichtigungen | 96 | Benachrichtigungen | 🟡 teilweise | notify() | — |  |
+| I32 | Benachrichtigungen | 96 | Benachrichtigungen | ✅ umgesetzt | Handlungsbedarf über D05 mit Lösung und betroffenen Kampagnen, höchstens einmal täglich je Verbindung und Thema; abschaltbar | packages/core/test/integrations.test.ts |  |
 | I33 | API-Zugang | 96 | API-Zugang | ✅ umgesetzt | api-access.ts (Schlüssel mit Rechten, Ablauf, Rotation, Widerruf, Testschlüssel), REST-API v1 (public-api.ts), Dokumentation | apps/api/test/public-api.test.ts | Klartext nur einmal angezeigt; Hash gespeichert; externe/kostenpflichtige Aktionen über API gesperrt |
 | I34 | Webhooks | 96 | Webhooks | ✅ umgesetzt | Ereignisse lead.created/updated, appointment.booked/updated; HMAC-Signatur mit Zeitstempel, Testereignis, Zustellprotokoll, Wiederholung, Schutz vor internen Zielen | apps/api/test/public-api.test.ts |  |
 | I35 | Aktivitätsprotokoll | 96 | Aktivitätsprotokoll | ✅ umgesetzt | integrationLogs | — |  |
-| I36 | Growth AI Optimierung | 97 | Growth AI Optimierung | ⬜ offen | — | — |  |
+| I36 | Growth AI Optimierung | 97 | Growth AI Optimierung | 🟡 teilweise | Diagnose im Kontext (fehlende Verbindungen, Störungen, Datenlücken), Testen, Synchronisierung vorschlagen; keine eigenmächtige Rechteerweiterung | packages/core/test/integrations.test.ts | Gesprächsführung erst mit verbundenem Sprachmodell |
 | I37 | Rollen und Zugriffsrechte | 97 | Rollen & Geheimnisse | ✅ umgesetzt | Leserechte fail-closed, AES-GCM | settings-api.test.ts |  |
 | I38 | Geheimnisse und Datenschutz | 97 | Rollen & Geheimnisse | ✅ umgesetzt | Leserechte fail-closed, AES-GCM | settings-api.test.ts |  |
 | I39 | Adapter-Architektur | 98 | Adapter-Architektur | ✅ umgesetzt | packages/integrations | alle Tests |  |
-| I40 | Abnahme und Trennung | 98 | Abnahme & Trennung | 🟡 teilweise | — | settings-api.test.ts |  |
+| I40 | Abnahme und Trennung | 98 | Abnahme & Trennung | ✅ umgesetzt | Abnahmetests: Rechteentzug/Ablauf, Konflikte/Validierung, Mandantentrennung, Reconnect, Trennung verhindert neue Aktionen und zeigt laufende Kampagnen | packages/core/test/integrations.test.ts, lead-webhooks.test.ts |  |
 
 ## Abrechnung & Preismodelle (S. 99–101)
 

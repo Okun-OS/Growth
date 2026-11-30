@@ -47,6 +47,7 @@ const SetterPage = lazy(() => import('../pages/leads/setter/SetterPage'));
 const OnboardingPage = lazy(() => import('../pages/onboarding/OnboardingPage'));
 const SettingsPage = lazy(() => import('../pages/settings/SettingsPage'));
 const CompanyProfilePage = lazy(() => import('../pages/company/CompanyProfilePage'));
+const IntegrationsCenterPage = lazy(() => import('../pages/integrations/IntegrationsCenterPage'));
 const BillingConfirmPage = lazy(() => import('../pages/settings/BillingConfirmPage'));
 const InviteAcceptPage = lazy(() => import('../pages/auth/InviteAcceptPage'));
 const DevMailPage = lazy(() => import('../pages/DevMailPage'));
@@ -168,6 +169,7 @@ const router = createBrowserRouter([
           { path: '/onboarding', element: <OnboardingPage /> },
           { path: '/settings', element: <SettingsPage /> },
           { path: '/settings/company/:tab?', element: <CompanyProfilePage /> },
+          { path: '/settings/integrations/:tab?', element: <IntegrationsCenterPage /> },
           { path: '/settings/:section/*', element: <SettingsPage /> },
           { path: '/billing/confirm', element: <BillingConfirmPage /> },
           { path: '*', element: <NotFoundPage /> },

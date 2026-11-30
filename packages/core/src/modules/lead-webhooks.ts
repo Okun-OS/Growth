@@ -21,6 +21,7 @@ import { registerJobHandlers } from '../worker/handlers.js';
 import type { CoreDeps } from '../deps.js';
 import { ingestLead, type LeadIngestInput } from './leads.js';
 import { nativeFormFor } from './ads.js';
+import { connectionUsageAllowed } from './integrations.js';
 
 type Contact = LeadIngestInput['contact'];
 
@@ -229,6 +230,10 @@ registerJobHandlers((deps) => ({
       await markEvent(deps, p.eventId, 'failed', 'Verbindung nicht (mehr) aktiv');
       h.fatal('Meta-Verbindung nicht aktiv');
     }
+    if (!connectionUsageAllowed(conn!, 'leadImport')) {
+      await markEvent(deps, p.eventId, 'failed', 'Lead-Übernahme ist für diese Verbindung unter „Zugriffsrechte“ deaktiviert');
+      h.fatal('Lead-Übernahme deaktiviert');
+    }
     if (!deps.external.metaLeads) {
       await markEvent(deps, p.eventId, 'failed', 'Lead-Abruf bei Meta ist nicht konfiguriert');
       h.fatal('Meta-Leadabruf nicht konfiguriert');
@@ -287,10 +292,11 @@ export async function receiveGoogleLeadWebhook(deps: CoreDeps, connectionId: str
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) throw new AppError('unauthenticated', 'Ungültiger Schlüssel.');
   const [conn] = await deps.db.system
-    .select({ id: integrationConnections.id, tenantId: integrationConnections.tenantId, mode: integrationConnections.mode, status: integrationConnections.status })
+    .select({ id: integrationConnections.id, tenantId: integrationConnections.tenantId, mode: integrationConnections.mode, status: integrationConnections.status, settings: integrationConnections.settings })
     .from(integrationConnections)
     .where(and(eq(integrationConnections.id, connectionId), eq(integrationConnections.provider, 'google_ads')));
   if (!conn || conn.status !== 'connected') throw new AppError('not_found', 'Verbindung nicht gefunden.');
+  if (!connectionUsageAllowed(conn, 'leadImport')) throw new AppError('precondition_failed', 'Die Lead-Übernahme ist für diese Verbindung deaktiviert.');
   const [ev] = await deps.db.system
     .insert(inboundWebhookEvents)
     .values({ provider: 'google_leadform', externalEventId: p.lead_id, tenantId: conn.tenantId, eventType: p.is_test ? 'lead_test' : 'lead', signatureValid: true, status: 'received', payloadRedacted: { leadId: p.lead_id, formId: p.form_id ?? null, campaignId: p.campaign_id ?? null, creativeId: p.creative_id ?? null, isTest: Boolean(p.is_test) } })

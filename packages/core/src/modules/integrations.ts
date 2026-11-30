@@ -30,29 +30,40 @@ interface CatalogEntry {
   /** Testadapter vorhanden */
   sandboxAdapter: boolean;
   core: boolean;
+  /** Verbindungsweg: offizielle Autorisierung oder über API-Schlüssel und Webhooks (I23, I33, I34) */
+  connectVia?: 'oauth' | 'webhooks';
+  /** Synchronisierte Datenarten (Anzeige in den Details, I11) */
+  syncScope?: string[];
 }
 
 export const INTEGRATION_CATALOG: CatalogEntry[] = [
-  { provider: 'meta_ads', name: 'Meta Ads', category: 'ads', description: 'Facebook- und Instagram-Kampagnen, Leadformulare, Insights.', dataTypes: ['Kampagnen', 'Anzeigen', 'Leads', 'Kennzahlen'], requirement: 'Meta-App mit App-Review (ads_management, leads_retrieval, pages_manage_ads), Business-Verifizierung', liveAdapter: false, sandboxAdapter: true, core: true },
-  { provider: 'google_ads', name: 'Google Ads', category: 'ads', description: 'Such- und Performance-Kampagnen, Leadformulare, Kennzahlen.', dataTypes: ['Kampagnen', 'Anzeigen', 'Leads', 'Kennzahlen'], requirement: 'Google-Ads-Entwicklertoken (Standardzugriff), OAuth-Client, Verwaltungskonto (MCC)', liveAdapter: false, sandboxAdapter: true, core: true },
-  { provider: 'whatsapp', name: 'WhatsApp Business', category: 'communication', description: 'Cloud API mit Embedded Signup für den KI-Setter.', dataTypes: ['Nachrichten', 'Vorlagen', 'Zustellstatus'], requirement: 'Meta-App mit WhatsApp-Produkt, verifiziertes Business-Konto, Rufnummer, Embedded-Signup-Konfiguration', liveAdapter: true, sandboxAdapter: true, core: true },
-  { provider: 'okun_crm', name: 'OKUN CRM', category: 'crm', description: 'Eigenes CRM von OKUN.', dataTypes: ['Kontakte', 'Deals', 'Status'], requirement: 'API-Vertrag des OKUN CRM (Endpunkte, Authentifizierung)', liveAdapter: false, sandboxAdapter: true, core: false },
-  { provider: 'hubspot', name: 'HubSpot', category: 'crm', description: 'Kontakte und Deals synchronisieren.', dataTypes: ['Kontakte', 'Deals', 'Status'], requirement: 'HubSpot-App (OAuth) mit CRM-Scopes', liveAdapter: false, sandboxAdapter: true, core: false },
-  { provider: 'pipedrive', name: 'Pipedrive', category: 'crm', description: 'Personen und Deals synchronisieren.', dataTypes: ['Personen', 'Deals', 'Status'], requirement: 'Pipedrive-App (OAuth)', liveAdapter: false, sandboxAdapter: true, core: false },
+  { provider: 'meta_ads', name: 'Meta Ads', category: 'ads', description: 'Facebook- und Instagram-Kampagnen, Leadformulare, Insights.', dataTypes: ['Kampagnen', 'Anzeigen', 'Leads', 'Kennzahlen'], requirement: 'Meta-App mit App-Review (ads_management, leads_retrieval, pages_manage_ads), Business-Verifizierung', liveAdapter: false, sandboxAdapter: true, core: true , syncScope: ['Kampagnen & Anzeigen', 'Leads (Instant Forms)', 'Performance-Daten', 'Kosten & Budget'] },
+  { provider: 'google_ads', name: 'Google Ads', category: 'ads', description: 'Such- und Performance-Kampagnen, Leadformulare, Kennzahlen.', dataTypes: ['Kampagnen', 'Anzeigen', 'Leads', 'Kennzahlen'], requirement: 'Google-Ads-Entwicklertoken (Standardzugriff), OAuth-Client, Verwaltungskonto (MCC)', liveAdapter: false, sandboxAdapter: true, core: true , syncScope: ['Kampagnen & Anzeigen', 'Leads (Lead-Formulare)', 'Performance-Daten', 'Kosten & Budget'] },
+  { provider: 'whatsapp', name: 'WhatsApp Business', category: 'communication', description: 'Cloud API mit Embedded Signup für den KI-Setter.', dataTypes: ['Nachrichten', 'Vorlagen', 'Zustellstatus'], requirement: 'Meta-App mit WhatsApp-Produkt, verifiziertes Business-Konto, Rufnummer, Embedded-Signup-Konfiguration', liveAdapter: true, sandboxAdapter: true, core: true , syncScope: ['Vorlagenstatus', 'Nachrichten & Zustellstatus (Webhooks)'] },
+  { provider: 'okun_crm', name: 'OKUN CRM', category: 'crm', description: 'Eigenes CRM von OKUN.', dataTypes: ['Kontakte', 'Deals', 'Status'], requirement: 'API-Vertrag des OKUN CRM (Endpunkte, Authentifizierung)', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Kontakte', 'Deals & Status'] },
+  { provider: 'hubspot', name: 'HubSpot', category: 'crm', description: 'Kontakte und Deals synchronisieren.', dataTypes: ['Kontakte', 'Deals', 'Status'], requirement: 'HubSpot-App (OAuth) mit CRM-Scopes', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Kontakte', 'Deals & Status'] },
+  { provider: 'pipedrive', name: 'Pipedrive', category: 'crm', description: 'Personen und Deals synchronisieren.', dataTypes: ['Personen', 'Deals', 'Status'], requirement: 'Pipedrive-App (OAuth)', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Personen', 'Deals & Status'] },
   { provider: 'salesforce', name: 'Salesforce', category: 'crm', description: 'Geplanter Adapter.', dataTypes: ['Leads', 'Opportunities'], requirement: 'Connected App, Adapter noch nicht umgesetzt', liveAdapter: false, sandboxAdapter: false, core: false },
-  { provider: 'google_calendar', name: 'Google Kalender', category: 'calendar', description: 'Verfügbarkeiten prüfen und Termine buchen.', dataTypes: ['Verfügbarkeit', 'Termine'], requirement: 'Google-OAuth-Client mit Calendar-Scope (Verifizierung)', liveAdapter: false, sandboxAdapter: true, core: false },
-  { provider: 'microsoft_calendar', name: 'Outlook-Kalender', category: 'calendar', description: 'Verfügbarkeiten prüfen und Termine buchen.', dataTypes: ['Verfügbarkeit', 'Termine'], requirement: 'Microsoft-Entra-App mit Calendars.ReadWrite', liveAdapter: false, sandboxAdapter: true, core: false },
-  { provider: 'calcom', name: 'Cal.com', category: 'calendar', description: 'Buchungsseiten und Termine.', dataTypes: ['Verfügbarkeit', 'Termine'], requirement: 'Cal.com-API-Schlüssel bzw. OAuth', liveAdapter: false, sandboxAdapter: true, core: false },
+  { provider: 'google_calendar', name: 'Google Kalender', category: 'calendar', description: 'Verfügbarkeiten prüfen und Termine buchen.', dataTypes: ['Verfügbarkeit', 'Termine'], requirement: 'Google-OAuth-Client mit Calendar-Scope (Verifizierung)', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Verfügbarkeit', 'Termine'] },
+  { provider: 'microsoft_calendar', name: 'Outlook-Kalender', category: 'calendar', description: 'Verfügbarkeiten prüfen und Termine buchen.', dataTypes: ['Verfügbarkeit', 'Termine'], requirement: 'Microsoft-Entra-App mit Calendars.ReadWrite', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Verfügbarkeit', 'Termine'] },
+  { provider: 'calcom', name: 'Cal.com', category: 'calendar', description: 'Buchungsseiten und Termine.', dataTypes: ['Verfügbarkeit', 'Termine'], requirement: 'Cal.com-API-Schlüssel bzw. OAuth', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Verfügbarkeit', 'Termine'] },
   { provider: 'gtm', name: 'Google Tag Manager', category: 'tracking', description: 'Tags auf eigenen Seiten verwalten.', dataTypes: ['Tags', 'Ereignisse'], requirement: 'Konzept zur Einwilligung und Tag-Konfiguration', liveAdapter: false, sandboxAdapter: false, core: false },
   { provider: 'ga4', name: 'Google Analytics 4', category: 'tracking', description: 'Ereignisse und Conversions messen.', dataTypes: ['Ereignisse', 'Conversions'], requirement: 'GA4-Property und Measurement-Protocol-Schlüssel', liveAdapter: false, sandboxAdapter: false, core: false },
-  { provider: 'make', name: 'Make', category: 'automation', description: 'Freigegebene Ereignisse an Szenarien senden.', dataTypes: ['Ereignisse'], requirement: 'Webhooks (I34) – folgt mit API & Webhooks', liveAdapter: false, sandboxAdapter: false, core: false },
-  { provider: 'zapier', name: 'Zapier', category: 'automation', description: 'Freigegebene Ereignisse an Zaps senden.', dataTypes: ['Ereignisse'], requirement: 'Webhooks (I34) – folgt mit API & Webhooks', liveAdapter: false, sandboxAdapter: false, core: false },
+  { provider: 'make', name: 'Make', category: 'automation', description: 'Freigegebene Ereignisse per Webhook an Szenarien senden, Leads per API anlegen.', dataTypes: ['Ereignisse', 'Leads'], requirement: 'Webhook-URL aus Make und ggf. API-Schlüssel (unter API & Webhooks)', liveAdapter: false, sandboxAdapter: false, core: false, connectVia: 'webhooks', syncScope: ['Ereignisse: Lead angelegt/aktualisiert, Termin gebucht/geändert'] },
+  { provider: 'zapier', name: 'Zapier', category: 'automation', description: 'Freigegebene Ereignisse per Webhook an Zaps senden, Leads per API anlegen.', dataTypes: ['Ereignisse', 'Leads'], requirement: 'Webhook-URL aus Zapier und ggf. API-Schlüssel (unter API & Webhooks)', liveAdapter: false, sandboxAdapter: false, core: false, connectVia: 'webhooks', syncScope: ['Ereignisse: Lead angelegt/aktualisiert, Termin gebucht/geändert'] },
+  { provider: 'custom_api', name: 'Weitere via API', category: 'automation', description: 'Individuelle Anbindung per REST-API und signierten Webhooks.', dataTypes: ['Leads', 'Kampagnen', 'Ereignisse'], requirement: 'API-Schlüssel mit passenden Rechten (unter API & Webhooks)', liveAdapter: false, sandboxAdapter: false, core: false, connectVia: 'webhooks', syncScope: ['Leads lesen/anlegen/aktualisieren', 'Kampagnen lesen', 'Webhook-Ereignisse'] },
 ];
+
+/** Darf OKUN Growth die Verbindung für diese Funktion nutzen? (I04/I37; Standard: ja) */
+export function connectionUsageAllowed(conn: { settings: Record<string, unknown> | null }, key: string): boolean {
+  const usage = (conn.settings?.usage ?? {}) as Record<string, boolean>;
+  return usage[key] !== false;
+}
 
 const CATALOG_BY_PROVIDER = new Map(INTEGRATION_CATALOG.map((c) => [c.provider, c]));
 
 /** Live-Verfügbarkeit hängt von Adapter UND hinterlegten Zugängen ab. */
-function liveConfigured(config: AppConfig, provider: IntegrationProvider): boolean {
+export function liveConfigured(config: AppConfig, provider: IntegrationProvider): boolean {
   const entry = CATALOG_BY_PROVIDER.get(provider);
   if (!entry?.liveAdapter) return false;
   if (provider === 'whatsapp') return Boolean(config.META_APP_ID && config.META_APP_SECRET && config.META_GRAPH_VERSION);
@@ -69,7 +80,7 @@ export async function integrationOverview(tx: Tx, config: AppConfig) {
     const disturbed = own.some((c) => c.status === 'error' || c.status === 'expired');
     const connected = own.some((c) => c.status === 'connected');
     const live = liveConfigured(config, entry.provider);
-    const state: 'connected' | 'disturbed' | 'available' | 'unavailable' = disturbed ? 'disturbed' : connected ? 'connected' : live || (entry.sandboxAdapter && config.sandboxConnections) ? 'available' : 'unavailable';
+    const state: 'connected' | 'disturbed' | 'available' | 'unavailable' = disturbed ? 'disturbed' : connected ? 'connected' : live || entry.connectVia === 'webhooks' || (entry.sandboxAdapter && config.sandboxConnections) ? 'available' : 'unavailable';
     return {
       provider: entry.provider,
       name: entry.name,

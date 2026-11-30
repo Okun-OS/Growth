@@ -1,41 +1,36 @@
 /**
  * Einstellungen (D06 Profilmenü): kein Hauptbereich und keine Sidebar – horizontale Unternavigation.
  */
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type LazyExoticComponent, type ReactElement } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { Settings } from 'lucide-react';
 import { Skeleton } from '../../components/ui';
 
 const AccountSettings = lazy(() => import('./AccountSettings'));
-const CompanySettings = lazy(() => import('./CompanySettings'));
-const BrandSettings = lazy(() => import('./BrandSettings'));
-const IntegrationsSettings = lazy(() => import('./IntegrationsSettings'));
-const ApiSettings = lazy(() => import('./ApiSettings'));
 const TeamSettings = lazy(() => import('./TeamSettings'));
 const BillingSettings = lazy(() => import('./BillingSettings'));
 const NotificationSettings = lazy(() => import('./NotificationSettings'));
 const HelpPage = lazy(() => import('./HelpPage'));
 
-const SECTIONS = [
+/** Bereiche mit eigener Seite (Unternehmensprofil, Integrationscenter) verlinken direkt dorthin. */
+const SECTIONS: { key: string; label: string; el?: LazyExoticComponent<() => ReactElement | null>; to?: string }[] = [
   { key: 'account', label: 'Mein Profil', el: AccountSettings },
-  { key: 'company', label: 'Unternehmensprofil & Wissen', el: CompanySettings },
-  { key: 'brand', label: 'Markenidentität', el: BrandSettings },
-  { key: 'integrations', label: 'Integrationen', el: IntegrationsSettings },
-  { key: 'api', label: 'API & Webhooks', el: ApiSettings },
+  { key: 'company', label: 'Unternehmensprofil & Wissen', to: '/settings/company' },
+  { key: 'brand', label: 'Markenidentität', to: '/settings/company/brand' },
+  { key: 'integrations', label: 'Integrationscenter', to: '/settings/integrations' },
+  { key: 'api', label: 'API & Webhooks', to: '/settings/integrations/api' },
   { key: 'team', label: 'Team & Berechtigungen', el: TeamSettings },
   { key: 'billing', label: 'Abrechnung & Preismodell', el: BillingSettings },
   { key: 'notifications', label: 'Benachrichtigungen', el: NotificationSettings },
   { key: 'help', label: 'Hilfe & Support', el: HelpPage },
-] as const;
+];
 
 export default function SettingsPage() {
   const { section } = useParams();
   const current = SECTIONS.find((s) => s.key === section);
   if (!current) return <Navigate to="/settings/account" replace />;
-  // Unternehmensprofil und Marke liegen im gemeinsamen Bereich „Unternehmensprofil & Wissensbasis“ (U01–U04)
-  if (current.key === 'company') return <Navigate to="/settings/company" replace />;
-  if (current.key === 'brand') return <Navigate to="/settings/company/brand" replace />;
-  const El = current.el;
+  if (current.to) return <Navigate to={current.to} replace />;
+  const El = current.el!;
   return (
     <div className="page">
       <div className="page-header">
@@ -51,7 +46,7 @@ export default function SettingsPage() {
       </div>
       <nav className="subnav" aria-label="Einstellungsbereiche">
         {SECTIONS.map((s) => (
-          <Link key={s.key} to={s.key === 'company' ? '/settings/company' : s.key === 'brand' ? '/settings/company/brand' : `/settings/${s.key}`} className="subnav__item" aria-current={s.key === current.key ? 'page' : undefined}>
+          <Link key={s.key} to={s.to ?? `/settings/${s.key}`} className="subnav__item" aria-current={s.key === current.key ? 'page' : undefined}>
             {s.label}
           </Link>
         ))}

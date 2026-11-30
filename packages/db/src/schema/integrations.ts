@@ -4,7 +4,7 @@
  * externe IDs gegen Dubletten/Sync-Schleifen, API-Schlüssel und ausgehende Webhooks.
  */
 import { sql } from 'drizzle-orm';
-import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { ConnectionMode, ConnectionStatus, IntegrationProvider } from '@okun/shared';
 import { createdAt, pk, ts, updatedAt } from './_helpers.js';
 import { tenants } from './identity.js';
@@ -106,6 +106,19 @@ export const fieldMappings = pgTable('field_mappings', {
   mappings: jsonb('mappings').$type<{ source: string; target: string; required: boolean; leading: 'okun' | 'external' }[]>().notNull().default([]),
   statusMapping: jsonb('status_mapping').$type<Record<string, string>>().notNull().default({}),
   conflictRule: text('conflict_rule').$type<'leading_system_wins' | 'newest_wins' | 'manual_review'>().notNull().default('manual_review'),
+  updatedBy: uuid('updated_by'),
+  updatedAt: updatedAt(),
+});
+
+/** Allgemeine Synchronisierungs-, Benachrichtigungs- und Integrationsregeln je Mandant (I05, I29, I32). */
+export const integrationSettings = pgTable('integration_settings', {
+  tenantId: uuid('tenant_id').primaryKey().references(() => tenants.id),
+  /** Automatische Abgleiche (Wiederholung fehlgeschlagener CRM-Übertragungen, Vorlagenstatus) */
+  autoSync: boolean('auto_sync').notNull().default(true),
+  /** Handlungsbedarf (abgelaufene Rechte, fehlgeschlagene Synchronisierung) als Benachrichtigung melden */
+  notifyOnError: boolean('notify_on_error').notNull().default(true),
+  /** Ab diesem Datenalter gilt eine Verbindung als veraltet */
+  staleAfterHours: integer('stale_after_hours').notNull().default(24),
   updatedBy: uuid('updated_by'),
   updatedAt: updatedAt(),
 });

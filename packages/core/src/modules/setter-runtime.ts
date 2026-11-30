@@ -62,6 +62,7 @@ import { searchKnowledge } from './knowledge.js';
 import { activeProfile } from './ai-profiles.js';
 import { appointmentPayload, emitWebhookEvent } from './api-access.js';
 import { composeReply, handoverText, planReply, slotListText, toSlotOffers, type ReplyContext, type SlotOffer } from './setter-ai.js';
+import { connectionUsageAllowed } from './integrations.js';
 
 type ConversationRow = typeof conversations.$inferSelect;
 type MessageRow = typeof messages.$inferSelect;
@@ -132,7 +133,8 @@ export async function waConnection(deps: CoreDeps, tx: Tx): Promise<WaConnection
     .from(integrationConnections)
     .where(and(eq(integrationConnections.provider, 'whatsapp'), eq(integrationConnections.status, 'connected')))
     .orderBy(asc(integrationConnections.connectedAt));
-  const conn = conns.find((c) => c.mode === 'live') ?? conns[0];
+  const usable = conns.filter((c) => connectionUsageAllowed(c, 'setter'));
+  const conn = usable.find((c) => c.mode === 'live') ?? usable[0];
   if (!conn) return null;
   const res = await tx.select().from(integrationResources).where(eq(integrationResources.connectionId, conn.id));
   const phone = res.find((r) => r.resourceType === 'wa_phone_number' && r.selected) ?? res.find((r) => r.resourceType === 'wa_phone_number');
@@ -151,7 +153,7 @@ export async function waConnection(deps: CoreDeps, tx: Tx): Promise<WaConnection
 export async function calendarFor(deps: CoreDeps, tx: Tx, connectionId: string | null): Promise<{ ctx: CalendarContext; provider: CalendarProvider } | null> {
   if (!connectionId) return null;
   const [conn] = await tx.select().from(integrationConnections).where(and(eq(integrationConnections.id, connectionId), eq(integrationConnections.status, 'connected')));
-  if (!conn || !['google_calendar', 'microsoft_calendar', 'calcom'].includes(conn.provider)) return null;
+  if (!conn || !['google_calendar', 'microsoft_calendar', 'calcom'].includes(conn.provider) || !connectionUsageAllowed(conn, 'setterBooking')) return null;
   const [cal] = await tx
     .select()
     .from(integrationResources)

@@ -44,6 +44,7 @@ import { notify } from './notifications.js';
 import { evaluateCampaign } from './campaigns.js';
 import { nativeFormFor, validateAd, type AdIssue } from './ads.js';
 import { trackingCampaignTag } from './leads.js';
+import { connectionUsageAllowed } from './integrations.js';
 
 const NAME: Record<Platform, string> = { meta: 'Meta', google: 'Google' };
 
@@ -68,7 +69,7 @@ async function accountFor(tx: Tx, platform: Platform) {
     .innerJoin(integrationConnections, eq(integrationConnections.id, integrationResources.connectionId))
     .where(and(eq(integrationConnections.provider, provider), eq(integrationConnections.status, 'connected'), eq(integrationResources.resourceType, type)))
     .orderBy(desc(integrationResources.selected));
-  const first = rows[0];
+  const first = rows.find((r) => connectionUsageAllowed(r.conn, 'publishing'));
   if (!first) return null;
   const [page] =
     platform === 'meta'

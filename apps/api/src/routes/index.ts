@@ -13,6 +13,7 @@ import { registerPublicPageRoutes } from './public-pages.js';
 import { registerSetterRoutes } from './setter.js';
 import { registerLeadCenterRoutes } from './lead-center.js';
 import { registerKnowledgeRoutes } from './knowledge.js';
+import { registerIntegrationRoutes } from './integrations.js';
 
 export async function registerAppRoutes(app: FastifyInstance, deps: CoreDeps) {
   await registerNotificationRoutes(app, deps);
@@ -25,4 +26,5 @@ export async function registerAppRoutes(app: FastifyInstance, deps: CoreDeps) {
   await registerSetterRoutes(app, deps);
   await registerLeadCenterRoutes(app, deps);
   await registerKnowledgeRoutes(app, deps);
+  await registerIntegrationRoutes(app, deps);
 }

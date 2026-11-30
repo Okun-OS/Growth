@@ -19,6 +19,7 @@ import { ExternalServiceError, type CrmContext, type CrmProvider } from '@okun/i
 import { PIPELINE_STAGE_LABEL } from '@okun/shared';
 import type { CoreDeps } from '../deps.js';
 import { registerJobHandlers } from '../worker/handlers.js';
+import { connectionUsageAllowed } from './integrations.js';
 
 export const CRM_PROVIDERS = ['okun_crm', 'hubspot', 'pipedrive'] as const;
 type CrmProviderName = (typeof CRM_PROVIDERS)[number];
@@ -88,6 +89,7 @@ async function syncInTx(deps: CoreDeps, tx: Tx, tenantId: string, leadId: string
   }
   // Testleads nur in Testverbindungen übertragen – nie in ein produktives CRM
   if (lead.isTest && conn.mode !== 'sandbox') return { skipped: 'test_lead' };
+  if (!connectionUsageAllowed(conn, 'crmSync')) return { skipped: 'usage_disabled' };
   const provider = resolveCrm(deps, conn);
   if (!provider) {
     await tx.update(leads).set({ crmSyncStatus: 'error' }).where(eq(leads.id, lead.id));
@@ -97,11 +99,21 @@ async function syncInTx(deps: CoreDeps, tx: Tx, tenantId: string, leadId: string
   const [contact] = await tx.select().from(contacts).where(eq(contacts.id, lead.contactId));
   if (!contact) return { skipped: 'contact_not_found' };
   const [mapping] = await tx.select().from(fieldMappings).where(and(eq(fieldMappings.connectionId, conn.id), eq(fieldMappings.object, 'contact')));
-  const rules = mapping?.mappings.length ? mapping.mappings.filter((m) => m.leading === 'okun') : DEFAULT_CONTACT_MAPPING;
+  // Richtung „nur eingehend“: OKUN überträgt nichts (I25)
+  if (mapping?.direction === 'from_external') return { skipped: 'direction_inbound_only' };
+  const rules = mapping?.mappings.length ? mapping.mappings.filter((m) => m.leading === 'okun' || mapping.direction === 'to_external') : DEFAULT_CONTACT_MAPPING;
   const fields: Record<string, string | number | null> = {};
+  const missing: string[] = [];
   for (const r of rules) {
     const v = (contact as Record<string, unknown>)[r.source];
     fields[r.target] = typeof v === 'string' || typeof v === 'number' ? v : null;
+    if ('required' in r && r.required && (fields[r.target] === null || fields[r.target] === '')) missing.push(r.target);
+  }
+  // Pflichtfelder (I24): ohne Wert keine Übertragung, verständlicher Fehler statt unvollständiger Datensatz
+  if (missing.length) {
+    await tx.update(leads).set({ crmSyncStatus: 'error' }).where(eq(leads.id, lead.id));
+    await log(tx, tenantId, conn.id, conn.provider, 'failure', `Pflichtfeld fehlt: ${missing.join(', ')}`, lead.id);
+    return { failed: `Pflichtfeld fehlt: ${missing.join(', ')}` };
   }
   let accessToken: string | null = null;
   if (conn.credentialsEncrypted) {

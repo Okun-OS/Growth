@@ -876,18 +876,11 @@
       "tests": "—",
       "note": "Trennen stoppt externe Anzeigen nicht (Hinweis)"
     },
-    "I15": {
-      "module": "Growth AI Setup",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
-    },
     "I16": {
       "module": "Einrichtungsfortschritt",
       "status": "umgesetzt",
-      "impl": "onboardingState",
-      "tests": "settings-api.test.ts",
+      "impl": "Pflicht- und optionale Schritte (Werbekonten Pflicht; WhatsApp, CRM, Kalender, Tracking, Datenabgleich optional) im Integrationscenter und Onboarding",
+      "tests": "packages/core/test/integrations.test.ts",
       "note": ""
     },
     "I17-I19": {
@@ -904,27 +897,6 @@
       "tests": "lead-followups.test.ts",
       "note": ""
     },
-    "I21-I23": {
-      "module": "Kalender, Tracking, Automatisierung",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
-    },
-    "I24-I25": {
-      "module": "Feldzuordnung, Richtung",
-      "status": "teilweise",
-      "impl": "fieldMappings (Standardzuordnung)",
-      "tests": "lead-followups.test.ts",
-      "note": "Oberfläche offen"
-    },
-    "I26-I30": {
-      "module": "Import, Feedback, Sync",
-      "status": "teilweise",
-      "impl": "Worker-Jobs",
-      "tests": "—",
-      "note": ""
-    },
     "I31": {
       "module": "Wiederholung & Abgleich",
       "status": "umgesetzt",
@@ -932,24 +904,10 @@
       "tests": "lead-followups.test.ts, publishing.test.ts",
       "note": ""
     },
-    "I32": {
-      "module": "Benachrichtigungen",
-      "status": "teilweise",
-      "impl": "notify()",
-      "tests": "—",
-      "note": ""
-    },
     "I35": {
       "module": "Aktivitätsprotokoll",
       "status": "umgesetzt",
       "impl": "integrationLogs",
-      "tests": "—",
-      "note": ""
-    },
-    "I36": {
-      "module": "Growth AI Optimierung",
-      "status": "offen",
-      "impl": "—",
       "tests": "—",
       "note": ""
     },
@@ -965,13 +923,6 @@
       "status": "umgesetzt",
       "impl": "packages/integrations",
       "tests": "alle Tests",
-      "note": ""
-    },
-    "I40": {
-      "module": "Abnahme & Trennung",
-      "status": "teilweise",
-      "impl": "—",
-      "tests": "settings-api.test.ts",
       "note": ""
     },
     "AI01-AI03": {
@@ -1926,27 +1877,6 @@
       "tests": "apps/api/test/public-api.test.ts",
       "note": ""
     },
-    "I02": {
-      "module": "Daten-Synchronisation",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
-    },
-    "I04": {
-      "module": "Zugriffsrechte",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
-    },
-    "I05": {
-      "module": "Einstellungen",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
-    },
     "E13-E15": {
       "module": "Leadprozess & Automatisierung",
       "status": "umgesetzt",
@@ -2114,6 +2044,125 @@
       "impl": "Dokumente (U11), Logos/Bilder im Markenprofil",
       "tests": "packages/core/test/knowledge.test.ts",
       "note": "Markenprofil-Vorschläge aus hochgeladenen Bildern folgen"
+    },
+    "I02": {
+      "module": "Daten-Synchronisation",
+      "status": "umgesetzt",
+      "impl": "Integrationscenter › Daten-Synchronisation: Datenarten, letzte Aktualisierung und Datenalter, Zustand, letzter Lauf, Laufprotokoll je Verbindung",
+      "tests": "packages/core/test/integrations.test.ts",
+      "note": ""
+    },
+    "I04": {
+      "module": "Zugriffsrechte",
+      "status": "umgesetzt",
+      "impl": "Gewährte Anbieter-Rechte und Ressourcen je Verbindung; Nutzung in OKUN je Funktion (Veröffentlichung, Lead-Übernahme, Setter, CRM, Terminbuchung) – serverseitig durchgesetzt; Rollenübersicht",
+      "tests": "packages/core/test/integrations.test.ts",
+      "note": "Rechte beim Anbieter erweitert nur der Nutzer über die offizielle Autorisierung"
+    },
+    "I05": {
+      "module": "Einstellungen",
+      "status": "umgesetzt",
+      "impl": "integration.saveSettings: automatische Abgleiche, Meldung bei Handlungsbedarf, Schwelle für veraltete Daten",
+      "tests": "packages/core/test/integrations.test.ts",
+      "note": ""
+    },
+    "I15": {
+      "module": "Growth AI Setup",
+      "status": "teilweise",
+      "impl": "Setup-Assistent mit Fokus „integrations“: fehlende/gestörte Verbindungen mit Lösung im Kontext; darf testen, Synchronisierung nur mit Freigabe, keine Rechteerweiterung",
+      "tests": "packages/core/test/integrations.test.ts",
+      "note": "Gesprächsführung erst mit verbundenem Sprachmodell"
+    },
+    "I21": {
+      "module": "Kalender",
+      "status": "teilweise",
+      "impl": "Testkalender mit Verfügbarkeitsprüfung, Buchung nur in freien Zeiten, Nutzung je Verbindung",
+      "tests": "setter.test.ts, integrations.test.ts",
+      "note": "Live-Adapter Google/Microsoft/Cal.com nach OAuth-Freigabe"
+    },
+    "I22": {
+      "module": "Tracking",
+      "status": "offen",
+      "impl": "Katalog: Google Tag Manager, GA4 als „nicht verfügbar“",
+      "tests": "—",
+      "note": "Erst nach freigegebenem Consent-Konzept"
+    },
+    "I23": {
+      "module": "Automatisierung",
+      "status": "umgesetzt",
+      "impl": "Make, Zapier und eigene Systeme über signierte Webhooks (freigegebene Ereignisse) und REST-API mit eingeschränkten Schlüsseln",
+      "tests": "public-api.test.ts",
+      "note": ""
+    },
+    "I24": {
+      "module": "Feldzuordnung",
+      "status": "umgesetzt",
+      "impl": "Editor: Quell-/Zielfelder, Pflichtfelder, Statusmapping, führendes System, Vorschau mit Testlead bzw. gekennzeichneten Beispieldaten; Validierung (Dubletten-Schlüssel, doppelte Ziele); Pflichtfelder blockieren unvollständige Übertragung",
+      "tests": "packages/core/test/integrations.test.ts",
+      "note": ""
+    },
+    "I25": {
+      "module": "Synchronisierungsrichtung",
+      "status": "teilweise",
+      "impl": "Richtung je Datenart und Konfliktregel festlegbar; „nur eingehend“ sendet nichts",
+      "tests": "packages/core/test/integrations.test.ts",
+      "note": "Eingehende Synchronisierung (CRM → OKUN) mit den Live-Adaptern"
+    },
+    "I26": {
+      "module": "Lead-Import",
+      "status": "teilweise",
+      "impl": "Ereignisgesteuerte Aufnahme (Meta/Google) mit externen IDs, Dubletten und Zuordnung; Übernahme je Verbindung abschaltbar",
+      "tests": "lead-webhooks.test.ts",
+      "note": "Nachladen fehlender Ereignisse mit Live-Zugängen"
+    },
+    "I27": {
+      "module": "Vertriebsfeedback",
+      "status": "teilweise",
+      "impl": "Qualifikation, Termine, Abschlüsse und Umsatz im Lead Center; Übertragung ins CRM",
+      "tests": "lead-center.test.ts",
+      "note": "Conversion-Rückmeldung an Plattformen nach Consent-Freigabe"
+    },
+    "I28": {
+      "module": "Synchronisierung starten",
+      "status": "umgesetzt",
+      "impl": "integration.syncNow je Verbindung oder global (externe Wirkung → Growth AI nur mit Freigabe); Fortschritt, Ergebnis, betroffene Datensätze",
+      "tests": "packages/core/test/integrations.test.ts",
+      "note": ""
+    },
+    "I29": {
+      "module": "Automatische Synchronisierung",
+      "status": "umgesetzt",
+      "impl": "Webhooks + geplante Abgleiche (Kampagnenstatus 15 min, stündliche Wartung: CRM-Wiederholung, Vorlagenstatus); letzte Aktualisierung und Datenalter sichtbar",
+      "tests": "packages/core/test/integrations.test.ts",
+      "note": ""
+    },
+    "I30": {
+      "module": "Fehlererkennung",
+      "status": "umgesetzt",
+      "impl": "Abgelaufene/entzogene Rechte (Status „abgelaufen“), fehlende Rechte/Zahlung, Fehler, veraltete Daten, abgelehnte Datensätze (Pflichtfelder); betroffene Funktionen und Kampagnen markiert",
+      "tests": "packages/core/test/integrations.test.ts",
+      "note": ""
+    },
+    "I32": {
+      "module": "Benachrichtigungen",
+      "status": "umgesetzt",
+      "impl": "Handlungsbedarf über D05 mit Lösung und betroffenen Kampagnen, höchstens einmal täglich je Verbindung und Thema; abschaltbar",
+      "tests": "packages/core/test/integrations.test.ts",
+      "note": ""
+    },
+    "I36": {
+      "module": "Growth AI Optimierung",
+      "status": "teilweise",
+      "impl": "Diagnose im Kontext (fehlende Verbindungen, Störungen, Datenlücken), Testen, Synchronisierung vorschlagen; keine eigenmächtige Rechteerweiterung",
+      "tests": "packages/core/test/integrations.test.ts",
+      "note": "Gesprächsführung erst mit verbundenem Sprachmodell"
+    },
+    "I40": {
+      "module": "Abnahme & Trennung",
+      "status": "umgesetzt",
+      "impl": "Abnahmetests: Rechteentzug/Ablauf, Konflikte/Validierung, Mandantentrennung, Reconnect, Trennung verhindert neue Aktionen und zeigt laufende Kampagnen",
+      "tests": "packages/core/test/integrations.test.ts, lead-webhooks.test.ts",
+      "note": ""
     }
   }
 }

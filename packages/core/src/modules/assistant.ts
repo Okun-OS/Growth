@@ -31,6 +31,7 @@ import { getCampaignDetail } from './campaigns.js';
 import { roleSystemPrompt } from './ai-profiles.js';
 import { profileStatus } from './company.js';
 import { knowledgeCategoriesOverview, listConflicts } from './knowledge.js';
+import { integrationCenterOverview } from './integration-center.js';
 
 export type ContextType = (typeof aiConversations.$inferSelect)['contextType'];
 
@@ -58,7 +59,9 @@ const FOCUS_NOTE: Record<string, string> = {
   setter:
     'Fokus dieses Gesprächs: KI-WhatsApp-Setter einrichten und verbessern (WA06, WA36, WA37). Frage gezielt nach Identität, Ansprache, Qualifizierungsfragen, Einwänden, Follow-ups und Buchungsregeln und speichere Ergebnisse als Entwurf (setter.saveDraft mit vollständiger Definition aus KONTEXT_JSON.setter.draft, Vorlagen über setter.createTemplate, Wissen über knowledge.createEntry). Biete danach eine Simulation an (setter.simulationStart) und erläutere das Ergebnis. Freigabe einer Version, Aktivierung, Einreichen von Vorlagen und Versand von Nachrichten erledigt ausschließlich der Nutzer.',
   profile:
-    'Fokus dieses Gesprächs: Unternehmensprofil und Wissensbasis vervollständigen (U09). Erstelle während des Gesprächs echte Entwürfe: Stammdaten und Beschreibung über company.updateProfile, Angebote über offer.create bzw. offer.update (Preise nur, wenn der Nutzer sie nennt), Zielgruppen über persona.create, Wissen über knowledge.createEntry, Tonalität und Regeln je KI-Rolle über aiProfile.saveDraft. Nennt der Nutzer eine Website, biete knowledge.importWebsite an. Frage nur bei Lücken (KONTEXT_JSON.profil.fehlend) und Widersprüchen (KONTEXT_JSON.profil.widersprueche) nach. Bestätigen, Freigeben und Aktivieren erledigt ausschließlich der Nutzer.'
+    'Fokus dieses Gesprächs: Unternehmensprofil und Wissensbasis vervollständigen (U09). Erstelle während des Gesprächs echte Entwürfe: Stammdaten und Beschreibung über company.updateProfile, Angebote über offer.create bzw. offer.update (Preise nur, wenn der Nutzer sie nennt), Zielgruppen über persona.create, Wissen über knowledge.createEntry, Tonalität und Regeln je KI-Rolle über aiProfile.saveDraft. Nennt der Nutzer eine Website, biete knowledge.importWebsite an. Frage nur bei Lücken (KONTEXT_JSON.profil.fehlend) und Widersprüchen (KONTEXT_JSON.profil.widersprueche) nach. Bestätigen, Freigeben und Aktivieren erledigt ausschließlich der Nutzer.',
+  integrations:
+    'Fokus dieses Gesprächs: Integrationen einrichten und verbessern (I15, I36). Erkläre anhand von KONTEXT_JSON.integrationen, welche Verbindungen fehlen (Werbekonten sind Pflicht, CRM/Kalender/WhatsApp optional), welche gestört sind und was die Lösung ist. Führe durch die offizielle Autorisierung – Zustimmungen beim Anbieter erteilt ausschließlich der Nutzer; frage nie nach Passwörtern oder Zugangsdaten. Du darfst Verbindungen testen (integration.test) und eine Synchronisierung vorschlagen (integration.syncNow erfordert die Freigabe des Nutzers). Schlage Feldzuordnungen vor, speichere sie aber nicht selbst. Erweitere niemals Berechtigungen.'
 };
 
 export async function createConversation(deps: CoreDeps, scope: AssistantScope, input: { contextType: ContextType; contextId?: string | null; title?: string }) {
@@ -138,6 +141,18 @@ async function buildContext(deps: CoreDeps, scope: AssistantScope, conv: typeof 
         website: profile?.website || null,
       };
     }
+    let integrationen: Record<string, unknown> | null = null;
+    if (conv.contextType === 'integrations' || focus === 'integrations') {
+      const ic = await integrationCenterOverview(deps, tx);
+      integrationen = {
+        einrichtung: ic.setup.steps.map((s) => ({ schritt: s.label, erledigt: s.done, pflicht: s.required })),
+        verbindungen: ic.library
+          .filter((l) => l.connections.length)
+          .map((l) => ({ anbieter: l.name, kategorie: l.category, verbindungen: l.connections.map((c) => ({ id: c.id, modus: c.mode === 'sandbox' ? 'Testverbindung' : 'live', status: c.status, zustand: c.health.level, probleme: c.health.issues.map((i) => ({ problem: i.message, loesung: i.solution })), betroffen: c.health.affects, kampagnen: c.health.campaigns.length })) })),
+        verfuegbar: ic.library.filter((l) => l.state === 'available').map((l) => ({ anbieter: l.name, kategorie: l.category, weg: l.connectVia, live: l.liveAvailable })),
+        nichtVerfuegbar: ic.library.filter((l) => l.state === 'unavailable').map((l) => ({ anbieter: l.name, benoetigt: l.requirement })),
+      };
+    }
     let setter: Record<string, unknown> | null = null;
     if (conv.contextType === 'setter' || focus === 'setter') {
       const cfgs = await tx.select().from(setterConfigs);
@@ -150,6 +165,7 @@ async function buildContext(deps: CoreDeps, scope: AssistantScope, conv: typeof 
     const ctx = {
       setter,
       profil,
+      integrationen,
       unternehmen: { name: tenant?.name, branche: profile?.industry || null, beschreibung: profile?.description?.slice(0, 600) || null, bestaetigteUsps: profile?.usps.filter((u) => u.confirmed).map((u) => u.title) ?? [] },
       angebote: offerRows,
       kampagnen: campaignRows.map((c) => ({ ...c, status: CAMPAIGN_STATUS_LABEL[c.status] })),
@@ -159,7 +175,7 @@ async function buildContext(deps: CoreDeps, scope: AssistantScope, conv: typeof 
       heute: new Date().toISOString().slice(0, 10),
       zeitzone: tenant?.timezone,
     };
-    const focusKey = focus ?? (conv.contextType === 'setter' || conv.contextType === 'profile' ? conv.contextType : undefined);
+    const focusKey = focus ?? (conv.contextType === 'setter' || conv.contextType === 'profile' || conv.contextType === 'integrations' ? conv.contextType : undefined);
     const focusNote = focusKey && FOCUS_NOTE[focusKey] ? `${FOCUS_NOTE[focusKey]}\n` : '';
     return `${focusNote}Aktueller Datenkontext aus OKUN Growth (automatisch, nur Daten dieses Unternehmens):\nKONTEXT_JSON: ${JSON.stringify(ctx)}`;
   });

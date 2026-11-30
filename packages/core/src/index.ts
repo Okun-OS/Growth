@@ -51,3 +51,4 @@ export * from './modules/api-access.js';
 export * from './modules/knowledge-conflicts.js';
 export * from './modules/knowledge-import.js';
 export * from './modules/ai-profiles.js';
+export * from './modules/integration-center.js';
