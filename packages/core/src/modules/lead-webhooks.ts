@@ -91,19 +91,30 @@ export function mapGoogleColumns(columns: { column_id?: string; column_name?: st
 
 /** Plattform-IDs → interne Kampagne/Anzeige (nur innerhalb des Mandanten). */
 async function resolveTarget(tx: Tx, platform: 'meta' | 'google', ext: { adId?: string | null; campaignId?: string | null; connectionId?: string | null }) {
+  // Google liefert numerische IDs; gespeichert sind Ressourcennamen (customers/…/adGroupAds/<Gruppe>~<Anzeige>,
+  // customers/…/campaigns/<ID>). Vergleich daher zusätzlich über das Namensende – nur für reine Ziffernfolgen.
+  const numeric = (v: string | null | undefined) => (platform === 'google' && v && /^\d{1,30}$/.test(v) ? v : null);
   if (ext.adId) {
+    const n = numeric(ext.adId);
     const [ad] = await tx
       .select({ id: ads.id, campaignId: ads.campaignId })
       .from(ads)
-      .where(and(eq(ads.platform, platform), sql`${ads.externalIds}->>'ad' = ${ext.adId}`))
+      .where(and(eq(ads.platform, platform), n ? sql`(${ads.externalIds}->>'ad' = ${ext.adId} OR ${ads.externalIds}->>'ad' LIKE ${`%~${n}`})` : sql`${ads.externalIds}->>'ad' = ${ext.adId}`))
       .limit(1);
     if (ad) return { campaignId: ad.campaignId, adId: ad.id };
   }
   if (ext.campaignId) {
+    const n = numeric(ext.campaignId);
     const [cp] = await tx
       .select({ campaignId: campaignPlatforms.campaignId })
       .from(campaignPlatforms)
-      .where(and(eq(campaignPlatforms.platform, platform), eq(campaignPlatforms.externalCampaignId, ext.campaignId), ext.connectionId ? eq(campaignPlatforms.connectionId, ext.connectionId) : undefined))
+      .where(
+        and(
+          eq(campaignPlatforms.platform, platform),
+          n ? sql`(${campaignPlatforms.externalCampaignId} = ${ext.campaignId} OR ${campaignPlatforms.externalCampaignId} LIKE ${`%/campaigns/${n}`})` : eq(campaignPlatforms.externalCampaignId, ext.campaignId),
+          ext.connectionId ? eq(campaignPlatforms.connectionId, ext.connectionId) : undefined,
+        ),
+      )
       .limit(1);
     if (cp) return { campaignId: cp.campaignId, adId: null };
   }
@@ -272,7 +283,8 @@ registerJobHandlers((deps) => ({
 
 /** google_key je Verbindung: aus dem Server-Geheimnis abgeleitet – ein Schlüssel öffnet nie fremde Mandanten. */
 export function googleLeadWebhookKey(deps: CoreDeps, connectionId: string): string | null {
-  const secret = deps.config.GOOGLE_LEAD_FORM_WEBHOOK_KEY;
+  // Eigener Schlüssel optional; sonst aus dem Signaturgeheimnis abgeleitet (eigener Zweck-Präfix, ein Schlüssel je Verbindung)
+  const secret = deps.config.GOOGLE_LEAD_FORM_WEBHOOK_KEY ?? deps.config.URL_SIGNING_SECRET;
   if (!secret) return null;
   return createHmac('sha256', secret).update(`google-lead:${connectionId}`).digest('base64url').slice(0, 40);
 }

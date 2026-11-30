@@ -89,6 +89,12 @@ const envSchema = z.object({
   GOOGLE_OAUTH_CLIENT_ID: optional,
   GOOGLE_OAUTH_CLIENT_SECRET: optional,
   GOOGLE_ADS_LOGIN_CUSTOMER_ID: optional,
+  /** Google Ads API (REST), Hauptversion; Unterversionen nutzt Google automatisch */
+  GOOGLE_ADS_API_VERSION: z.string().regex(/^v\d+$/).default('v26'),
+  /** Nur Tests: abweichende Basis-URLs der Google Ads API bzw. von Google OAuth */
+  GOOGLE_ADS_API_BASE_URL: optional,
+  GOOGLE_OAUTH_AUTH_URL: optional,
+  GOOGLE_OAUTH_TOKEN_URL: optional,
   GOOGLE_LEAD_FORM_WEBHOOK_KEY: optional,
   MICROSOFT_CLIENT_ID: optional,
   MICROSOFT_CLIENT_SECRET: optional,

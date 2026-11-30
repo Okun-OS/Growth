@@ -39,7 +39,7 @@ interface CatalogEntry {
 
 export const INTEGRATION_CATALOG: CatalogEntry[] = [
   { provider: 'meta_ads', name: 'Meta Ads', category: 'ads', description: 'Facebook- und Instagram-Kampagnen, Leadformulare, Insights.', dataTypes: ['Kampagnen', 'Anzeigen', 'Leads', 'Kennzahlen'], requirement: 'Meta-App mit Facebook Login for Business (Konfigurations-ID), Advanced Access für ads_management, leads_retrieval, pages_manage_ads, Business-Verifizierung', liveAdapter: true, sandboxAdapter: true, core: true , syncScope: ['Kampagnen & Anzeigen', 'Leads (Instant Forms)', 'Performance-Daten', 'Kosten & Budget'] },
-  { provider: 'google_ads', name: 'Google Ads', category: 'ads', description: 'Such- und Performance-Kampagnen, Leadformulare, Kennzahlen.', dataTypes: ['Kampagnen', 'Anzeigen', 'Leads', 'Kennzahlen'], requirement: 'Google-Ads-Entwicklertoken (Standardzugriff), OAuth-Client, Verwaltungskonto (MCC)', liveAdapter: false, sandboxAdapter: true, core: true , syncScope: ['Kampagnen & Anzeigen', 'Leads (Lead-Formulare)', 'Performance-Daten', 'Kosten & Budget'] },
+  { provider: 'google_ads', name: 'Google Ads', category: 'ads', description: 'Such- und Performance-Kampagnen, Leadformulare, Kennzahlen.', dataTypes: ['Kampagnen', 'Anzeigen', 'Leads', 'Kennzahlen'], requirement: 'Google-Cloud-Projekt mit Google Ads API (Zugriffsstufe Explorer oder höher), OAuth-Client mit bestätigtem Zustimmungsbildschirm', liveAdapter: true, sandboxAdapter: true, core: true , syncScope: ['Kampagnen & Anzeigen', 'Leads (Lead-Formulare)', 'Performance-Daten', 'Kosten & Budget'] },
   { provider: 'whatsapp', name: 'WhatsApp Business', category: 'communication', description: 'Cloud API mit Embedded Signup für den KI-Setter.', dataTypes: ['Nachrichten', 'Vorlagen', 'Zustellstatus'], requirement: 'Meta-App mit WhatsApp-Produkt, verifiziertes Business-Konto, Rufnummer, Embedded-Signup-Konfiguration (Anmeldeablauf noch nicht umgesetzt)', liveAdapter: false, sandboxAdapter: true, core: true , syncScope: ['Vorlagenstatus', 'Nachrichten & Zustellstatus (Webhooks)'] },
   { provider: 'okun_crm', name: 'OKUN CRM', category: 'crm', description: 'Eigenes CRM von OKUN.', dataTypes: ['Kontakte', 'Deals', 'Status'], requirement: 'API-Vertrag des OKUN CRM (Endpunkte, Authentifizierung)', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Kontakte', 'Deals & Status'] },
   { provider: 'hubspot', name: 'HubSpot', category: 'crm', description: 'Kontakte und Deals synchronisieren.', dataTypes: ['Kontakte', 'Deals', 'Status'], requirement: 'HubSpot-App (OAuth) mit CRM-Scopes', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Kontakte', 'Deals & Status'] },
@@ -68,6 +68,7 @@ export function liveConfigured(config: AppConfig, provider: IntegrationProvider)
   const entry = CATALOG_BY_PROVIDER.get(provider);
   if (!entry?.liveAdapter) return false;
   if (provider === 'meta_ads') return Boolean(config.META_APP_ID && config.META_APP_SECRET && config.META_GRAPH_VERSION && config.META_LOGIN_CONFIG_ID);
+  if (provider === 'google_ads') return Boolean(config.GOOGLE_OAUTH_CLIENT_ID && config.GOOGLE_OAUTH_CLIENT_SECRET);
   return false;
 }
 
@@ -260,6 +261,15 @@ export const disconnectIntegration = defineAction({
       .from(campaignPlatforms)
       .innerJoin(campaigns, eq(campaigns.id, campaignPlatforms.campaignId))
       .where(eq(campaignPlatforms.connectionId, conn.id));
+    // Live-Zugriff beim Anbieter widerrufen, soweit möglich (Google); Fehler dabei verhindern das Trennen nicht
+    const connector = conn.mode === 'live' && conn.credentialsEncrypted ? liveConnectorFor(ctx.deps, conn.provider) : null;
+    if (connector?.revoke) {
+      try {
+        await connector.revoke(JSON.parse(ctx.deps.crypto.decrypt(conn.credentialsEncrypted!)) as Record<string, string>);
+      } catch {
+        // Widerruf ist Zusatzschutz; die Zugangsdaten werden in jedem Fall gelöscht
+      }
+    }
     await ctx.tx.update(integrationConnections).set({ status: 'disconnected', disconnectedAt: new Date(), credentialsEncrypted: null }).where(eq(integrationConnections.id, conn.id));
     await ctx.tx.insert(integrationLogs).values({ tenantId: ctx.tenantId, connectionId: conn.id, provider: conn.provider, level: 'warn', action: 'disconnect', status: 'info', message: `Verbindung getrennt; betroffene Kampagnen: ${affected.length}`, actorType: 'user' });
     const live = affected.filter((a) => a.status === 'active');

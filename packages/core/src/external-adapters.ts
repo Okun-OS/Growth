@@ -6,6 +6,9 @@
 import {
   CloudflareDomains,
   createClamavScanner,
+  GoogleAdsApi,
+  GoogleAdsPublisher,
+  GoogleConnector,
   MetaAdsPublisher,
   MetaConnector,
   MetaGraph,
@@ -73,8 +76,13 @@ export function createExternalAdapters(config: AppConfig): ExternalAdapters {
     config.META_APP_ID && config.META_APP_SECRET && config.META_GRAPH_VERSION
       ? new MetaGraph({ appId: config.META_APP_ID, appSecret: config.META_APP_SECRET, version: config.META_GRAPH_VERSION, graphBase: config.META_GRAPH_BASE_URL, dialogBase: config.META_DIALOG_BASE_URL })
       : undefined;
+  const googleAds =
+    config.GOOGLE_OAUTH_CLIENT_ID && config.GOOGLE_OAUTH_CLIENT_SECRET
+      ? new GoogleAdsApi({ clientId: config.GOOGLE_OAUTH_CLIENT_ID, clientSecret: config.GOOGLE_OAUTH_CLIENT_SECRET, version: config.GOOGLE_ADS_API_VERSION, apiBase: config.GOOGLE_ADS_API_BASE_URL, authUrl: config.GOOGLE_OAUTH_AUTH_URL, tokenUrl: config.GOOGLE_OAUTH_TOKEN_URL })
+      : undefined;
   const connectors: ExternalAdapters['connectors'] = {};
   if (metaGraph && config.META_LOGIN_CONFIG_ID) connectors.meta_ads = new MetaConnector(metaGraph, config.META_LOGIN_CONFIG_ID);
+  if (googleAds) connectors.google_ads = new GoogleConnector(googleAds);
   return {
     connectors,
     ...(metaGraph ? { metaGraph } : {}),
@@ -82,7 +90,7 @@ export function createExternalAdapters(config: AppConfig): ExternalAdapters {
       // Live-Publisher nur mit vollständigen App-Zugängen; ob ein Kunde live veröffentlichen darf, steuert zusätzlich
       // das Feature-Flag live_publishing_<plattform> (stufenweise Freischaltung im Superadmin, SA29).
       meta: { ...(metaGraph ? { live: new MetaAdsPublisher(metaGraph) } : {}), sandbox: new SandboxAdsPublisher('meta', scenarioOf, world) },
-      google: { sandbox: new SandboxAdsPublisher('google', scenarioOf, world) },
+      google: { ...(googleAds ? { live: new GoogleAdsPublisher(googleAds) } : {}), sandbox: new SandboxAdsPublisher('google', scenarioOf, world) },
     },
     ...(metaGraph ? { metaLeads: new MetaGraphLeadRetrieval(metaGraph) } : {}),
     payments,

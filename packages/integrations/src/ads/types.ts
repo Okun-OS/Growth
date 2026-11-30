@@ -17,6 +17,10 @@ export interface AdsConnectionContext {
   loginCustomerId?: string | null;
   currency: string;
   timezone: string;
+  /** Google: Refresh-Token der Verbindung (Zugriffs-Token erzeugt der Adapter selbst) */
+  refreshToken?: string | null;
+  /** Google: Zustellung der Lead-Formular-Leads an OKUN (URL und google_key der Verbindung) */
+  leadWebhook?: { url: string; secret: string } | null;
   /** Lädt eine Bilddatei des Mandanten für den Upload (nur im Veröffentlichungsauftrag gesetzt) */
   loadAsset?: (assetId: string) => Promise<{ data: Buffer; mimeType: string; filename: string } | null>;
 }

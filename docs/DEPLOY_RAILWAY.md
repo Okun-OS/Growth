@@ -348,6 +348,8 @@ META_APP_SECRET=<meta-app-geheimnis>
 META_GRAPH_VERSION=v27.0
 META_LOGIN_CONFIG_ID=<konfigurations-id-facebook-login-for-business>
 META_WEBHOOK_VERIFY_TOKEN=<zufallswert>
+GOOGLE_OAUTH_CLIENT_ID=<google-oauth-client-id>
+GOOGLE_OAUTH_CLIENT_SECRET=<google-oauth-client-geheimnis>
 LOG_LEVEL=info
 ```
 
@@ -396,10 +398,48 @@ Formular-Verzweigungen und Mehrfachauswahl kann ein Sofortformular nicht abbilde
 einen Nachbau der Graph API getestet, aber noch nicht gegen ein echtes Werbekonto: die erste Kampagne mit kleinem Budget
 veröffentlichen und im Werbeanzeigenmanager kontrollieren.
 
+### Google Ads live einrichten
+
+Seit dem 09.09.2026 braucht die Google Ads API **keinen Developer Token** mehr; der Zugang hängt am Google-Cloud-Projekt.
+Kunden verbinden Google Ads selbst im Integrationscenter („Mit Google Ads verbinden“) und melden sich mit dem Google-Konto
+an, das Zugriff auf ihr Google-Ads-Konto hat (direkt oder über ein Verwaltungskonto/MCC – OKUN erkennt beides).
+
+In der Google Cloud Console (console.cloud.google.com):
+
+1. **Projekt** anlegen (z. B. „OKUN Growth“) und unter *APIs & Dienste → Bibliothek* die **Google Ads API** aktivieren.
+   Damit gilt die Zugriffsstufe *Test* (nur Testkonten).
+2. Auf der Übersichtsseite der Google Ads API die Zugriffsstufe **Explorer** beantragen (meist automatisch freigegeben;
+   bis 2.880 Vorgänge pro Tag auf echten Konten). Für mehr Volumen später *Basic* (Markenprüfung) bzw. *Standard*.
+3. **OAuth-Zustimmungsbildschirm** (Google Auth Platform → Branding/Zielgruppe): App-Name „OKUN Growth“, Support-E-Mail,
+   Startseite `https://okun-growth.com`, Datenschutzerklärung (verbindlicher Text kommt von OKUN), autorisierte Domain
+   `okun-growth.com`; Zielgruppe **Extern**. Unter *Datenzugriff* die Berechtigung
+   `https://www.googleapis.com/auth/adwords` hinzufügen. Für den Betrieb mit Kunden die **App-Bestätigung** (Verification)
+   einreichen – solange die App im Status „Testen“ ist, können sich nur eingetragene Testnutzer anmelden und deren Zugriff
+   läuft nach 7 Tagen ab.
+4. **OAuth-Client** anlegen: Typ *Webanwendung*, autorisierte Weiterleitungs-URI
+   `https://okun-growth.com/api/integrations/google_ads/callback`. Client-ID und Client-Geheimnis in
+   `GOOGLE_OAUTH_CLIENT_ID` und `GOOGLE_OAUTH_CLIENT_SECRET` eintragen.
+5. Hinweis für Kunden: Google verlangt zum Erteilen des Zugriffs eine Anmeldung mit **Passkey**; neu angelegte Passkeys
+   können bis zu 7 Tage brauchen, bis sie dafür gelten.
+
+**Freischaltung je Kunde:** Superadmin → Feature-Management → `live_publishing_google` (wie bei Meta).
+
+**Was beim Veröffentlichen passiert:** Budget, Suchkampagne (pausiert, nur Google-Suche und Suchnetzwerk, Angabe „keine
+politische Werbung in der EU“) und Orte in einem einzigen Aufruf → Anzeigengruppe → Lead-Formular (falls gewählt) mit
+Zustellung der Leads an OKUN → Keywords (inkl. ausschließender) → responsive Suchanzeige → Kampagne einschalten. Gebot:
+„Conversions maximieren“ bei Lead-Formular oder vorhandenem Conversion-Tracking, sonst „Klicks maximieren“. Status,
+Richtlinienhinweise und Kennzahlen alle 15 Minuten.
+
+**Grenzen (bewusst):** nur Konten in EUR; Sprach-Ausrichtung gibt es bei Suchkampagnen nicht mehr (Google-Vorgabe);
+Lead-Formulare setzen voraus, dass der Kunde die Lead-Formular-Bedingungen einmal in Google Ads akzeptiert hat (die
+Veröffentlichung meldet das verständlich); enthält das Konto Kampagnen ohne Angabe zur politischen Werbung, blockiert
+Google neue Kampagnen (die Vorprüfung nennt sie). Getestet gegen einen Nachbau der API, noch nicht gegen ein echtes Konto.
+
 ### Was live erst nach Freigaben der Plattformen geht
 
 - **Meta**: umgesetzt (siehe oben); live nutzbar nach App-Prüfung, Live-Modus der App und Freischaltung je Kunde.
-- **Google Ads**: Anmeldung, Konten und Suchkampagnen werden als Nächstes angebunden; bis dahin „nicht verbunden“.
+- **Google Ads**: umgesetzt (siehe oben); live nutzbar mit Cloud-Projekt (Explorer), bestätigtem Zustimmungsbildschirm und
+  Freischaltung je Kunde.
 - **WhatsApp**: Versand und Webhooks sind vorhanden, der Anmeldeablauf (Embedded Signup) noch nicht – die Live-Verbindung
   ist daher noch nicht verfügbar. Eigene Formulare, Landingpages, Lead Center, Growth AI und Abrechnung funktionieren
   unabhängig davon.

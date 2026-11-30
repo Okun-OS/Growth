@@ -193,9 +193,9 @@
     "P02-P03": {
       "module": "Publishing Engine",
       "status": "teilweise",
-      "impl": "core/modules/publishing.ts, integrations/ads/meta-publisher.ts (Marketing API v27.0)",
-      "tests": "publishing.test.ts, packages/integrations/test/meta-live.test.ts, packages/core/test/meta-live.test.ts",
-      "note": "Idempotente Schritte, Teilfehler, Retry ohne Duplikate; Meta live (Nachbau getestet, Freischaltung je Kunde), Google Testadapter"
+      "impl": "core/modules/publishing.ts, integrations/ads/meta-publisher.ts (Marketing API v27.0), integrations/ads/google-ads.ts (Google Ads API v26)",
+      "tests": "publishing.test.ts, packages/integrations/test/meta-live.test.ts, packages/integrations/test/google-ads.test.ts, packages/core/test/meta-live.test.ts, packages/core/test/google-live.test.ts",
+      "note": "Idempotente Schritte, Teilfehler, Retry ohne Duplikate; Meta und Google live gegen Nachbauten getestet, Freischaltung je Kunde"
     },
     "P04": {
       "module": "YouTube/Demand Gen/PMax",
@@ -207,9 +207,9 @@
     "P05": {
       "module": "Eigene Werbekonten",
       "status": "teilweise",
-      "impl": "Meta: Facebook Login for Business (live-connect.ts, MetaConnector) mit Kontenauswahl je Art; Google: Testverbindung",
-      "tests": "packages/core/test/meta-live.test.ts, apps/api/test/meta-live-api.test.ts, packages/integrations/test/meta-live.test.ts",
-      "note": "Meta gegen Graph-API-Nachbau getestet, echte Abnahme nach App-Prüfung; Google Ads folgt"
+      "impl": "Meta: Facebook Login for Business (MetaConnector); Google: OAuth mit Offline-Zugriff inkl. Verwaltungskonten (GoogleConnector); Kontenauswahl je Art (live-connect.ts)",
+      "tests": "packages/core/test/meta-live.test.ts, packages/core/test/google-live.test.ts, apps/api/test/meta-live-api.test.ts, apps/api/test/google-live-api.test.ts",
+      "note": "Gegen API-Nachbauten getestet; echte Abnahme nach App-Prüfung (Meta) bzw. Explorer-Zugang und App-Bestätigung (Google)"
     },
     "P06": {
       "module": "Verwaltete Konten",
@@ -340,9 +340,9 @@
     "P29-P31": {
       "module": "Veröffentlichen, Status, Retry",
       "status": "teilweise",
-      "impl": "publishing.ts, MetaAdsPublisher (Status, Ablehnungsgründe, Kennzahlen)",
-      "tests": "publishing.test.ts, packages/core/test/meta-live.test.ts",
-      "note": "Teilfehler, Timeout-Abgleich über Kennung im Objektnamen, Retry getestet; Meta live gegen Nachbau, Google Testadapter"
+      "impl": "publishing.ts, MetaAdsPublisher, GoogleAdsPublisher (Status, Ablehnungsgründe/Richtlinien, Kennzahlen)",
+      "tests": "publishing.test.ts, packages/core/test/meta-live.test.ts, packages/core/test/google-live.test.ts",
+      "note": "Teilfehler, Timeout-Abgleich über Kennung im Objektnamen, Retry getestet; Meta und Google live gegen Nachbauten"
     },
     "P32-P34": {
       "module": "Anzeigenverwaltung",
@@ -860,7 +860,7 @@
       "status": "teilweise",
       "impl": "integration.startLiveConnect (signierter state), Rückleitung /api/integrations/:provider/callback, integration.completeLiveConnect, integration.selectResource; Deautorisierung, Datenlöschung, Business-Integrations-Webhooks",
       "tests": "packages/core/test/meta-live.test.ts, apps/api/test/meta-live-api.test.ts",
-      "note": "Meta live; Google Ads folgt; WhatsApp (Embedded Signup) offen"
+      "note": "Meta und Google Ads live (Nachbau getestet); WhatsApp (Embedded Signup) offen"
     },
     "I13": {
       "module": "Mehrere Konten",
@@ -1077,7 +1077,7 @@
       "status": "teilweise",
       "impl": "form.publishWeb, /p/f/:id (public-forms.ts), Publishing Engine (native)",
       "tests": "forms.test.ts, public-forms-api.test.ts, publishing.test.ts, e2e/funnel.spec.ts",
-      "note": "OKUN-Webformular live; Meta-Sofortformular über den Live-Adapter (Nachbau getestet); Google-Lead-Formular folgt"
+      "note": "OKUN-Webformular live; Meta-Sofortformular und Google-Lead-Formular über die Live-Adapter (Nachbau getestet)"
     },
     "F31": {
       "module": "Lead-Eingang",

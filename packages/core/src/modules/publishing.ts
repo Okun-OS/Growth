@@ -50,6 +50,7 @@ import { nativeFormFor, validateAd, type AdIssue } from './ads.js';
 import { trackingCampaignTag } from './leads.js';
 import { connectionUsageAllowed } from './integrations.js';
 import { markLiveConnectionExpired } from './live-connect.js';
+import { googleLeadWebhookKey, googleLeadWebhookUrl } from './lead-webhooks.js';
 
 const NAME: Record<Platform, string> = { meta: 'Meta', google: 'Google' };
 
@@ -96,13 +97,18 @@ export function publisherFor(deps: CoreDeps, platform: Platform, mode: 'live' | 
 
 export function adsContext(acc: { conn: typeof integrationConnections.$inferSelect; res: typeof integrationResources.$inferSelect; pageExternalId: string | null; instagramExternalId?: string | null }, deps: CoreDeps, tenantId?: string): AdsConnectionContext {
   let accessToken: string | null = null;
+  let refreshToken: string | null = null;
   if (acc.conn.credentialsEncrypted) {
     try {
-      accessToken = (JSON.parse(deps.crypto.decrypt(acc.conn.credentialsEncrypted)) as { accessToken?: string }).accessToken ?? null;
+      const creds = JSON.parse(deps.crypto.decrypt(acc.conn.credentialsEncrypted)) as { accessToken?: string; refreshToken?: string };
+      accessToken = creds.accessToken ?? null;
+      refreshToken = creds.refreshToken ?? null;
     } catch {
       accessToken = null;
     }
   }
+  const caps = acc.res.capabilities as { loginCustomerId?: string };
+  const leadKey = acc.conn.provider === 'google_ads' ? googleLeadWebhookKey(deps, acc.conn.id) : null;
   if (acc.conn.mode === 'sandbox') {
     const scenario = (acc.conn.settings as { sandboxScenario?: SandboxAdsScenario }).sandboxScenario;
     if (scenario) deps.external.sandboxScenarios.set(acc.conn.id, scenario);
@@ -112,9 +118,12 @@ export function adsContext(acc: { conn: typeof integrationConnections.$inferSele
     connectionId: acc.conn.id,
     mode: acc.conn.mode,
     accessToken,
+    refreshToken,
     adAccountId: acc.res.externalId,
     pageId: acc.pageExternalId,
     instagramActorId: acc.instagramExternalId ?? null,
+    loginCustomerId: caps.loginCustomerId ?? null,
+    leadWebhook: leadKey ? { url: googleLeadWebhookUrl(deps, acc.conn.id), secret: leadKey } : null,
     currency: acc.res.currency ?? 'EUR',
     timezone: acc.res.timezone ?? 'Europe/Berlin',
     // Bilddaten für den Upload zur Plattform (nur eigene, nicht als Schadsoftware erkannte Dateien des Mandanten)
@@ -162,7 +171,9 @@ export async function preflightCampaign(deps: CoreDeps, tx: Tx, campaignId: stri
     const acc = await accountFor(tx, platform);
     if (!acc) issues.push({ code: 'no_account', severity: 'blocker', message: `Kein ${NAME[platform]}-Werbekonto verbunden.`, fixPath: '/settings/integrations' });
     else {
-      if (acc.res.paymentStatus !== 'ok') issues.push({ code: 'payment', severity: 'blocker', message: `${NAME[platform]}: Für das Werbekonto ist keine gültige Zahlungsmethode bestätigt.`, fixPath: '/settings/integrations' });
+      // Fehlende bzw. gescheiterte Zahlung blockiert; nicht prüfbarer Status (z. B. eingeschränkter API-Zugang) ist ein Hinweis
+      if (acc.res.paymentStatus === 'missing' || acc.res.paymentStatus === 'failed') issues.push({ code: 'payment', severity: 'blocker', message: `${NAME[platform]}: Für das Werbekonto ist keine gültige Zahlungsmethode bestätigt.`, fixPath: '/settings/integrations' });
+      else if (acc.res.paymentStatus !== 'ok') issues.push({ code: 'payment_unknown', severity: 'warning', message: `${NAME[platform]}: Der Zahlungsstatus des Werbekontos ließ sich nicht prüfen – bitte sicherstellen, dass im Werbekonto eine Zahlungsmethode hinterlegt ist. Ohne Zahlungsmethode liefert die Plattform nicht aus.` });
       if (!acc.res.permissionsOk) issues.push({ code: 'permissions', severity: 'blocker', message: `${NAME[platform]}: Die Berechtigungen für das Werbekonto reichen nicht aus.`, fixPath: '/settings/integrations' });
       if (platform === 'meta' && !acc.pageExternalId) issues.push({ code: 'page', severity: 'blocker', message: 'Meta: Keine Facebook-Seite für die Anzeigenidentität verbunden.', fixPath: '/settings/integrations' });
       if (!publisherFor(deps, platform, acc.conn.mode)) issues.push({ code: 'live_unavailable', severity: 'blocker', message: `Die Live-Veröffentlichung für ${NAME[platform]} ist in diesem Entwicklungsstand noch nicht freigeschaltet.`, fixPath: '/settings/integrations' });
@@ -269,9 +280,9 @@ export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], fo
       steps.push({ key: `ad:${a.id}:r${a.revision}`, kind: 'ad', idempotencyLabel: label(c, platform, `ad-${r}`), payload: { name: a.name, status: 'ACTIVE', imageStep: `image_asset:${a.id}:r${a.revision}`, creativeStep: `creative:${a.id}:r${a.revision}` }, dependsOn: ['adset', `creative:${a.id}:r${a.revision}`] });
     }
   } else {
-    steps.push({ key: 'campaign', kind: 'campaign', idempotencyLabel: label(c, platform, 'campaign'), payload: { name: c.name, channel: 'SEARCH', bidding: 'MAXIMIZE_CONVERSIONS', budget, geo, status: 'PAUSED' }, dependsOn: [] });
+    steps.push({ key: 'campaign', kind: 'campaign', idempotencyLabel: label(c, platform, 'campaign'), payload: { name: c.name, channel: 'SEARCH', destination: native ? 'lead_form' : 'website', budget, geo, status: 'PAUSED' }, dependsOn: [] });
     steps.push({ key: 'ad_group', kind: 'ad_group', idempotencyLabel: label(c, platform, 'adgroup'), payload: { name: `${c.name} – Anzeigengruppe` }, dependsOn: ['campaign'] });
-    if (native && form) steps.push({ key: 'lead_form', kind: 'lead_form_asset', idempotencyLabel: label(c, platform, `form-r${form.revision}`), payload: { definition: form.draft }, dependsOn: ['campaign'] });
+    if (native && form) steps.push({ key: 'lead_form', kind: 'lead_form_asset', idempotencyLabel: label(c, platform, `form-r${form.revision}`), payload: { name: form.name, definition: form.draft, advertiserName: opts.advertiserName ?? null, cta: list[0]?.content.cta ?? 'SIGN_UP' }, dependsOn: ['campaign'] });
     for (const a of list) {
       const r = `${a.id.slice(0, 8)}-r${a.revision}`;
       steps.push({ key: `keywords:${a.id}:r${a.revision}`, kind: 'keywords', idempotencyLabel: label(c, platform, `kw-${r}`), payload: { keywords: a.content.keywords, negativeKeywords: a.content.negativeKeywords }, dependsOn: ['ad_group'] });

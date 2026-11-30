@@ -37,6 +37,8 @@ export interface LiveConnector {
   complete(input: { code: string; redirectUri: string }): Promise<LiveConnectResult>;
   /** Konten mit gespeicherten Zugangsdaten neu einlesen (z. B. nach geänderten Freigaben beim Anbieter) */
   refresh(credentials: Record<string, string>): Promise<LiveConnectResult>;
+  /** Zugriff beim Anbieter widerrufen, wenn die Verbindung in OKUN getrennt wird (falls der Anbieter das anbietet) */
+  revoke?(credentials: Record<string, string>): Promise<void>;
 }
 
 /** Berechtigungen, ohne die Veröffentlichung bzw. Lead-Abruf nicht funktionieren */
