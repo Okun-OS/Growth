@@ -30,7 +30,7 @@ Diese Punkte sind im Masterkonzept ausdrücklich offen. Sie werden nicht erfunde
 | Messintervalle, Abbruchfenster, Attribution, Consent-Implementierung | A05–A12 | Parameter vorbereitet; Optimization Engine nutzt vorläufige Betriebsparameter (siehe unten) |
 | Rollenmatrix | SA37, U | Vorschlag in `ROLLENMATRIX.md` |
 | Lösch- und Aufbewahrungsfristen | LC39, SA39 | offen; Datenmodell unterstützt Archivierung/Purge |
-| Datenregion, internationale Übermittlung | API22, AI05 | offen; EU-Region für Supabase vorgesehen |
+| Datenregion, internationale Übermittlung | API22, AI05 | offen; EU-Region für Supabase vorgesehen. Railway: Region je Service und Bucket wählbar – Empfehlung EU für Datenbank, Bucket und App (Bucket-Region nachträglich nicht änderbar) |
 | Modell-IDs/Preise erneut verifizieren | AI01, API22 | Modell-IDs in offiziellen SDK-Typen vorhanden; Live-Test ausstehend |
 | Malware-Scan für Uploads | S14, U11 | Dateityp-Prüfung umgesetzt; Virenscanner-Anbindung offen |
 | WhatsApp Tech-Provider / Embedded Signup | WA38 | Cloud-API-Adapter und Webhook (`/api/webhooks/whatsapp`) implementiert; Embedded Signup, WABA, Rufnummer und echte Vorlagenprüfung ausstehend – bis dahin Testverbindung (keine Zustellung). |

@@ -36,7 +36,11 @@ Railway-Projekt „OKUN Growth“ (Umgebung: staging)
    testen willst (aktuell `claude/gracious-planck-aq3s12`, nach einem Merge `main`). Jeder Push auf diesen Zweig löst ein
    neues Deployment aus.
 2. **Datenbank**: im Projekt *New* → *Database* → *PostgreSQL*. Der Servicename ist meist `Postgres`.
-3. **Speicher**: *New* → *Bucket*. Notiere den Servicenamen (unten als `Bucket` angenommen).
+3. **Speicher**: *New* → *Bucket*. Notiere den Servicenamen (unten als `Bucket` angenommen). **Region beim Anlegen
+   wählen** – sie lässt sich danach nicht mehr ändern (nur Bucket löschen und neu anlegen, solange er leer ist).
+   **Region allgemein**: Für Postgres, Bucket und App-Service eine EU-Region wählen, sofern Railway sie anbietet
+   (Servicename → *Settings* → Region). Für reine Testdaten geht auch eine US-Region; echte Kundendaten (Leads, Uploads)
+   sollen laut Konzept in der EU liegen, und ein späterer Umzug ist aufwendiger als die Wahl am Anfang.
 4. **Variablen** im App-Service setzen (Tabelle unten). Werte in `${{…}}` sind Railway-Referenzen und werden von Railway
    eingesetzt – so wie geschrieben eintragen und den Servicenamen ggf. anpassen.
 5. **Einstellungen** im App-Service:
