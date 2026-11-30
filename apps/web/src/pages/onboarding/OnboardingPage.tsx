@@ -11,13 +11,14 @@ import { useActionMutation } from '../../app/hooks';
 import { useSession } from '../../app/session';
 import { Badge, Button, Card, ErrorState, Notice, ProgressBar, SandboxBadge, Skeleton } from '../../components/ui';
 import { startConversation } from '../ai/startConversation';
+import { ReadinessList, type ReadinessItemView } from '../../components/setter/ReadinessList';
 
 export interface OnboardingData {
   mode: 'guided' | 'self';
   completedAt: string | null;
   dismissedAt: string | null;
   percent: number;
-  steps: { key: string; label: string; description: string; required: boolean; linkPath: string; done: boolean; skipped: boolean; sandbox: boolean }[];
+  steps: { key: string; label: string; description: string; required: boolean; linkPath: string; done: boolean; skipped: boolean; sandbox: boolean; checks?: ReadinessItemView[] }[];
   next: { key: string; label: string; linkPath: string } | null;
   tariff: 'subscription' | 'performance' | null;
 }
@@ -134,6 +135,7 @@ export default function OnboardingPage() {
                       {s.sandbox ? <SandboxBadge label="Testverbindung" /> : null}
                     </span>
                     <span className="muted small">{s.description}</span>
+                    {s.checks && !s.done && !s.skipped ? <ReadinessList items={s.checks} compact /> : null}
                   </span>
                   <span className="row" style={{ gap: 8 }}>
                     {!s.done && !s.required ? (

@@ -13,6 +13,7 @@ import { Badge, Button, Card, CardHeader, Field, Input, Modal, Notice, Segmented
 import { HoursEditor } from './AutomationTab';
 import { ConfigPicker, IssueList, SetterDraft, SwitchRow, useCanManageSetter, type DraftApi } from './SetterDraft';
 import type { SetterOverview } from './types';
+import { ReadinessList } from '../../../components/setter/ReadinessList';
 
 function IdentitySection({ api }: { api: DraftApi }) {
   const { def, update, canEdit } = api;
@@ -167,7 +168,8 @@ function BookingSection({ api, overview }: { api: DraftApi; overview: SetterOver
   );
 }
 
-function ReleaseSection({ api, onRestored }: { api: DraftApi; onRestored: () => void }) {
+function ReleaseSection({ api, onRestored, overview }: { api: DraftApi; onRestored: () => void; overview: SetterOverview }) {
+  const [confirmActivate, setConfirmActivate] = useState(false);
   const canManage = useCanManageSetter();
   const qc = useQueryClient();
   const d = api.detail;
@@ -214,15 +216,50 @@ function ReleaseSection({ api, onRestored }: { api: DraftApi; onRestored: () => 
                 Pausieren
               </Button>
             ) : (
-              <Button icon={<Play size={16} />} loading={activate.isPending} disabled={!d.config.publishedVersionNo} onClick={() => activate.mutate({ configId: d.config.id })}>
+              <Button
+                icon={<Play size={16} />}
+                loading={activate.isPending}
+                disabled={!d.config.publishedVersionNo}
+                onClick={() => (overview.readiness.simulated ? activate.mutate({ configId: d.config.id }) : setConfirmActivate(true))}
+              >
                 {d.config.campaignId ? 'Für Kampagne aktivieren' : 'Setter aktivieren'}
               </Button>
             )}
           </div>
         ) : null}
+        {!d.config.campaignId && d.config.status !== 'active' ? (
+          <div className="stack" style={{ gap: 6 }}>
+            <strong className="small">Vor dem Versand prüfen</strong>
+            <ReadinessList items={overview.readiness.items.filter((i) => i.key !== 'active')} compact />
+          </div>
+        ) : null}
         <Notice tone="info">
           Aktivieren löst echte WhatsApp-Nachrichten aus (bei Live-Verbindung mit Plattformkosten). Pausieren und der globale Not-Aus stoppen auch bereits geplante KI-Nachrichten.
         </Notice>
+        <Modal
+          open={confirmActivate}
+          onClose={() => setConfirmActivate(false)}
+          title="Noch nicht in der Simulation getestet"
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setConfirmActivate(false)}>
+                Abbrechen
+              </Button>
+              <Link className="btn" to="/leads/setter/simulation" onClick={() => setConfirmActivate(false)}>
+                Zur Simulation
+              </Link>
+              <Button
+                variant="primary"
+                loading={activate.isPending}
+                onClick={() => activate.mutate({ configId: d.config.id }, { onSettled: () => setConfirmActivate(false) })}
+              >
+                Trotzdem aktivieren
+              </Button>
+            </>
+          }
+        >
+          <p>Für diesen Setter gibt es noch kein Testgespräch. Spiele typische Verläufe (interessiert, skeptisch, Preisfrage, Opt-out) in der Simulation durch – ohne echte Nachrichten oder Termine.</p>
+        </Modal>
         {d.versions.length ? (
           <ul className="setter-versions">
             {d.versions.map((v) => (
@@ -400,7 +437,7 @@ export function SettingsTab({ overview, configId, onConfigChange }: { overview: 
       <SetterDraft configId={configId} epoch={epoch}>
         {(api) => (
           <div className="grid grid--2 setter-sections">
-            <ReleaseSection api={api} onRestored={() => setEpoch((e) => e + 1)} />
+            <ReleaseSection api={api} overview={overview} onRestored={() => setEpoch((e) => e + 1)} />
             <IdentitySection api={api} />
             <BookingSection api={api} overview={overview} />
           </div>

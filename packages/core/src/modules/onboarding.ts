@@ -3,12 +3,13 @@
  * abgeleitet (dieselben Objekte wie in den Modulen – kein zweiter Erstellungsprozess). Gespeichert
  * werden nur Modus, bewusst übersprungene optionale Schritte und Abschluss/Ausblenden.
  */
-import { and, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { campaigns, integrationConnections, onboardingProgress, setterConfigs, tariffContracts, type Tx } from '@okun/db';
+import { campaigns, integrationConnections, onboardingProgress, tariffContracts, type Tx } from '@okun/db';
 import { defineAction } from '../actions/framework.js';
 import { precondition } from '../errors.js';
 import { profileStatus } from './company.js';
+import { setterReadiness } from './setter-readiness.js';
 
 export const ONBOARDING_STEPS = [
   'company',
@@ -32,7 +33,7 @@ const STEP_META: Record<OnboardingStep, { label: string; description: string; re
   tariff: { label: 'Preismodell', description: 'Growth Subscription (199 €/Monat) oder Growth Performance (50 € je gültigem Lead) – nie beides.', required: true, linkPath: '/settings/billing' },
   ad_accounts: { label: 'Werbekonten verbinden', description: 'Meta und/oder Google autorisieren – Voraussetzung für die Veröffentlichung.', required: true, linkPath: '/settings/integrations' },
   crm_calendar: { label: 'CRM & Kalender', description: 'Optional – ohne CRM ist das Lead Center voll nutzbar.', required: false, linkPath: '/settings/integrations' },
-  whatsapp: { label: 'WhatsApp-Setter', description: 'Optional – nur mit offizieller Verbindung, Opt-in und genehmigten Vorlagen.', required: false, linkPath: '/settings/integrations' },
+  whatsapp: { label: 'WhatsApp-Setter', description: 'Optional – vor dem Versand werden Verbindung, Opt-in, genehmigte Vorlagen, Erstnachricht, Gesprächsvorgaben und ein Simulationstest geprüft.', required: false, linkPath: '/leads/setter' },
   first_campaign: { label: 'Ersten Kampagnenentwurf anlegen', description: 'Gemeinsam mit Growth AI oder Schritt für Schritt.', required: true, linkPath: '/campaigns/new' },
   publish: { label: 'Erste Veröffentlichung', description: 'Nach Startprüfung und ausdrücklicher Freigabe. Plattformprüfungen können dauern.', required: false, linkPath: '/campaigns' },
 };
@@ -54,7 +55,8 @@ export async function onboardingState(tx: Tx, tenantId: string) {
     .select({ total: sql<number>`count(*)::int`, published: sql<number>`count(*) filter (where ${campaigns.everPublished})::int` })
     .from(campaigns)
     .where(ne(campaigns.status, 'archived'));
-  const [setter] = await tx.select({ n: sql<number>`count(*)::int` }).from(setterConfigs).where(inArray(setterConfigs.status, ['active']));
+  // WhatsApp-Setter: Einzelprüfungen vor dem Versand (O28)
+  const readiness = await setterReadiness(tx);
   const has = (providers: string[]) => conns.some((c) => providers.includes(c.provider));
   const done: Record<OnboardingStep, boolean> = {
     company: profile.checks.find((c) => c.key === 'company')?.done ?? false,
@@ -64,12 +66,19 @@ export async function onboardingState(tx: Tx, tenantId: string) {
     tariff: Boolean(tariff),
     ad_accounts: has(['meta_ads', 'google_ads']),
     crm_calendar: has(['okun_crm', 'hubspot', 'pipedrive', 'salesforce', 'google_calendar', 'microsoft_calendar', 'calcom']),
-    whatsapp: has(['whatsapp']) && (setter?.n ?? 0) > 0,
+    whatsapp: readiness.ready && readiness.active,
     first_campaign: (campaignCounts?.total ?? 0) > 0,
     publish: (campaignCounts?.published ?? 0) > 0,
   };
   const skipped = new Set(progress?.skippedSteps ?? []);
-  const steps = ONBOARDING_STEPS.map((key) => ({ key, ...STEP_META[key], done: done[key], skipped: !done[key] && skipped.has(key), sandbox: key === 'ad_accounts' && done[key] && conns.filter((c) => ['meta_ads', 'google_ads'].includes(c.provider)).every((c) => c.mode === 'sandbox') }));
+  const steps = ONBOARDING_STEPS.map((key) => ({
+    key,
+    ...STEP_META[key],
+    done: done[key],
+    skipped: !done[key] && skipped.has(key),
+    sandbox: (key === 'ad_accounts' && done[key] && conns.filter((c) => ['meta_ads', 'google_ads'].includes(c.provider)).every((c) => c.mode === 'sandbox')) || (key === 'whatsapp' && done[key] && conns.some((c) => c.provider === 'whatsapp' && c.mode === 'sandbox')),
+    ...(key === 'whatsapp' ? { checks: readiness.items } : {}),
+  }));
   const required = steps.filter((s) => s.required);
   const percent = Math.round((required.filter((s) => s.done).length / required.length) * 100);
   const next = steps.find((s) => !s.done && !s.skipped) ?? null;

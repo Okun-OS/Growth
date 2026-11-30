@@ -773,10 +773,10 @@
     },
     "O28": {
       "module": "WhatsApp-Setter",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
+      "status": "umgesetzt",
+      "impl": "setterReadiness: offizielle Verbindung, Kontaktberechtigung (Opt-in-Erfassung bzw. dokumentierte Einwilligungen), genehmigte Erstnachricht-Vorlage, festgelegte Erstnachricht, freigegebene Gesprächsvorgaben, Simulationstest, Aktivierung – im Onboarding-Schritt und bei der Freigabe; Aktivierung ohne Simulationstest nur nach Rückfrage; serverseitige Sperren in setter.activate",
+      "tests": "setter.test.ts",
+      "note": "Versand bleibt ohne Opt-in und genehmigte Vorlage technisch gesperrt"
     },
     "O29-O33": {
       "module": "Kampagne, Assets, Budget, Startprüfung",

@@ -66,6 +66,7 @@ export interface SetterOverview {
   campaigns: { id: string; name: string; status: string; setterEnabled: boolean }[];
   knowledge: { key: string; label: string; confirmedEntries: number; activeOffers: number; ready: boolean }[];
   publishedDefinition: SetterDefinition | null;
+  readiness: SetterReadiness;
   kpis: SetterKpis;
   funnel: SetterFunnel;
   period: ResolvedPeriod;
@@ -225,3 +226,10 @@ export const SOURCE_LABEL: Record<string, string> = {
   inbound_whatsapp: 'Eingehend (WhatsApp)',
   manual: 'Manuell',
 };
+
+export interface SetterReadiness {
+  items: { key: 'connection' | 'consent' | 'template' | 'first_message' | 'guidelines' | 'simulation' | 'active'; label: string; done: boolean; required: boolean; detail: string; linkPath: string }[];
+  ready: boolean;
+  active: boolean;
+  simulated: boolean;
+}

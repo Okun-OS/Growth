@@ -6259,3 +6259,25 @@ tr.is-changed td {
 .editor-props__fields:disabled {
   opacity: 0.55;
 }
+
+/* Setter-Bereitschaft (O28) */
+.readiness-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.readiness-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+.readiness-list__text {
+  display: grid;
+  gap: 1px;
+}
+.readiness-list--compact li {
+  font-size: 13px;
+}

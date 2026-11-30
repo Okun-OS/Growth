@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 349 · 🟡 teilweise: 116 · 🧪 Testadapter: 21 · ⬜ offen: 44 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 350 · 🟡 teilweise: 116 · 🧪 Testadapter: 21 · ⬜ offen: 43 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -27,7 +27,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 34 · 🟡 teilweise: 5 · ⛔ blockiert: 1 |
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · ⛔ blockiert: 4 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 9 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
-| Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 22 · ⛔ blockiert: 3 · 🟡 teilweise: 8 · 🧪 Testadapter: 4 · ⬜ offen: 3 |
+| Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 23 · ⛔ blockiert: 3 · 🟡 teilweise: 8 · 🧪 Testadapter: 4 · ⬜ offen: 2 |
 | Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 28 · 🟡 teilweise: 8 · ⬜ offen: 4 |
 | KI-Modelle & API (S. 117–120) | 5 | 🟡 teilweise: 3 · ⛔ blockiert: 1 · ⬜ offen: 1 |
 | Externe APIs (S. 121–125) | 22 | ⬜ offen: 16 · 🧪 Testadapter: 2 · 🟡 teilweise: 1 · ✅ umgesetzt: 1 · 📄 dokumentiert: 2 |
@@ -578,7 +578,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | O25 | Integrationen empfehlen | 106 | KI-Aktionen & Empfehlungen | 🟡 teilweise | Aktionsregister | — |  |
 | O26 | Werbekonten verbinden | 106 | Werbekonten verbinden | ⛔ blockiert | Integrationscenter | settings-api.test.ts | Testverbindung möglich |
 | O27 | CRM & Kalender | 106 | CRM & Kalender | 🟡 teilweise | Test-CRM | lead-followups.test.ts | Kalender offen |
-| O28 | WhatsApp-Setter optional | 106 | WhatsApp-Setter | ⬜ offen | — | — |  |
+| O28 | WhatsApp-Setter optional | 106 | WhatsApp-Setter | ✅ umgesetzt | setterReadiness: offizielle Verbindung, Kontaktberechtigung (Opt-in-Erfassung bzw. dokumentierte Einwilligungen), genehmigte Erstnachricht-Vorlage, festgelegte Erstnachricht, freigegebene Gesprächsvorgaben, Simulationstest, Aktivierung – im Onboarding-Schritt und bei der Freigabe; Aktivierung ohne Simulationstest nur nach Rückfrage; serverseitige Sperren in setter.activate | setter.test.ts | Versand bleibt ohne Opt-in und genehmigte Vorlage technisch gesperrt |
 | O29 | Kampagnenentwurf starten | 106 | Kampagne, Assets, Budget, Startprüfung | ✅ umgesetzt | Kampagnen, Studio, Publishing | publishing.test.ts | Formular-/Landingpage-Builder folgen |
 | O30 | Conversion-Weg empfehlen | 106 | Kampagne, Assets, Budget, Startprüfung | ✅ umgesetzt | Kampagnen, Studio, Publishing | publishing.test.ts | Formular-/Landingpage-Builder folgen |
 | O31 | Assets und Strategie vorbereiten | 106 | Kampagne, Assets, Budget, Startprüfung | ✅ umgesetzt | Kampagnen, Studio, Publishing | publishing.test.ts | Formular-/Landingpage-Builder folgen |

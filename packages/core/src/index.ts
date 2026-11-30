@@ -54,3 +54,4 @@ export * from './modules/ai-profiles.js';
 export * from './modules/integration-center.js';
 export * from './modules/admin-support.js';
 export * from './modules/privacy.js';
+export * from './modules/setter-readiness.js';

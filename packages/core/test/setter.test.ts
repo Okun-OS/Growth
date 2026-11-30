@@ -25,7 +25,7 @@ import {
   withTenant,
 } from '@okun/db';
 import type { SetterDefinition } from '@okun/shared';
-import { buildJobHandlers, conversationDetail, ingestInbound, ingestLead, JobWorker, runAction, sendQueuedMessage, setterFunnel, syncLeadToCrm, type Actor } from '../src/index.js';
+import { buildJobHandlers, conversationDetail, ingestInbound, ingestLead, JobWorker, onboardingState, runAction, sendQueuedMessage, setterFunnel, setterReadiness, syncLeadToCrm, type Actor } from '../src/index.js';
 import { createUserWithTenant, testCore } from './helpers.js';
 
 const deps = testCore();
@@ -506,5 +506,29 @@ describe('Absage, Umbuchung, Übergabe und Funnel (WA25, WA26, WA34)', () => {
     expect(c!.aiState).toBe('paused');
     expect(c!.handoverSummary!.open.map((o) => o.key)).toEqual(expect.arrayContaining(['mitarbeiter', 'budget']));
     expect(c!.handoverSummary!.appointment).toBeNull();
+  });
+});
+
+describe('Bereitschaft vor dem Versand (O28)', () => {
+  it('Einzelprüfungen spiegeln Verbindung, Opt-in, Vorlage, Erstnachricht, Vorgaben, Simulation und Aktivierung', async () => {
+    const fresh = await createUserWithTenant(deps);
+    const r0 = await withTenant(deps.db.app, { tenantId: fresh.tenantId }, (tx) => setterReadiness(tx));
+    expect(r0.ready).toBe(false);
+    expect(r0.items.filter((i) => i.done)).toHaveLength(0);
+    const ob0 = await withTenant(deps.db.app, { tenantId: fresh.tenantId }, (tx) => onboardingState(tx, fresh.tenantId));
+    expect(ob0.steps.find((s) => s.key === 'whatsapp')).toMatchObject({ done: false, checks: expect.any(Array) });
+
+    const t = await setup({ followups: false });
+    const done = async () => Object.fromEntries((await t.tx((x) => setterReadiness(x))).items.map((i) => [i.key, i.done]));
+    expect(await done()).toMatchObject({ connection: true, template: true, first_message: true, guidelines: true, active: true, consent: false, simulation: false });
+    await t.newLead();
+    await drain(t.tenantId);
+    const r = await t.tx((x) => setterReadiness(x));
+    expect(r.ready).toBe(true);
+    expect(r.simulated).toBe(false);
+    const ob = await t.tx((x) => onboardingState(x, t.tenantId));
+    expect(ob.steps.find((s) => s.key === 'whatsapp')).toMatchObject({ done: true, sandbox: true });
+    await t.run('setter.simulationStart', { configId: t.configId, scenario: 'interested' });
+    expect((await t.tx((x) => setterReadiness(x))).simulated).toBe(true);
   });
 });

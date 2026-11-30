@@ -37,6 +37,7 @@ import { defineAction, type ActionContext } from '../actions/framework.js';
 import { AppError, conflict, notFound, precondition } from '../errors.js';
 import { enqueueJob } from '../jobs.js';
 import { knowledgeCoverage } from './knowledge.js';
+import { setterReadiness } from './setter-readiness.js';
 import { cancelQueuedAiMessages, recordInbound, resolveSetter, templateValues, waConnection } from './setter-runtime.js';
 
 // ---------------------------------------------------------------- Definition (Eingabeprüfung)
@@ -764,6 +765,7 @@ export async function setterOverview(tx: Tx, deps: Parameters<typeof waConnectio
     campaigns: campaignsWithSetter,
     knowledge: await knowledgeCoverage(tx),
     publishedDefinition: published,
+    readiness: await setterReadiness(tx),
   };
 }
 
