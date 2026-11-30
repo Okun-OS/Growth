@@ -15,6 +15,7 @@ Diese Punkte sind im Masterkonzept ausdrücklich offen. Sie werden nicht erfunde
 | „Kostenlos starten“ / Testphase | O-Korrekturen S. 102 | Registrierung ist kostenlos und schließt keinen Vertrag ab; kein Testtarif |
 | AGB, Datenschutzinformationen, AVV | O06 | Versionen werden protokolliert; Texte muss OKUN liefern (aktuell Entwurfsversionen) |
 | Verwaltete Werbekonten | P06–P08, API05 | Feature Flag `managed_ad_accounts` aus; nur eigene Konten |
+| WhatsApp-Gesprächskosten | WA38, WA40, S. 84 | Nicht abgebildet und nicht erfunden: Wer die Plattformkosten trägt und ob es Tarifgrenzen gibt, ist offen. Bis dahin begrenzt ein Tageslimit je Setter die Kontaktaufnahmen (Betriebsparameter, Standard 200). |
 
 ## Technisch
 
@@ -28,6 +29,10 @@ Diese Punkte sind im Masterkonzept ausdrücklich offen. Sie werden nicht erfunde
 | Datenregion, internationale Übermittlung | API22, AI05 | offen; EU-Region für Supabase vorgesehen |
 | Modell-IDs/Preise erneut verifizieren | AI01, API22 | Modell-IDs in offiziellen SDK-Typen vorhanden; Live-Test ausstehend |
 | Malware-Scan für Uploads | S14, U11 | Dateityp-Prüfung umgesetzt; Virenscanner-Anbindung offen |
+| WhatsApp Tech-Provider / Embedded Signup | WA38 | Cloud-API-Adapter und Webhook (`/api/webhooks/whatsapp`) implementiert; Embedded Signup, WABA, Rufnummer und echte Vorlagenprüfung ausstehend – bis dahin Testverbindung (keine Zustellung). |
+| Kalender-Liveadapter | WA22–WA25, I21 | Buchungslogik vollständig (nur geprüfte Slots, erneute Prüfung, Alternativen); Google Calendar, Microsoft Graph und Cal.com benötigen eigene OAuth-Apps. Bis dahin Testkalender. |
+| Aufbewahrung von Chatverläufen | WA39, LC39 | Löschfristen für Gespräche/Nachrichten sind rechtlich festzulegen; Datenmodell unterstützt Schließen und Purge. |
+| KI-Verarbeitung von Chatinhalten | WA39, AI05 | Gesprächsinhalte und Lead-Antworten gehen zur Antwortgenerierung an den konfigurierten KI-Anbieter (nur Daten des Mandanten, keine Geheimnisse). AVV/Datenregion mit dem Anbieter vor Livebetrieb klären. |
 
 ## Umsetzungsentscheidungen mit Freigabebedarf
 
@@ -43,7 +48,13 @@ Diese Entscheidungen wurden während der Umsetzung getroffen, weil die Spezifika
 | Testbilder | S02 | Ohne OpenAI-Zugang erzeugt der Testadapter SVG-Testbilder mit der Aufschrift „TESTBILD“. Prüfhinweis „Rechte: Testbild – vor echter Veröffentlichung ersetzen“. Live-Plattformen akzeptieren kein SVG – zusätzliche Sperre. |
 | Natives Leadformular | P22 | Für Meta-Sofortformular und Google-Lead-Formular-Asset ist eine Datenschutz-URL Pflicht (Startprüfung blockiert ohne). Fragen max. 3, Kontaktfelder mindestens E-Mail oder Telefon. |
 | Sammelaktionen im Lead Center | LC22 | Werden als einzelne, je Lead protokollierte Aktionen ausgeführt; Teilerfolge werden angezeigt. „Verloren“ nur einzeln (Pflichtgrund). |
-| Setter-Start nach Lead-Eingang | WA, LC33 | Bis das Setter-Modul umgesetzt ist, wird kein Versand ausgelöst; der Grund (z. B. kein Opt-in, kein aktiver Setter) wird am Lead protokolliert. |
+| Setter-Start nach Lead-Eingang | WA10, WA11, LC33 | Start nur bei aktivem Setter (Standard-Setter = Gesamtschalter), für die Kampagne aktiviertem Setter, aktivierter Quelle, dokumentiertem WhatsApp-Opt-in, gültiger Mobilnummer, ohne Kontaktstopp/Sperrliste und mit genehmigter Vorlage. Testleads und Dubletten nie. Gründe werden am Lead protokolliert. Ein Kontakt hat höchstens ein offenes Gespräch (ein WhatsApp-Chat je Rufnummer). |
+| Versand und Wiederholung | WA40 | Jeder Versand läuft als Job; direkt davor wird unter Zeilensperre erneut geprüft. Bei ungeklärtem Ergebnis (Zeitüberschreitung, Serverfehler) wird **nicht** automatisch wiederholt – die Nachricht erscheint als „Zustellstatus ungeklärt“; eine spätere Statusmeldung der Plattform klärt sie. Nur eindeutig nicht gesendete Versuche (Rate-Limit, Verbindungsaufbau) werden wiederholt. |
+| Opt-out-Erkennung | WA21, WA39 | Eindeutige Formulierungen (z. B. „STOP“, „abmelden“, „keine Nachrichten mehr“, „löschen Sie meine Daten“) und die KI-Einstufung „opt_out“ lösen sofort Widerruf, Sperrliste und Stopp aus. Die Begriffsliste ist rechtlich zu prüfen. |
+| Nicht freigegebene Aussagen | WA18, U32 | KI-Antworten mit Preisen, Prozentangaben oder Zusagen (Rabatt, Garantie, kostenlos), die nicht wörtlich in Angebot, Wissen, Einwandantworten oder Regeln stehen, werden nicht gesendet; der Chat geht mit Entwurf an einen Menschen. |
+| Erstnachricht-Modus „KI-entworfen“ | WA09 | Außerhalb des 24-Stunden-Fensters ist nur die genehmigte Vorlage zulässig; KI-entworfene Erstnachrichten kommen nur bei eingehenden Nachrichten in Frage. |
+| Setter ohne Sprachmodell | WA16, AI | Ohne OpenAI-/Anthropic-Zugang antwortet der Setter regelbasiert und deutlich als „Testmodus – keine KI“ gekennzeichnet; das dient nur Tests. |
+| Kennzahlen des Setters | WA33 | Kohorte = Gespräche mit im Zeitraum gesendeter Erstnachricht. Terminquote = Leads mit vom Setter bestätigtem Termin / qualifizierte Leads derselben Kohorte; Reaktionszeit = Median bis zur nächsten gesendeten Antwort. Der Mockup-Wert 78,9 % wird nicht übernommen. |
 | Leserechte | I37, SA37 | Jeder Lese-Endpunkt hat eine ausdrückliche Rollenberechtigung (fail closed). Preis-/Tarifdetails eines Leads sehen nur Rollen mit Abrechnungsrecht. |
 | Herkunftsnachweis für die Abrechnung | S. 99–101, F04, F31 | Abrechenbar nur mit nachweisbarem Bezug zu einer über OKUN **live** veröffentlichten Kampagne: native Plattformformulare, veröffentlichte Anzeige (Parameter `oa` bzw. Plattform-Anzeigen-ID), Klick-ID der Plattform oder die OKUN-Kampagnenkennung in `utm_campaign` (`okun-<kampagne>`). Eine frei setzbare `utm_source` allein genügt nicht. Organische Meta-Leads (Seitenformular ohne Anzeige) werden übernommen, aber nie abgerechnet. Die Regel ist ein Vorschlag und über Reklamationen überprüfbar. |
 | Zuordnungsparameter in Ziel-URLs | F04, P29 | Nur an von OKUN gehostete Formulare/Seiten werden `oa` und UTM-Kennungen angehängt; externe Websites des Kunden bleiben unverändert (dort zählen die Klick-IDs der Plattform). |

@@ -670,6 +670,12 @@ export async function setterOverview(tx: Tx, deps: Parameters<typeof waConnectio
     globalStatus: base?.status ?? 'draft',
     whatsapp: wa ? { connectionId: wa.connectionId, mode: wa.mode, label: wa.label, phone: wa.phoneLabel, liveReady: Boolean(wa.provider) } : null,
     calendars: vctx.calendarConnectionIds.length,
+    calendarConnections: (
+      await tx
+        .select({ id: integrationConnections.id, provider: integrationConnections.provider, mode: integrationConnections.mode, label: integrationConnections.accountLabel })
+        .from(integrationConnections)
+        .where(and(inArray(integrationConnections.provider, ['google_calendar', 'microsoft_calendar', 'calcom']), eq(integrationConnections.status, 'connected')))
+    ).map((c) => ({ ...c, label: c.label || c.provider })),
     templates,
     checklist: {
       automaticStart: Boolean(base?.status === 'active' && def?.triggers.sources.length && approved(def.firstMessage.templateId)),

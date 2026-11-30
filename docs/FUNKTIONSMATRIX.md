@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 257 · 🟡 teilweise: 111 · 🧪 Testadapter: 18 · ⬜ offen: 145 · ⛔ blockiert: 13 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 285 · 🟡 teilweise: 122 · 🧪 Testadapter: 21 · ⬜ offen: 103 · ⛔ blockiert: 13 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -23,8 +23,8 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ⬜ offen: 12 |
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 21 · ⬜ offen: 8 · 🟡 teilweise: 10 · 🧪 Testadapter: 1 |
-| KI-WhatsApp-Setter (S. 78–84) | 40 | ⬜ offen: 40 |
-| Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 18 · ⬜ offen: 18 · 🟡 teilweise: 4 |
+| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 28 · 🟡 teilweise: 8 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
+| Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 18 · ⬜ offen: 15 · 🟡 teilweise: 7 |
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 14 · ⬜ offen: 11 · ⛔ blockiert: 4 · 🟡 teilweise: 10 · 🧪 Testadapter: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 9 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 21 · ⛔ blockiert: 3 · 🟡 teilweise: 7 · 🧪 Testadapter: 4 · ⬜ offen: 5 |
@@ -386,7 +386,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | LC30 | Nächster Schritt & Termin | 75 | Termine & WhatsApp-Verlauf | 🟡 teilweise | Anzeige | — | Buchung/Setter-Verlauf mit Setter-Modul |
 | LC31 | WhatsApp-Verlauf | 75 | Termine & WhatsApp-Verlauf | 🟡 teilweise | Anzeige | — | Buchung/Setter-Verlauf mit Setter-Modul |
 | LC32 | Nachricht & Übergabe | 75 | Nachricht & Übergabe | ⬜ offen | — | — |  |
-| LC33 | Automatischer Lead-Eingang | 76 | Automatischer Lead-Eingang | 🟡 teilweise | ingestLead, lead-webhooks.ts, submitPublicForm | core-chain.test.ts, lead-webhooks.test.ts, forms.test.ts | OKUN-Formulare live; Meta/Google-Webhooks implementiert, mit echten Konten noch nicht getestet |
+| LC33 | Automatischer Lead-Eingang | 76 | Automatischer Lead-Eingang | 🟡 teilweise | ingestLead, lead-webhooks.ts, submitPublicForm | core-chain.test.ts, lead-webhooks.test.ts, forms.test.ts | OKUN-Formulare live; Meta/Google-Webhooks implementiert, mit echten Konten noch nicht getestet; Setter-Start nach Lead-Eingang umgesetzt (setter-runtime.ts) |
 | LC34 | Dubletten & Identität | 76 | Dubletten & Identität | ✅ umgesetzt | ingestLead | core-chain.test.ts |  |
 | LC35 | CRM-Synchronisierung | 76 | CRM-Synchronisierung | 🧪 Testadapter | lead-followups.ts | lead-followups.test.ts | Engine mit externen Referenzen; nur Test-CRM |
 | LC36 | Kalender & Conversion-Feedback | 76 | Feedback & Optimierung | ⬜ offen | — | — |  |
@@ -399,46 +399,46 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 | ID | Funktion | Seite(n) | Modul | Status | Umsetzung | Tests | Hinweis |
 |---|---|---|---|---|---|---|---|
-| WA01 | Gespräche | 78 |  | ⬜ offen |  |  |  |
-| WA02 | Simulation & Training | 78 |  | ⬜ offen |  |  |  |
-| WA03 | Abläufe & Automatisierung | 78 |  | ⬜ offen |  |  |  |
-| WA04 | Wissen & Inhalte | 78 |  | ⬜ offen |  |  |  |
-| WA05 | Einstellungen | 78 |  | ⬜ offen |  |  |  |
-| WA06 | Setter konfigurieren | 79 |  | ⬜ offen |  |  |  |
-| WA07 | Identität & Tonalität | 79 |  | ⬜ offen |  |  |  |
-| WA08 | Erstnachricht | 79 |  | ⬜ offen |  |  |  |
-| WA09 | Erstnachricht-Modus | 79 |  | ⬜ offen |  |  |  |
-| WA10 | Versandzeitpunkt | 79 |  | ⬜ offen |  |  |  |
-| WA11 | Quellen & Auslöser | 79 |  | ⬜ offen |  |  |  |
-| WA12 | Vorlagenverwaltung | 79 |  | ⬜ offen |  |  |  |
-| WA13 | Gesprächsphasen | 80 |  | ⬜ offen |  |  |  |
-| WA14 | Verbindliche Vorgaben | 80 |  | ⬜ offen |  |  |  |
-| WA15 | Qualifizierungsfragen | 80 |  | ⬜ offen |  |  |  |
-| WA16 | Dynamischer Gesprächsfluss | 80 |  | ⬜ offen |  |  |  |
-| WA17 | Wissensbasis | 80 |  | ⬜ offen |  |  |  |
-| WA18 | Einwandbehandlung | 80 |  | ⬜ offen |  |  |  |
-| WA19 | Unsicherheit & Übergabe | 80 |  | ⬜ offen |  |  |  |
-| WA20 | Follow-up-Sequenzen | 81 |  | ⬜ offen |  |  |  |
-| WA21 | Stopp & Ruhezeiten | 81 |  | ⬜ offen |  |  |  |
-| WA22 | Kalender verbinden | 81 |  | ⬜ offen |  |  |  |
-| WA23 | Buchungsregeln | 81 |  | ⬜ offen |  |  |  |
-| WA24 | Termin anbieten & buchen | 81 |  | ⬜ offen |  |  |  |
-| WA25 | Erinnerungen & Umbuchung | 81 |  | ⬜ offen |  |  |  |
-| WA26 | Leadstatus & CRM | 81 |  | ⬜ offen |  |  |  |
-| WA27 | Konversationsliste | 82 |  | ⬜ offen |  |  |  |
-| WA28 | Chat & Lead-Details | 82 |  | ⬜ offen |  |  |  |
-| WA29 | Manuell übernehmen | 82 |  | ⬜ offen |  |  |  |
-| WA30 | Setter-Status | 82 |  | ⬜ offen |  |  |  |
-| WA31 | Simulation | 82 |  | ⬜ offen |  |  |  |
-| WA32 | Training & Versionierung | 82 |  | ⬜ offen |  |  |  |
-| WA33 | Setter-Kennzahlen | 83 |  | ⬜ offen |  |  |  |
-| WA34 | Gesprächs-Funnel | 83 |  | ⬜ offen |  |  |  |
-| WA35 | Tests & Optimierung | 83 |  | ⬜ offen |  |  |  |
-| WA36 | Proaktive Growth AI | 83 |  | ⬜ offen |  |  |  |
-| WA37 | Growth AI Aktionszugriff | 83 |  | ⬜ offen |  |  |  |
-| WA38 | WhatsApp Business Platform | 84 |  | ⬜ offen |  |  |  |
-| WA39 | Datenschutz & Sicherheit | 84 |  | ⬜ offen |  |  |  |
-| WA40 | Fehlerbehandlung & Freigaben | 84 |  | ⬜ offen |  |  |  |
+| WA01 | Gespräche | 78 | Setter-Bereiche | ✅ umgesetzt | apps/web/src/pages/leads/setter/SetterPage.tsx (Leads › KI-WhatsApp-Setter, lokale Bereichsnavigation) | Playwright-Durchlauf (Screenshots) | Keine Sidebar; Hauptnavigation bleibt Übersicht, Kampagnen, Leads |
+| WA02 | Simulation & Training | 78 | Setter-Bereiche | ✅ umgesetzt | apps/web/src/pages/leads/setter/SetterPage.tsx (Leads › KI-WhatsApp-Setter, lokale Bereichsnavigation) | Playwright-Durchlauf (Screenshots) | Keine Sidebar; Hauptnavigation bleibt Übersicht, Kampagnen, Leads |
+| WA03 | Abläufe & Automatisierung | 78 | Setter-Bereiche | ✅ umgesetzt | apps/web/src/pages/leads/setter/SetterPage.tsx (Leads › KI-WhatsApp-Setter, lokale Bereichsnavigation) | Playwright-Durchlauf (Screenshots) | Keine Sidebar; Hauptnavigation bleibt Übersicht, Kampagnen, Leads |
+| WA04 | Wissen & Inhalte | 78 | Setter-Bereiche | ✅ umgesetzt | apps/web/src/pages/leads/setter/SetterPage.tsx (Leads › KI-WhatsApp-Setter, lokale Bereichsnavigation) | Playwright-Durchlauf (Screenshots) | Keine Sidebar; Hauptnavigation bleibt Übersicht, Kampagnen, Leads |
+| WA05 | Einstellungen | 78 | Setter-Bereiche | ✅ umgesetzt | apps/web/src/pages/leads/setter/SetterPage.tsx (Leads › KI-WhatsApp-Setter, lokale Bereichsnavigation) | Playwright-Durchlauf (Screenshots) | Keine Sidebar; Hauptnavigation bleibt Übersicht, Kampagnen, Leads |
+| WA06 | Setter konfigurieren | 79 | Setter konfigurieren | ✅ umgesetzt | setter.saveDraft, setter.createCampaignOverride, Growth-AI-Kontext „setter“ | setter.test.ts | Growth AI legt nur Entwürfe an; Freigabe/Aktivierung durch Menschen |
+| WA07 | Identität & Tonalität | 79 | Identität & Tonalität | ✅ umgesetzt | SettingsTab, setterDefinitionSchema (discloseAi fest) | setter.test.ts | KI-Kennzeichnung nicht abschaltbar |
+| WA08 | Erstnachricht | 79 | Erstnachricht | ✅ umgesetzt | renderTemplate (Variablen, Fallbacks), Vorschau, Versionen | setter.test.ts (shared) |  |
+| WA09 | Erstnachricht-Modus | 79 | Erstnachricht-Modus | 🟡 teilweise | fest/personalisiert über genehmigte Vorlage | setter.test.ts | „KI-entworfen“ nur im offenen 24-h-Fenster vorgesehen; derzeit wird außerhalb ausschließlich die genehmigte Vorlage gesendet |
+| WA10 | Versandzeitpunkt | 79 | Versandzeitpunkt | ✅ umgesetzt | startSetterForLead, checkSend (Geschäftszeiten/Zeitzone, Tageslimit, Opt-in, Sperrliste) | setter.test.ts, shared setter.test.ts | Tageslimit ist Betriebsparameter (Standard 200) |
+| WA11 | Quellen & Auslöser | 79 | Quellen & Auslöser | ✅ umgesetzt | triggers.sources, campaigns.leadProcess.setterEnabled | setter.test.ts | Kein Versand bei Testlead, Dublette, fehlendem Opt-in |
+| WA12 | Vorlagenverwaltung | 79 | Vorlagenverwaltung | 🧪 Testadapter | setter.createTemplate/updateTemplate/submitTemplate, Jobs setter.templateSubmit/templateSync, WhatsAppCloudApi | setter.test.ts | Testadapter simuliert Prüfung; Live-Adapter ohne echte WABA ungetestet. Genehmigte Vorlagen werden nie verändert (neue Version) |
+| WA13 | Gesprächsphasen | 80 | Gesprächsphasen | ✅ umgesetzt | phases (Reihenfolge, Ziel, Bedingung, überspringen) | — |  |
+| WA14 | Verbindliche Vorgaben | 80 | Verbindliche Vorgaben | ✅ umgesetzt | rules (Muss-Fragen, zulässig/verboten, Preisgrenzen, Abbruch, Eskalation) | — |  |
+| WA15 | Qualifizierungsfragen | 80 | Qualifizierungsfragen | ✅ umgesetzt | qualification (Gewichtung, Pflicht, Ausschluss), Übernahme vorhandener Antworten | setter.test.ts | Score = erfüllte Gewichtungen / Summe × 100 |
+| WA16 | Dynamischer Gesprächsfluss | 80 | Dynamischer Gesprächsfluss | ✅ umgesetzt | composeReply (strukturierte KI-Entscheidung), pendingQuestionKey, known answers | setter.test.ts | Ohne Sprachmodell: regelbasierte Testmodus-Antworten (gekennzeichnet) |
+| WA17 | Wissensbasis | 80 | Wissensbasis | 🟡 teilweise | knowledge.ts (Einträge, Kategorien, Quelle, Gültigkeit, Bestätigung, Volltextsuche) | — | Import aus Website/Dokumenten folgt (U-Modul) |
+| WA18 | Einwandbehandlung | 80 | Einwandbehandlung | ✅ umgesetzt | objections + findUnapprovedClaims (Preise, Rabatte, Garantien → Übergabe statt Versand) | shared setter.test.ts |  |
+| WA19 | Unsicherheit & Übergabe | 80 | Unsicherheit & Übergabe | ✅ umgesetzt | planReply/handOver (KI pausiert, Benachrichtigung) | setter.test.ts |  |
+| WA20 | Follow-up-Sequenzen | 81 | Follow-up-Sequenzen | ✅ umgesetzt | runFollowup, scheduleFollowup (bis 5 Stufen) | setter.test.ts |  |
+| WA21 | Stopp & Ruhezeiten | 81 | Stopp & Ruhezeiten | ✅ umgesetzt | Antwort/Opt-out/Buchung/Übernahme stoppen Sequenz; Sperrliste, Widerruf | setter.test.ts |  |
+| WA22 | Kalender verbinden | 81 | Kalender verbinden | 🧪 Testadapter | calendarFor, Testkalender | setter.test.ts | Live-Adapter Google/Microsoft/Cal.com folgen (OAuth-Apps fehlen) |
+| WA23 | Buchungsregeln | 81 | Buchungsregeln | ✅ umgesetzt | computeFreeSlots (Dauer, Puffer, Vorlauf, Zeiten, Qualifizierungspflicht) | shared setter.test.ts |  |
+| WA24 | Termin anbieten & buchen | 81 | Termin anbieten & buchen | 🧪 Testadapter | Nur geprüfte Slots, erneute Prüfung vor Buchung, Alternativen bei Konflikt | setter.test.ts (Kalenderkonflikt) | Mit Testkalender getestet |
+| WA25 | Erinnerungen & Umbuchung | 81 | Erinnerungen & Umbuchung | 🟡 teilweise | Bestätigung, Erinnerung (Vorlage) | — | Absage/Umbuchung im Chat und No-show-Markierung folgen |
+| WA26 | Leadstatus & CRM | 81 | Leadstatus & CRM | 🟡 teilweise | Score/Status/Termin am Lead, crm.syncLead nach Qualifizierung/Buchung | setter.test.ts (CRM-Retry ohne Dublette) | Automatische Gesprächszusammenfassung bei Übergabe folgt |
+| WA27 | Konversationsliste | 82 | Konversationsliste | ✅ umgesetzt | listSetterConversations (Suche, Filter, Seiten) | setter-api.test.ts |  |
+| WA28 | Chat & Lead-Details | 82 | Chat & Lead-Details | ✅ umgesetzt | conversationDetail, ChatPanel (Zustell-/Lesestatus, Sperrgründe) | setter-api.test.ts |  |
+| WA29 | Manuell übernehmen | 82 | Manuell übernehmen | ✅ umgesetzt | setter.takeOver (atomar), setter.sendManual, setter.assign | setter.test.ts |  |
+| WA30 | Setter-Status | 82 | Setter-Status | ✅ umgesetzt | setter.activate/pause (global = Standard), Kampagne, Chat (resumeAi) | setter.test.ts | Keine veralteten Nachrichten nach Fortsetzung |
+| WA31 | Simulation | 82 | Simulation | ✅ umgesetzt | setter-sim.ts (Szenarien, isoliert) | setter.test.ts (keine externen Aktionen) |  |
+| WA32 | Training & Versionierung | 82 | Training & Versionierung | ✅ umgesetzt | simulationRate, applyLearning, publish/restoreVersion, Vergleich | — |  |
+| WA33 | Setter-Kennzahlen | 83 | Setter-Kennzahlen | ✅ umgesetzt | setterKpis (Kohorte, Zähler/Nenner, Definitionen) | setter-api.test.ts | Terminquote = bestätigte Setter-Termine / qualifizierte Leads der Kohorte |
+| WA34 | Gesprächs-Funnel | 83 | Gesprächs-Funnel | 🟡 teilweise | setterFunnel (Phase/Status) | — | Visualisierung folgt |
+| WA35 | Tests & Optimierung | 83 | Tests & Optimierung | ⬜ offen | — | — | Kontrollierte Varianten folgen mit dem Experiment-Modul |
+| WA36 | Proaktive Growth AI | 83 | Proaktive Growth AI | 🟡 teilweise | Growth-AI-Kontext „setter“ (Entwürfe auf Anfrage) | — | Proaktive Schwachstellenanalyse folgt |
+| WA37 | Growth AI Aktionszugriff | 83 | Growth AI Aktionszugriff | ✅ umgesetzt | aiExposed: saveDraft, createTemplate, knowledge.createEntry, simulationStart/Step, pause, assign, applyLearning | — | Kein Zugriff auf Freigabe, Aktivierung, Einreichung, Versand |
+| WA38 | WhatsApp Business Platform | 84 | WhatsApp Business Platform | 🟡 teilweise | WhatsAppCloudApi, /api/webhooks/whatsapp (Signatur, Dedupe, Status) | setter-api.test.ts | Embedded Signup und Tests mit echtem Konto ausstehend |
+| WA39 | Datenschutz & Sicherheit | 84 | Datenschutz & Sicherheit | 🟡 teilweise | Opt-in mit Quelle/Zeit/Umfang, sofortiger Widerruf, RLS, Rollen | setter.test.ts, setter-api.test.ts | Aufbewahrungs-/Löschfristen offen |
+| WA40 | Fehlerbehandlung & Freigaben | 84 | Fehlerbehandlung & Freigaben | ✅ umgesetzt | Dedupe, idempotente Versandjobs, keine Wiederholung bei ungeklärtem Status, keine Doppelbuchung, Not-Aus | setter.test.ts | WhatsApp-Gesprächskosten noch nicht abgebildet (Tageslimit als Mengenbegrenzung) |
 
 ## Unternehmensprofil & Wissensbasis (S. 85–91)
 
@@ -469,17 +469,17 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | U23 | Logos und Medien | 88 | Logos, Farben, Regeln | ✅ umgesetzt | brand.update, BrandSettings | — |  |
 | U24 | Farben und Typografie | 88 | Logos, Farben, Regeln | ✅ umgesetzt | brand.update, BrandSettings | — |  |
 | U25 | Brand-Regeln | 88 | Logos, Farben, Regeln | ✅ umgesetzt | brand.update, BrandSettings | — |  |
-| U26 | Wissenskategorien | 88 | Wissen & KI-Profile | ⬜ offen | — | — |  |
-| U27 | Wissenseinträge | 88 | Wissen & KI-Profile | ⬜ offen | — | — |  |
-| U28 | Quellen und Aktualität | 89 | Wissen & KI-Profile | ⬜ offen | — | — |  |
-| U29 | KI-Wissen prüfen | 89 | Wissen & KI-Profile | ⬜ offen | — | — |  |
-| U30 | KI-Profile | 89 | Wissen & KI-Profile | ⬜ offen | — | — |  |
-| U31 | Tonalität | 89 | Wissen & KI-Profile | ⬜ offen | — | — |  |
-| U32 | Verbindliche Grenzen | 89 | Wissen & KI-Profile | ⬜ offen | — | — |  |
-| U33 | Kontextpriorität | 89 | Wissen & KI-Profile | ⬜ offen | — | — |  |
-| U34 | KI-Profile testen | 89 | Wissen & KI-Profile | ⬜ offen | — | — |  |
-| U35 | Marketingerfahrungen | 90 | Wissen & KI-Profile | ⬜ offen | — | — |  |
-| U36 | Proaktive Wissenspflege | 90 | Wissen & KI-Profile | ⬜ offen | — | — |  |
+| U26 | Wissenskategorien | 88 | Wissensbasis | 🟡 teilweise | knowledge.ts (Kategorien, Einträge, Quelle, Version, Gültigkeit, Prüfzeitpunkt, Status), KnowledgeTab | — | Widerspruchserkennung und Import folgen |
+| U27 | Wissenseinträge | 88 | Wissensbasis | 🟡 teilweise | knowledge.ts (Kategorien, Einträge, Quelle, Version, Gültigkeit, Prüfzeitpunkt, Status), KnowledgeTab | — | Widerspruchserkennung und Import folgen |
+| U28 | Quellen und Aktualität | 89 | Wissensbasis | 🟡 teilweise | knowledge.ts (Kategorien, Einträge, Quelle, Version, Gültigkeit, Prüfzeitpunkt, Status), KnowledgeTab | — | Widerspruchserkennung und Import folgen |
+| U29 | KI-Wissen prüfen | 89 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
+| U30 | KI-Profile | 89 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
+| U31 | Tonalität | 89 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
+| U32 | Verbindliche Grenzen | 89 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
+| U33 | Kontextpriorität | 89 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
+| U34 | KI-Profile testen | 89 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
+| U35 | Marketingerfahrungen | 90 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
+| U36 | Proaktive Wissenspflege | 90 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
 | U37 | Versionsverwaltung | 90 | Versionsverwaltung | 🟡 teilweise | Profil-/Angebotsversionen | — |  |
 | U38 | Growth AI Aktionszugriff | 91 | KI-Zugriff & Sicherheit | 🟡 teilweise | Aktionsregister | — |  |
 | U39 | Sicherheit und Datenschutz | 91 | KI-Zugriff & Sicherheit | 🟡 teilweise | Aktionsregister | — |  |

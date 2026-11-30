@@ -664,7 +664,7 @@
       "status": "teilweise",
       "impl": "ingestLead, lead-webhooks.ts, submitPublicForm",
       "tests": "core-chain.test.ts, lead-webhooks.test.ts, forms.test.ts",
-      "note": "OKUN-Formulare live; Meta/Google-Webhooks implementiert, mit echten Konten noch nicht getestet"
+      "note": "OKUN-Formulare live; Meta/Google-Webhooks implementiert, mit echten Konten noch nicht getestet; Setter-Start nach Lead-Eingang umgesetzt (setter-runtime.ts)"
     },
     "LC34": {
       "module": "Dubletten & Identität",
@@ -929,13 +929,6 @@
       "module": "Logos, Farben, Regeln",
       "status": "umgesetzt",
       "impl": "brand.update, BrandSettings",
-      "tests": "—",
-      "note": ""
-    },
-    "U26-U36": {
-      "module": "Wissen & KI-Profile",
-      "status": "offen",
-      "impl": "—",
       "tests": "—",
       "note": ""
     },
@@ -1617,6 +1610,272 @@
       "impl": "Globaler Stopp im Worker (setGlobalStop)",
       "tests": "admin.test.ts",
       "note": "Externe Kampagnen separat steuern"
+    },
+    "WA01-WA05": {
+      "module": "Setter-Bereiche",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/leads/setter/SetterPage.tsx (Leads › KI-WhatsApp-Setter, lokale Bereichsnavigation)",
+      "tests": "Playwright-Durchlauf (Screenshots)",
+      "note": "Keine Sidebar; Hauptnavigation bleibt Übersicht, Kampagnen, Leads"
+    },
+    "WA06": {
+      "module": "Setter konfigurieren",
+      "status": "umgesetzt",
+      "impl": "setter.saveDraft, setter.createCampaignOverride, Growth-AI-Kontext „setter“",
+      "tests": "setter.test.ts",
+      "note": "Growth AI legt nur Entwürfe an; Freigabe/Aktivierung durch Menschen"
+    },
+    "WA07": {
+      "module": "Identität & Tonalität",
+      "status": "umgesetzt",
+      "impl": "SettingsTab, setterDefinitionSchema (discloseAi fest)",
+      "tests": "setter.test.ts",
+      "note": "KI-Kennzeichnung nicht abschaltbar"
+    },
+    "WA08": {
+      "module": "Erstnachricht",
+      "status": "umgesetzt",
+      "impl": "renderTemplate (Variablen, Fallbacks), Vorschau, Versionen",
+      "tests": "setter.test.ts (shared)",
+      "note": ""
+    },
+    "WA09": {
+      "module": "Erstnachricht-Modus",
+      "status": "teilweise",
+      "impl": "fest/personalisiert über genehmigte Vorlage",
+      "tests": "setter.test.ts",
+      "note": "„KI-entworfen“ nur im offenen 24-h-Fenster vorgesehen; derzeit wird außerhalb ausschließlich die genehmigte Vorlage gesendet"
+    },
+    "WA10": {
+      "module": "Versandzeitpunkt",
+      "status": "umgesetzt",
+      "impl": "startSetterForLead, checkSend (Geschäftszeiten/Zeitzone, Tageslimit, Opt-in, Sperrliste)",
+      "tests": "setter.test.ts, shared setter.test.ts",
+      "note": "Tageslimit ist Betriebsparameter (Standard 200)"
+    },
+    "WA11": {
+      "module": "Quellen & Auslöser",
+      "status": "umgesetzt",
+      "impl": "triggers.sources, campaigns.leadProcess.setterEnabled",
+      "tests": "setter.test.ts",
+      "note": "Kein Versand bei Testlead, Dublette, fehlendem Opt-in"
+    },
+    "WA12": {
+      "module": "Vorlagenverwaltung",
+      "status": "simuliert",
+      "impl": "setter.createTemplate/updateTemplate/submitTemplate, Jobs setter.templateSubmit/templateSync, WhatsAppCloudApi",
+      "tests": "setter.test.ts",
+      "note": "Testadapter simuliert Prüfung; Live-Adapter ohne echte WABA ungetestet. Genehmigte Vorlagen werden nie verändert (neue Version)"
+    },
+    "WA13": {
+      "module": "Gesprächsphasen",
+      "status": "umgesetzt",
+      "impl": "phases (Reihenfolge, Ziel, Bedingung, überspringen)",
+      "tests": "—",
+      "note": ""
+    },
+    "WA14": {
+      "module": "Verbindliche Vorgaben",
+      "status": "umgesetzt",
+      "impl": "rules (Muss-Fragen, zulässig/verboten, Preisgrenzen, Abbruch, Eskalation)",
+      "tests": "—",
+      "note": ""
+    },
+    "WA15": {
+      "module": "Qualifizierungsfragen",
+      "status": "umgesetzt",
+      "impl": "qualification (Gewichtung, Pflicht, Ausschluss), Übernahme vorhandener Antworten",
+      "tests": "setter.test.ts",
+      "note": "Score = erfüllte Gewichtungen / Summe × 100"
+    },
+    "WA16": {
+      "module": "Dynamischer Gesprächsfluss",
+      "status": "umgesetzt",
+      "impl": "composeReply (strukturierte KI-Entscheidung), pendingQuestionKey, known answers",
+      "tests": "setter.test.ts",
+      "note": "Ohne Sprachmodell: regelbasierte Testmodus-Antworten (gekennzeichnet)"
+    },
+    "WA17": {
+      "module": "Wissensbasis",
+      "status": "teilweise",
+      "impl": "knowledge.ts (Einträge, Kategorien, Quelle, Gültigkeit, Bestätigung, Volltextsuche)",
+      "tests": "—",
+      "note": "Import aus Website/Dokumenten folgt (U-Modul)"
+    },
+    "WA18": {
+      "module": "Einwandbehandlung",
+      "status": "umgesetzt",
+      "impl": "objections + findUnapprovedClaims (Preise, Rabatte, Garantien → Übergabe statt Versand)",
+      "tests": "shared setter.test.ts",
+      "note": ""
+    },
+    "WA19": {
+      "module": "Unsicherheit & Übergabe",
+      "status": "umgesetzt",
+      "impl": "planReply/handOver (KI pausiert, Benachrichtigung)",
+      "tests": "setter.test.ts",
+      "note": ""
+    },
+    "WA20": {
+      "module": "Follow-up-Sequenzen",
+      "status": "umgesetzt",
+      "impl": "runFollowup, scheduleFollowup (bis 5 Stufen)",
+      "tests": "setter.test.ts",
+      "note": ""
+    },
+    "WA21": {
+      "module": "Stopp & Ruhezeiten",
+      "status": "umgesetzt",
+      "impl": "Antwort/Opt-out/Buchung/Übernahme stoppen Sequenz; Sperrliste, Widerruf",
+      "tests": "setter.test.ts",
+      "note": ""
+    },
+    "WA22": {
+      "module": "Kalender verbinden",
+      "status": "simuliert",
+      "impl": "calendarFor, Testkalender",
+      "tests": "setter.test.ts",
+      "note": "Live-Adapter Google/Microsoft/Cal.com folgen (OAuth-Apps fehlen)"
+    },
+    "WA23": {
+      "module": "Buchungsregeln",
+      "status": "umgesetzt",
+      "impl": "computeFreeSlots (Dauer, Puffer, Vorlauf, Zeiten, Qualifizierungspflicht)",
+      "tests": "shared setter.test.ts",
+      "note": ""
+    },
+    "WA24": {
+      "module": "Termin anbieten & buchen",
+      "status": "simuliert",
+      "impl": "Nur geprüfte Slots, erneute Prüfung vor Buchung, Alternativen bei Konflikt",
+      "tests": "setter.test.ts (Kalenderkonflikt)",
+      "note": "Mit Testkalender getestet"
+    },
+    "WA25": {
+      "module": "Erinnerungen & Umbuchung",
+      "status": "teilweise",
+      "impl": "Bestätigung, Erinnerung (Vorlage)",
+      "tests": "—",
+      "note": "Absage/Umbuchung im Chat und No-show-Markierung folgen"
+    },
+    "WA26": {
+      "module": "Leadstatus & CRM",
+      "status": "teilweise",
+      "impl": "Score/Status/Termin am Lead, crm.syncLead nach Qualifizierung/Buchung",
+      "tests": "setter.test.ts (CRM-Retry ohne Dublette)",
+      "note": "Automatische Gesprächszusammenfassung bei Übergabe folgt"
+    },
+    "WA27": {
+      "module": "Konversationsliste",
+      "status": "umgesetzt",
+      "impl": "listSetterConversations (Suche, Filter, Seiten)",
+      "tests": "setter-api.test.ts",
+      "note": ""
+    },
+    "WA28": {
+      "module": "Chat & Lead-Details",
+      "status": "umgesetzt",
+      "impl": "conversationDetail, ChatPanel (Zustell-/Lesestatus, Sperrgründe)",
+      "tests": "setter-api.test.ts",
+      "note": ""
+    },
+    "WA29": {
+      "module": "Manuell übernehmen",
+      "status": "umgesetzt",
+      "impl": "setter.takeOver (atomar), setter.sendManual, setter.assign",
+      "tests": "setter.test.ts",
+      "note": ""
+    },
+    "WA30": {
+      "module": "Setter-Status",
+      "status": "umgesetzt",
+      "impl": "setter.activate/pause (global = Standard), Kampagne, Chat (resumeAi)",
+      "tests": "setter.test.ts",
+      "note": "Keine veralteten Nachrichten nach Fortsetzung"
+    },
+    "WA31": {
+      "module": "Simulation",
+      "status": "umgesetzt",
+      "impl": "setter-sim.ts (Szenarien, isoliert)",
+      "tests": "setter.test.ts (keine externen Aktionen)",
+      "note": ""
+    },
+    "WA32": {
+      "module": "Training & Versionierung",
+      "status": "umgesetzt",
+      "impl": "simulationRate, applyLearning, publish/restoreVersion, Vergleich",
+      "tests": "—",
+      "note": ""
+    },
+    "WA33": {
+      "module": "Setter-Kennzahlen",
+      "status": "umgesetzt",
+      "impl": "setterKpis (Kohorte, Zähler/Nenner, Definitionen)",
+      "tests": "setter-api.test.ts",
+      "note": "Terminquote = bestätigte Setter-Termine / qualifizierte Leads der Kohorte"
+    },
+    "WA34": {
+      "module": "Gesprächs-Funnel",
+      "status": "teilweise",
+      "impl": "setterFunnel (Phase/Status)",
+      "tests": "—",
+      "note": "Visualisierung folgt"
+    },
+    "WA35": {
+      "module": "Tests & Optimierung",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": "Kontrollierte Varianten folgen mit dem Experiment-Modul"
+    },
+    "WA36": {
+      "module": "Proaktive Growth AI",
+      "status": "teilweise",
+      "impl": "Growth-AI-Kontext „setter“ (Entwürfe auf Anfrage)",
+      "tests": "—",
+      "note": "Proaktive Schwachstellenanalyse folgt"
+    },
+    "WA37": {
+      "module": "Growth AI Aktionszugriff",
+      "status": "umgesetzt",
+      "impl": "aiExposed: saveDraft, createTemplate, knowledge.createEntry, simulationStart/Step, pause, assign, applyLearning",
+      "tests": "—",
+      "note": "Kein Zugriff auf Freigabe, Aktivierung, Einreichung, Versand"
+    },
+    "WA38": {
+      "module": "WhatsApp Business Platform",
+      "status": "teilweise",
+      "impl": "WhatsAppCloudApi, /api/webhooks/whatsapp (Signatur, Dedupe, Status)",
+      "tests": "setter-api.test.ts",
+      "note": "Embedded Signup und Tests mit echtem Konto ausstehend"
+    },
+    "WA39": {
+      "module": "Datenschutz & Sicherheit",
+      "status": "teilweise",
+      "impl": "Opt-in mit Quelle/Zeit/Umfang, sofortiger Widerruf, RLS, Rollen",
+      "tests": "setter.test.ts, setter-api.test.ts",
+      "note": "Aufbewahrungs-/Löschfristen offen"
+    },
+    "WA40": {
+      "module": "Fehlerbehandlung & Freigaben",
+      "status": "umgesetzt",
+      "impl": "Dedupe, idempotente Versandjobs, keine Wiederholung bei ungeklärtem Status, keine Doppelbuchung, Not-Aus",
+      "tests": "setter.test.ts",
+      "note": "WhatsApp-Gesprächskosten noch nicht abgebildet (Tageslimit als Mengenbegrenzung)"
+    },
+    "U26-U28": {
+      "module": "Wissensbasis",
+      "status": "teilweise",
+      "impl": "knowledge.ts (Kategorien, Einträge, Quelle, Version, Gültigkeit, Prüfzeitpunkt, Status), KnowledgeTab",
+      "tests": "—",
+      "note": "Widerspruchserkennung und Import folgen"
+    },
+    "U29-U36": {
+      "module": "KI-Wissen & KI-Profile",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": "Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen"
     }
   }
 }

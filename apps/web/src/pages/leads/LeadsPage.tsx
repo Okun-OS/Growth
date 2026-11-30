@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, CalendarCheck, Coins, Handshake, Plus, Sparkles, Upload, UserCheck, Users } from 'lucide-react';
+import { BarChart3, CalendarCheck, Coins, Handshake, MessageCircle, Plus, Sparkles, Upload, UserCheck, Users } from 'lucide-react';
 import { formatCurrencyCents, formatNumber, formatPercent, type ResolvedPeriod } from '@okun/shared';
 import { apiGet } from '../../app/api';
 import { usePeriod } from '../../app/hooks';
@@ -139,6 +139,9 @@ export default function LeadsPage() {
             {n.label}
           </Link>
         ))}
+        <Link to="/leads/setter" className="subnav__item">
+          <MessageCircle size={18} aria-hidden /> KI-WhatsApp-Setter
+        </Link>
         <Link to="/settings/integrations" className="subnav__item">
           CRM & Integrationen
         </Link>

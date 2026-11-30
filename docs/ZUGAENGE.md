@@ -28,6 +28,7 @@ Grundlage: API19–API22, AI04 (S. 120, 125). Keine Schlüssel im Repository; Hi
 - Rollen nach Minimalprinzip: `okun_owner` (Migrationen), `okun_app` (RLS), `okun_system` (privilegierte Ausnahmen).
 - Webhook-Endpunkte: `/api/webhooks/{meta,whatsapp,google-leads,stripe,resend}` (Signaturprüfung, Dedupe).
   - Meta Lead Ads: Callback-URL `${API_BASE_URL}/api/webhooks/meta` (GET-Verifizierung mit `META_WEBHOOK_VERIFY_TOKEN`, POST mit `X-Hub-Signature-256` über `META_APP_SECRET`); Abo-Feld `leadgen` je Seite. Lead-Abruf braucht `META_GRAPH_VERSION` und `leads_retrieval`.
+  - WhatsApp Cloud API: Callback-URL `${API_BASE_URL}/api/webhooks/whatsapp` (GET-Verifizierung mit `META_WEBHOOK_VERIFY_TOKEN`, POST mit `X-Hub-Signature-256` über `META_APP_SECRET`); Abo-Feld `messages` am WhatsApp-Business-Konto. Zuordnung über die `phone_number_id` der verbundenen Rufnummer (nur Live-Verbindungen). Versand/Vorlagen brauchen `META_APP_ID`, `META_GRAPH_VERSION` und ein Zugriffstoken aus dem Embedded Signup.
   - Google Lead-Formular: Webhook-URL `${API_BASE_URL}/api/webhooks/google-leads/<verbindungs-id>`, `google_key` je Verbindung abgeleitet aus `GOOGLE_LEAD_FORM_WEBHOOK_KEY` (`googleLeadWebhookKey()`); „Testdaten senden“ in Google Ads erzeugt Testleads (nie abrechenbar).
 - Öffentliche Formulare und Seiten: `PAGES_BASE_URL` (z. B. eigene Subdomain, die `/p/…` an die API weiterleitet); Formulare unter `/p/f/<formular-id>`, einbettbar per iframe.
 - OAuth-Redirects: `${API_BASE_URL}/api/integrations/{provider}/callback`.

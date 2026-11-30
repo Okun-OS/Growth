@@ -15,8 +15,7 @@ import {
   offers,
   tenants,
   withTenant,
-  type AiActionRef,
-} from '@okun/db';
+  type AiActionRef, setterConfigs, waTemplates } from '@okun/db';
 import type { AiChatMessage, AiToolCall } from '@okun/integrations';
 import { CAMPAIGN_GOAL_LABEL, CAMPAIGN_STATUS_LABEL, type TenantRole } from '@okun/shared';
 import type { CoreDeps } from '../deps.js';
@@ -49,6 +48,8 @@ const FOCUS_NOTE: Record<string, string> = {
   performance: 'Fokus dieses Gesprächs: kampagnenübergreifende Performance-Analyse (D11). Schwachstellen, Chancen, priorisierte Empfehlungen mit Begründung; bei zu wenig Daten erklären, was fehlt. Keine Änderung ohne Auftrag.',
   appointments: 'Fokus dieses Gesprächs: Strecke Lead → Termin (D12): Kontaktquote, Qualifizierung, Follow-ups, Terminquote, Engpässe. Fehlt Setter oder Kalender, Einrichtung anbieten. Keine Nachrichten ohne Freigabe.',
   analysis: 'Fokus dieses Gesprächs: transparente KI-Analyse (D19): betrachteter Zeitraum, Kampagnen, Datengrundlage, Annahmen und Unsicherheit. Fehlen Daten, den Grund nennen statt Vorschläge zu erfinden.',
+  setter:
+    'Fokus dieses Gesprächs: KI-WhatsApp-Setter einrichten und verbessern (WA06, WA36, WA37). Frage gezielt nach Identität, Ansprache, Qualifizierungsfragen, Einwänden, Follow-ups und Buchungsregeln und speichere Ergebnisse als Entwurf (setter.saveDraft mit vollständiger Definition aus KONTEXT_JSON.setter.draft, Vorlagen über setter.createTemplate, Wissen über knowledge.createEntry). Biete danach eine Simulation an (setter.simulationStart) und erläutere das Ergebnis. Freigabe einer Version, Aktivierung, Einreichen von Vorlagen und Versand von Nachrichten erledigt ausschließlich der Nutzer.',
 };
 
 export async function createConversation(deps: CoreDeps, scope: AssistantScope, input: { contextType: ContextType; contextId?: string | null; title?: string }) {
@@ -112,7 +113,17 @@ async function buildContext(deps: CoreDeps, scope: AssistantScope, conv: typeof 
         openIssues: d.evaluation.issues.map((i) => i.message),
       };
     }
+    let setter: Record<string, unknown> | null = null;
+    if (conv.contextType === 'setter' || focus === 'setter') {
+      const cfgs = await tx.select().from(setterConfigs);
+      const base = cfgs.find((c) => c.campaignId === null);
+      const tpls = await tx.select({ id: waTemplates.id, name: waTemplates.name, purpose: waTemplates.purpose, status: waTemplates.status }).from(waTemplates).limit(50);
+      setter = base
+        ? { configId: base.id, status: base.status, publishedVersionNo: base.publishedVersionNo, revision: base.revision, draft: base.draft, kampagnenSetter: cfgs.filter((c) => c.campaignId).map((c) => ({ configId: c.id, campaignId: c.campaignId, status: c.status })), vorlagen: tpls }
+        : null;
+    }
     const ctx = {
+      setter,
       unternehmen: { name: tenant?.name, branche: profile?.industry || null, beschreibung: profile?.description?.slice(0, 600) || null, bestaetigteUsps: profile?.usps.filter((u) => u.confirmed).map((u) => u.title) ?? [] },
       angebote: offerRows,
       kampagnen: campaignRows.map((c) => ({ ...c, status: CAMPAIGN_STATUS_LABEL[c.status] })),

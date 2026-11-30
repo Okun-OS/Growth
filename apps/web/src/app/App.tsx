@@ -43,6 +43,7 @@ const AdminSupportPage = lazy(() => adminPages().then((m) => ({ default: m.Admin
 const AdminAuditPage = lazy(() => adminPages().then((m) => ({ default: m.AdminAuditPage })));
 const CampaignWorkspacePage = lazy(() => import('../pages/campaigns/CampaignWorkspacePage'));
 const LeadsPage = lazy(() => import('../pages/leads/LeadsPage'));
+const SetterPage = lazy(() => import('../pages/leads/setter/SetterPage'));
 const OnboardingPage = lazy(() => import('../pages/onboarding/OnboardingPage'));
 const SettingsPage = lazy(() => import('../pages/settings/SettingsPage'));
 const BillingConfirmPage = lazy(() => import('../pages/settings/BillingConfirmPage'));
@@ -161,6 +162,7 @@ const router = createBrowserRouter([
           { path: '/campaigns/:id/forms/:formId/:tab?', element: <FormBuilderPage /> },
           { path: '/campaigns/:id/pages/:pageId/:tab?', element: <PageBuilderPage /> },
           { path: '/campaigns/:id/:tab?', element: <CampaignWorkspacePage /> },
+          { path: '/leads/setter/:tab?', element: <SetterPage /> },
           { path: '/leads/:section?', element: <LeadsPage /> },
           { path: '/onboarding', element: <OnboardingPage /> },
           { path: '/settings', element: <SettingsPage /> },
