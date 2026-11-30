@@ -17,6 +17,7 @@ import {
   receiveWhatsAppWebhook,
   resolveTenantPeriod,
   setterFunnel,
+  setterWeakPoints,
   setterKpis,
   setterOverview,
   teamMembers,
@@ -51,7 +52,8 @@ export async function registerSetterRoutes(app: FastifyInstance, deps: CoreDeps)
       const period = await resolveTenantPeriod(tx, auth.tenantId, q.period, { from: q.from, to: q.to });
       const r = rangeToInstants(period.current, period.timezone);
       const [overview, kpis, funnel] = [await setterOverview(tx, deps), await setterKpis(tx, r.from, r.to), await setterFunnel(tx, r.from, r.to)];
-      return { ...overview, kpis, funnel, period };
+      const weakPoints = await setterWeakPoints(tx, r.from, r.to, funnel);
+      return { ...overview, kpis, funnel, weakPoints, period };
     });
   });
 

@@ -28,6 +28,8 @@ import {
   renderTemplate,
   serviceWindow,
   SETTER_TRIGGER_SOURCES,
+  templateFamilyBase,
+  templateFamilyPattern,
   validateSetterDefinition,
   validateTemplate,
   type SetterDefinition,
@@ -39,6 +41,7 @@ import { enqueueJob } from '../jobs.js';
 import { knowledgeCoverage } from './knowledge.js';
 import { setterReadiness } from './setter-readiness.js';
 import { cancelQueuedAiMessages, recordInbound, resolveSetter, templateValues, waConnection } from './setter-runtime.js';
+import { defaultSetterDefinition } from '../services/setter-defaults.js';
 
 // ---------------------------------------------------------------- Definition (Eingabeprüfung)
 
@@ -313,10 +316,14 @@ export const updateTemplate = defineAction({
         .where(eq(waTemplates.id, tpl.id));
       return { data: { templateId: tpl.id, version: tpl.version }, summary: `Vorlage „${tpl.name}“ geändert`, object: { type: 'wa_template', id: tpl.id, linkPath: '/leads/setter/automation' } };
     }
-    const [max] = await ctx.tx.select({ v: sql<number>`max(${waTemplates.version})::int` }).from(waTemplates).where(and(eq(waTemplates.name, tpl.name), eq(waTemplates.language, tpl.language)));
-    const version = (max?.v ?? tpl.version) + 1;
+    // Nächste Nummer über die ganze Vorlagenfamilie (auch wenn die genehmigte Vorlage erneut überarbeitet wird)
+    const [max] = await ctx.tx
+      .select({ v: sql<number>`max(${waTemplates.version})::int` })
+      .from(waTemplates)
+      .where(and(eq(waTemplates.language, tpl.language), sql`${waTemplates.name} ~ ${templateFamilyPattern(tpl.name)}`));
+    const version = Math.max(max?.v ?? 0, tpl.version) + 1;
     // Plattformnamen sind je Version eindeutig
-    const name = `${tpl.name.replace(/_v\d+$/, '')}_v${version}`;
+    const name = `${templateFamilyBase(tpl.name)}_v${version}`;
     const [row] = await ctx.tx
       .insert(waTemplates)
       .values({ tenantId: ctx.tenantId, name, language: tpl.language, category: input.category ?? tpl.category, purpose: tpl.purpose, body: input.body, variables: extractTemplateVariables(input.body), status: 'draft', version })
@@ -645,6 +652,9 @@ export async function setterFunnel(tx: Tx, from: Date, to: Date) {
     .where(and(eq(conversations.isSimulation, false), gte(conversations.createdAt, from), lt(conversations.createdAt, to)));
   const setter = await resolveSetter(tx, null);
   const defPhases = (setter.definition?.phases ?? []).filter((p) => p.enabled);
+  // Bezeichnungen auch bei pausiertem oder noch nicht veröffentlichtem Setter: Entwurf, sonst Standardphasen
+  const labelSource = [...(setter.definition?.phases ?? []), ...(setter.defaultConfig?.draft.phases ?? []), ...defaultSetterDefinition('').phases];
+  const phaseLabel = (k: string) => labelSource.find((p) => p.key === k)?.label ?? k;
   const leadIds = [...new Set(convs.map((c) => c.leadId).filter((x): x is string => Boolean(x)))];
   const bookedLeads = new Set(
     leadIds.length
@@ -701,7 +711,7 @@ export async function setterFunnel(tx: Tx, from: Date, to: Date) {
     phases: order
       .map((k) => {
         const st = stats.get(k)!;
-        return { key: k, label: defPhases.find((p) => p.key === k)?.label ?? k, reached: st.reached, medianMinutes: median(st.durations), transitions: st.durations.length, dropped: st.dropped, current: st.current };
+        return { key: k, label: phaseLabel(k), reached: st.reached, medianMinutes: median(st.durations), transitions: st.durations.length, dropped: st.dropped, current: st.current };
       })
       .filter((p) => p.reached > 0 || defPhases.some((d) => d.key === p.key)),
     definitions: {

@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 359 · 🟡 teilweise: 110 · 🧪 Testadapter: 21 · ⬜ offen: 40 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 360 · 🟡 teilweise: 109 · 🧪 Testadapter: 21 · ⬜ offen: 40 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -23,7 +23,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ✅ umgesetzt: 6 · 🟡 teilweise: 6 |
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 32 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 |
-| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 33 · 🟡 teilweise: 3 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
+| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 34 · 🟡 teilweise: 2 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
 | Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 36 · 🟡 teilweise: 3 · ⛔ blockiert: 1 |
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · ⛔ blockiert: 4 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 9 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
@@ -432,10 +432,10 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | WA31 | Simulation | 82 | Simulation | ✅ umgesetzt | setter-sim.ts (Szenarien, isoliert) | setter.test.ts (keine externen Aktionen) |  |
 | WA32 | Training & Versionierung | 82 | Training & Versionierung | ✅ umgesetzt | simulationRate, applyLearning, publish/restoreVersion, Vergleich | — |  |
 | WA33 | Setter-Kennzahlen | 83 | Setter-Kennzahlen | ✅ umgesetzt | setterKpis (Kohorte, Zähler/Nenner, Definitionen) | setter-api.test.ts | Terminquote = bestätigte Setter-Termine / qualifizierte Leads der Kohorte |
-| WA34 | Gesprächs-Funnel | 83 | Gesprächs-Funnel | ✅ umgesetzt | Phasenverlauf je Gespräch; Funnel mit erreichten Phasen, Verweildauer (Median), Abbrüchen nach beobachtbarem Grund (Opt-out, Übergabe, keine Antwort, geschlossen) und Definitionen | setter.test.ts | „Keine Antwort“ = Zustand, keine Ursache (72 h) |
+| WA34 | Gesprächs-Funnel | 83 | Gesprächs-Funnel | ✅ umgesetzt | Phasenverlauf je Gespräch; Funnel mit erreichten Phasen, Verweildauer (Median), Abbrüchen nach beobachtbarem Grund (Opt-out, Übergabe, keine Antwort, geschlossen) und Definitionen | setter.test.ts | „Keine Antwort“ = Zustand, keine Ursache (72 h); Phasenbezeichnungen auch bei pausiertem Setter (Entwurf bzw. Standardphasen) |
 | WA35 | Tests & Optimierung | 83 | Tests & Optimierung | ⬜ offen | — | — | Kontrollierte Varianten folgen mit dem Experiment-Modul |
-| WA36 | Proaktive Growth AI | 83 | Proaktive Growth AI | 🟡 teilweise | Growth-AI-Kontext „setter“ (Entwürfe auf Anfrage) | — | Proaktive Schwachstellenanalyse folgt |
-| WA37 | Growth AI Aktionszugriff | 83 | Growth AI Aktionszugriff | ✅ umgesetzt | aiExposed: saveDraft, createTemplate, knowledge.createEntry, simulationStart/Step, pause, assign, applyLearning | — | Kein Zugriff auf Freigabe, Aktivierung, Einreichung, Versand |
+| WA36 | Proaktive Growth AI | 83 | Proaktive Growth AI | ✅ umgesetzt | Schwachstellenanalyse aus echten Gesprächen (setter.weakPoints): Antwortquote je Erstnachricht im Vergleich zum eigenen Durchschnitt, Phase mit den meisten Abbrüchen, Abmeldungen, Übergaben – je Befund Datengrundlage, Nutzen, Vorschläge, Risiken; Karte „Verbesserungspotenzial“ im Setter; neue Vorlagenversion nur als Entwurf (KI-Vorschlag über setter.proposeTemplateRevision, Speichern über setter.updateTemplate, vorhandene Entwürfe/Prüfungen werden erkannt); Leitfaden-Überarbeitung über die Growth AI im Setter-Fokus (Entwurf); Befunde im Setter-Kontext der Growth AI | setter-insights.test.ts | Mindeststichprobe 20 Gespräche, Simulationen ausgeschlossen; genehmigte Vorlagen und freigegebene Versionen ändern sich nie automatisch; Regelwerte vorläufig (OFFENE_PUNKTE) |
+| WA37 | Growth AI Aktionszugriff | 83 | Growth AI Aktionszugriff | ✅ umgesetzt | aiExposed: saveDraft, createTemplate, knowledge.createEntry, simulationStart/Step, pause, assign, applyLearning, updateTemplate (neue Version als Entwurf), weakPoints, proposeTemplateRevision | — | Kein Zugriff auf Freigabe, Aktivierung, Einreichung, Versand |
 | WA38 | WhatsApp Business Platform | 84 | WhatsApp Business Platform | 🟡 teilweise | WhatsAppCloudApi, /api/webhooks/whatsapp (Signatur, Dedupe, Status) | setter-api.test.ts | Embedded Signup und Tests mit echtem Konto ausstehend |
 | WA39 | Datenschutz & Sicherheit | 84 | Datenschutz & Sicherheit | ✅ umgesetzt | Opt-in mit Quelle/Zeit/Umfang, sofortiger Widerruf, RLS, Rollen; Löschung je Kontakt (Nachrichteninhalte, geplante Nachrichten storniert), Frist für Nachrichteninhalte durch den Kunden | setter.test.ts, setter-api.test.ts, privacy.test.ts | Fristen legt der Kunde als Verantwortlicher fest; ohne Festlegung keine automatische Löschung |
 | WA40 | Fehlerbehandlung & Freigaben | 84 | Fehlerbehandlung & Freigaben | ✅ umgesetzt | Dedupe, idempotente Versandjobs, keine Wiederholung bei ungeklärtem Status, keine Doppelbuchung, Not-Aus | setter.test.ts | WhatsApp-Gesprächskosten noch nicht abgebildet (Tageslimit als Mengenbegrenzung) |

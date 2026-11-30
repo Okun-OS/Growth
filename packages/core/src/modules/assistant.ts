@@ -32,6 +32,7 @@ import { roleSystemPrompt } from './ai-profiles.js';
 import { profileStatus } from './company.js';
 import { knowledgeCategoriesOverview, listConflicts } from './knowledge.js';
 import { integrationCenterOverview } from './integration-center.js';
+import { setterWeakPoints } from './setter-insights.js';
 
 export type ContextType = (typeof aiConversations.$inferSelect)['contextType'];
 
@@ -57,7 +58,7 @@ const FOCUS_NOTE: Record<string, string> = {
   appointments: 'Fokus dieses Gesprächs: Strecke Lead → Termin (D12): Kontaktquote, Qualifizierung, Follow-ups, Terminquote, Engpässe. Fehlt Setter oder Kalender, Einrichtung anbieten. Keine Nachrichten ohne Freigabe.',
   analysis: 'Fokus dieses Gesprächs: transparente KI-Analyse (D19): betrachteter Zeitraum, Kampagnen, Datengrundlage, Annahmen und Unsicherheit. Fehlen Daten, den Grund nennen statt Vorschläge zu erfinden.',
   setter:
-    'Fokus dieses Gesprächs: KI-WhatsApp-Setter einrichten und verbessern (WA06, WA36, WA37). Frage gezielt nach Identität, Ansprache, Qualifizierungsfragen, Einwänden, Follow-ups und Buchungsregeln und speichere Ergebnisse als Entwurf (setter.saveDraft mit vollständiger Definition aus KONTEXT_JSON.setter.draft, Vorlagen über setter.createTemplate, Wissen über knowledge.createEntry). Biete danach eine Simulation an (setter.simulationStart) und erläutere das Ergebnis. Freigabe einer Version, Aktivierung, Einreichen von Vorlagen und Versand von Nachrichten erledigt ausschließlich der Nutzer.',
+    'Fokus dieses Gesprächs: KI-WhatsApp-Setter einrichten und verbessern (WA06, WA36, WA37). Frage gezielt nach Identität, Ansprache, Qualifizierungsfragen, Einwänden, Follow-ups und Buchungsregeln und speichere Ergebnisse als Entwurf (setter.saveDraft mit vollständiger Definition aus KONTEXT_JSON.setter.draft, Vorlagen über setter.createTemplate, Wissen über knowledge.createEntry). Biete danach eine Simulation an (setter.simulationStart) und erläutere das Ergebnis. Schwachstellen aus echten Gesprächen stehen in KONTEXT_JSON.setter.schwachstellen30Tage (aktuell über setter.weakPoints): Nenne Datengrundlage, Nutzen und Risiken, erfinde keine Prognosen. Neue Vorlagenversionen bereitest du nur als Entwurf vor (Vorschlag über setter.proposeTemplateRevision, Speichern über setter.updateTemplate) – genehmigte Vorlagen werden nie direkt geändert. Freigabe einer Version, Aktivierung, Einreichen von Vorlagen und Versand von Nachrichten erledigt ausschließlich der Nutzer.',
   profile:
     'Fokus dieses Gesprächs: Unternehmensprofil und Wissensbasis vervollständigen (U09). Erstelle während des Gesprächs echte Entwürfe: Stammdaten und Beschreibung über company.updateProfile, Angebote über offer.create bzw. offer.update (Preise nur, wenn der Nutzer sie nennt), Zielgruppen über persona.create, Wissen über knowledge.createEntry, Tonalität und Regeln je KI-Rolle über aiProfile.saveDraft. Nennt der Nutzer eine Website, biete knowledge.importWebsite an. Frage nur bei Lücken (KONTEXT_JSON.profil.fehlend) und Widersprüchen (KONTEXT_JSON.profil.widersprueche) nach. Bestätigen, Freigeben und Aktivieren erledigt ausschließlich der Nutzer.',
   integrations:
@@ -158,8 +159,19 @@ async function buildContext(deps: CoreDeps, scope: AssistantScope, conv: typeof 
       const cfgs = await tx.select().from(setterConfigs);
       const base = cfgs.find((c) => c.campaignId === null);
       const tpls = await tx.select({ id: waTemplates.id, name: waTemplates.name, purpose: waTemplates.purpose, status: waTemplates.status }).from(waTemplates).limit(50);
+      // WA36: aggregierte Befunde (keine personenbezogenen Daten)
+      const now = new Date();
+      const wp = base ? await setterWeakPoints(tx, new Date(now.getTime() - 30 * 86400_000), now) : null;
+      const schwachstellen30Tage = wp
+        ? {
+            gespraeche: wp.total,
+            testmodus: wp.sandbox,
+            hinweis: wp.note,
+            befunde: wp.findings.map((f) => ({ titel: f.title, befund: f.detail, grundlage: f.evidence, nutzen: f.benefit, vorschlaege: f.suggestions, risiken: f.risks, vorlageId: f.action?.type === 'template_revision' ? f.action.templateId : null, vorhandeneNeueVersion: f.action?.type === 'template_revision' && f.action.revision ? { id: f.action.revision.templateId, name: f.action.revision.name, status: f.action.revision.status } : null })),
+          }
+        : null;
       setter = base
-        ? { configId: base.id, status: base.status, publishedVersionNo: base.publishedVersionNo, revision: base.revision, draft: base.draft, kampagnenSetter: cfgs.filter((c) => c.campaignId).map((c) => ({ configId: c.id, campaignId: c.campaignId, status: c.status })), vorlagen: tpls }
+        ? { configId: base.id, status: base.status, publishedVersionNo: base.publishedVersionNo, revision: base.revision, draft: base.draft, kampagnenSetter: cfgs.filter((c) => c.campaignId).map((c) => ({ configId: c.id, campaignId: c.campaignId, status: c.status })), vorlagen: tpls, schwachstellen30Tage }
         : null;
     }
     const ctx = {

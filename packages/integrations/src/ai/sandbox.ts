@@ -75,6 +75,9 @@ function hasTool(req: AiChatRequest, name: string): boolean {
   return req.tools.some((t) => t.name === name);
 }
 
+/** Werkzeuge, die nur lesen – dafür kündigt der Testmodus kein „Anlegen“ an. */
+const READ_ONLY_TOOLS = new Set(['insights__performanceAnalysis', 'insights__appointmentFunnel', 'lead__search', 'campaign__list', 'setter__weakPoints']);
+
 let callCounter = 0;
 function call(name: string, input: Record<string, unknown>) {
   callCounter += 1;
@@ -137,6 +140,10 @@ export class SandboxChatProvider implements ChatProvider {
       if (/strategie/.test(t) && hasTool(req, 'campaign__generateStrategy')) calls.push(call('campaign__generateStrategy', { campaignId: activeCampaignId }));
     }
 
+    // WA36: Schwachstellen des Setters (nur lesend, aus echten Gesprächen)
+    if (!calls.length && /setter/.test(t) && /(schwach|analys|verbesser|abbr|antwortquote)/.test(t) && hasTool(req, 'setter__weakPoints')) {
+      calls.push(call('setter__weakPoints', {}));
+    }
     if (!calls.length && /(analys|performance|verbesser|schwach|cpl)/.test(t) && hasTool(req, 'insights__performanceAnalysis')) {
       calls.push(call('insights__performanceAnalysis', { scope: activeCampaignId ? 'campaign' : 'tenant', campaignId: activeCampaignId ?? undefined }));
     }
@@ -152,8 +159,9 @@ export class SandboxChatProvider implements ChatProvider {
     }
 
     if (calls.length) {
+      const readOnly = calls.every((c) => READ_ONLY_TOOLS.has(c.name));
       return {
-        text: 'Ich lege das jetzt an und speichere es direkt im Entwurf.',
+        text: readOnly ? 'Ich sehe mir die Daten an.' : 'Ich lege das jetzt an und speichere es direkt im Entwurf.',
         toolCalls: calls,
         stopReason: 'tool_use',
         usage: ZERO,
@@ -192,6 +200,12 @@ const SANDBOX_JSON: Record<string, (input: Record<string, unknown>) => unknown> 
   page_section_rewrite: (i) => ({
     texts: (Array.isArray(i.texts) ? (i.texts as { path: string; text: string }[]) : []).map((t) => ({ path: t.path, text: t.text.startsWith('[Testmodus]') ? t.text : `[Testmodus] ${t.text}` })),
     note: 'Testmodus – ohne verbundenes Sprachmodell wird nicht umformuliert; die Texte sind nur markiert.',
+  }),
+  /** WA36: ohne Sprachmodell kein neuer Vorlagentext – der Text bleibt unverändert, der Nutzer überarbeitet selbst. */
+  setter_template_revision: (i) => ({
+    body: str(i.text, ''),
+    rationale: '',
+    note: 'Testmodus – ohne verbundenes Sprachmodell wird kein neuer Text vorgeschlagen. Überarbeite die Nachricht anhand der Hinweise selbst.',
   }),
   campaign_strategy: (i) => {
     const offer = str(i.offer, 'dein Angebot');

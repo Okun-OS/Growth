@@ -199,6 +199,16 @@ export interface TemplateIssue {
 }
 
 /** Formale Prüfung vor der Einreichung (Regeln der Plattform, soweit lokal prüfbar). */
+/** Vorlagenfamilie (alle Versionen einer Vorlage): Basisname ohne Suffix `_vN`. */
+export function templateFamilyBase(name: string): string {
+  return name.replace(/_v\d+$/, '');
+}
+
+/** Regulärer Ausdruck (Postgres `~`) für alle Versionen derselben Vorlagenfamilie. */
+export function templateFamilyPattern(name: string): string {
+  return `^${templateFamilyBase(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(_v[0-9]+)?$`;
+}
+
 export function validateTemplate(input: { name: string; body: string }): TemplateIssue[] {
   const issues: TemplateIssue[] = [];
   if (!/^[a-z0-9_]{1,100}$/.test(input.name)) issues.push({ field: 'name', message: 'Name: nur Kleinbuchstaben, Ziffern und Unterstriche (max. 100 Zeichen).' });

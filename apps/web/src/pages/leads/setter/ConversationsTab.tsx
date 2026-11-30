@@ -13,6 +13,7 @@ import { useSession } from '../../../app/session';
 import { Badge, Button, EmptyState, Select, Skeleton, Toggle } from '../../../components/ui';
 import { startConversation } from '../../ai/startConversation';
 import { ChatPanel } from './ChatPanel';
+import { WeakPointsCard } from './WeakPointsCard';
 import { SOURCE_LABEL, type ConversationRow, type SetterOverview } from './types';
 
 const PHASE_ICON: Record<string, React.ReactNode> = {
@@ -449,6 +450,7 @@ export function ConversationsTab({ overview }: { overview: SetterOverview }) {
           <PerformanceCard overview={overview} />
         </aside>
       </div>
+      <WeakPointsCard overview={overview} />
       <nav className="card setter-features" aria-label="Funktionen des Setters">
         {FEATURES.map(([title, sub, to]) => (
           <Link key={title} to={to} className="setter-feature">

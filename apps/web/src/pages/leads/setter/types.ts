@@ -69,7 +69,57 @@ export interface SetterOverview {
   readiness: SetterReadiness;
   kpis: SetterKpis;
   funnel: SetterFunnel;
+  weakPoints: SetterWeakPoints;
   period: ResolvedPeriod;
+}
+
+/** WA36: Befunde aus echten Gesprächen – Datengrundlage, Nutzen, Vorschläge, Risiken; vorbereitet werden nur Entwürfe. */
+export interface TemplateRevisionState {
+  templateId: string;
+  name: string;
+  status: TemplateStatus;
+  version: number;
+  body: string;
+}
+
+export type SetterFindingAction =
+  | { type: 'template_revision'; templateId: string; templateName: string; body: string; revision: TemplateRevisionState | null }
+  | { type: 'guide_revision'; label: string; linkPath: string; prompt: string }
+  | { type: 'link'; label: string; linkPath: string };
+
+export interface SetterFinding {
+  key: string;
+  kind: 'template' | 'reply_rate' | 'phase' | 'opt_out' | 'handover';
+  severity: 'high' | 'medium';
+  title: string;
+  detail: string;
+  evidence: string;
+  benefit: string;
+  suggestions: string[];
+  risks: string[];
+  action: SetterFindingAction | null;
+}
+
+export interface SetterWeakPoints {
+  total: number;
+  minConversations: number;
+  sandbox: boolean;
+  period: string;
+  findings: SetterFinding[];
+  note: string | null;
+}
+
+export interface TemplateRevisionProposal {
+  templateId: string;
+  templateName: string;
+  before: string;
+  after: string;
+  changed: boolean;
+  issues: { field: string; message: string }[];
+  rationale: string;
+  note: string;
+  isSandbox: boolean;
+  finding: { title: string; detail: string } | null;
 }
 
 export type FunnelDropReason = 'opt_out' | 'handover' | 'no_reply' | 'closed';

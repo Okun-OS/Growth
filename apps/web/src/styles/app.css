@@ -6474,3 +6474,125 @@ tr.is-changed td {
   cursor: pointer;
   line-height: 1.8;
 }
+
+/* Proaktive Schwachstellenanalyse des Setters (WA36) */
+.setter-weak {
+  margin-top: 16px;
+}
+.setter-weak__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.setter-weak__head .setter-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.setter-weak__note {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+}
+.setter-weak__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.setter-weak__item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border-soft);
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.setter-weak__item.is-high {
+  border-left-color: var(--warning);
+}
+.setter-weak__item > details > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.setter-weak__item > details > summary::-webkit-details-marker {
+  display: none;
+}
+.setter-weak__item > details > summary::after {
+  content: '';
+  margin-left: auto;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.setter-weak__item > details[open] > summary::after {
+  transform: rotate(-135deg);
+}
+.setter-weak__title {
+  min-width: 0;
+  font-weight: 600;
+}
+.setter-weak__benefit {
+  margin: 0 0 12px;
+}
+.setter-weak__current {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.setter-weak__body {
+  padding: 0 12px 12px;
+}
+.setter-weak__detail {
+  margin: 0 0 8px;
+}
+.setter-weak__cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.setter-weak__cols ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.setter-weak__sub {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.setter-weak__actions {
+  margin-top: 12px;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+@media (max-width: 720px) {
+  .setter-weak__cols {
+    grid-template-columns: 1fr;
+  }
+}
+.setter-weak__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

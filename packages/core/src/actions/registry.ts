@@ -32,10 +32,11 @@ import { tenantExportActions } from '../modules/tenant-export.js';
 import { tenantClosureActions } from '../modules/tenant-closure.js';
 import { campaignChangeActions } from '../modules/campaign-changes.js';
 import { guidanceAction } from '../modules/guidance.js';
+import { proposeTemplateRevision, setterWeakPointsAction } from '../modules/setter-insights.js';
 import { integrationCenterActions } from '../modules/integration-center.js';
 
 export function buildRegistry(): ActionRegistry {
   const registry = new ActionRegistry();
-  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...pageActions, ...knowledgeActions, ...setterActions, ...setterSimActions, ...optimizationActions, ...leadCenterActions, ...apiAccessActions, ...knowledgeImportActions, ...aiProfileActions, ...integrationCenterActions, ...privacyActions, ...tenantExportActions, ...tenantClosureActions, ...campaignChangeActions, guidanceAction, ...extraActions());
+  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...pageActions, ...knowledgeActions, ...setterActions, ...setterSimActions, ...optimizationActions, ...leadCenterActions, ...apiAccessActions, ...knowledgeImportActions, ...aiProfileActions, ...integrationCenterActions, ...privacyActions, ...tenantExportActions, ...tenantClosureActions, ...campaignChangeActions, guidanceAction, setterWeakPointsAction, proposeTemplateRevision, ...extraActions());
   return registry;
 }

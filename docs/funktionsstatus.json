@@ -1665,7 +1665,7 @@
       "status": "umgesetzt",
       "impl": "Phasenverlauf je Gespräch; Funnel mit erreichten Phasen, Verweildauer (Median), Abbrüchen nach beobachtbarem Grund (Opt-out, Übergabe, keine Antwort, geschlossen) und Definitionen",
       "tests": "setter.test.ts",
-      "note": "„Keine Antwort“ = Zustand, keine Ursache (72 h)"
+      "note": "„Keine Antwort“ = Zustand, keine Ursache (72 h); Phasenbezeichnungen auch bei pausiertem Setter (Entwurf bzw. Standardphasen)"
     },
     "WA35": {
       "module": "Tests & Optimierung",
@@ -1676,15 +1676,15 @@
     },
     "WA36": {
       "module": "Proaktive Growth AI",
-      "status": "teilweise",
-      "impl": "Growth-AI-Kontext „setter“ (Entwürfe auf Anfrage)",
-      "tests": "—",
-      "note": "Proaktive Schwachstellenanalyse folgt"
+      "status": "umgesetzt",
+      "impl": "Schwachstellenanalyse aus echten Gesprächen (setter.weakPoints): Antwortquote je Erstnachricht im Vergleich zum eigenen Durchschnitt, Phase mit den meisten Abbrüchen, Abmeldungen, Übergaben – je Befund Datengrundlage, Nutzen, Vorschläge, Risiken; Karte „Verbesserungspotenzial“ im Setter; neue Vorlagenversion nur als Entwurf (KI-Vorschlag über setter.proposeTemplateRevision, Speichern über setter.updateTemplate, vorhandene Entwürfe/Prüfungen werden erkannt); Leitfaden-Überarbeitung über die Growth AI im Setter-Fokus (Entwurf); Befunde im Setter-Kontext der Growth AI",
+      "tests": "setter-insights.test.ts",
+      "note": "Mindeststichprobe 20 Gespräche, Simulationen ausgeschlossen; genehmigte Vorlagen und freigegebene Versionen ändern sich nie automatisch; Regelwerte vorläufig (OFFENE_PUNKTE)"
     },
     "WA37": {
       "module": "Growth AI Aktionszugriff",
       "status": "umgesetzt",
-      "impl": "aiExposed: saveDraft, createTemplate, knowledge.createEntry, simulationStart/Step, pause, assign, applyLearning",
+      "impl": "aiExposed: saveDraft, createTemplate, knowledge.createEntry, simulationStart/Step, pause, assign, applyLearning, updateTemplate (neue Version als Entwurf), weakPoints, proposeTemplateRevision",
       "tests": "—",
       "note": "Kein Zugriff auf Freigabe, Aktivierung, Einreichung, Versand"
     },
