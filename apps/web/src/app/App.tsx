@@ -39,7 +39,9 @@ const AdminTenantDetailPage = lazy(() => adminPages().then((m) => ({ default: m.
 const AdminBillingPage = lazy(() => adminPages().then((m) => ({ default: m.AdminBillingPage })));
 const AdminAiPage = lazy(() => adminPages().then((m) => ({ default: m.AdminAiPage })));
 const AdminSystemPage = lazy(() => adminPages().then((m) => ({ default: m.AdminSystemPage })));
-const AdminFlagsPage = lazy(() => adminPages().then((m) => ({ default: m.AdminFlagsPage })));
+const adminReleases = () => import('../pages/admin/AdminReleases');
+const AdminFlagsPage = lazy(() => adminReleases().then((m) => ({ default: m.AdminFlagsPage })));
+const AdminChangelogPage = lazy(() => adminReleases().then((m) => ({ default: m.AdminChangelogPage })));
 const AdminSupportPage = lazy(() => adminPages().then((m) => ({ default: m.AdminSupportPage })));
 const AdminAuditPage = lazy(() => adminPages().then((m) => ({ default: m.AdminAuditPage })));
 const adminSupport = () => import('../pages/admin/AdminSupportPages');
@@ -154,6 +156,7 @@ const router = createBrowserRouter([
           { path: 'ai', element: <AdminAiPage /> },
           { path: 'system', element: <AdminSystemPage /> },
           { path: 'flags', element: <AdminFlagsPage /> },
+          { path: 'changelog', element: <AdminChangelogPage /> },
           { path: 'support', element: <AdminSupportPage /> },
           { path: 'audit', element: <AdminAuditPage /> },
           { path: 'reports', element: <AdminReportsPage /> },

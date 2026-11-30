@@ -1383,9 +1383,9 @@
     "SA29": {
       "module": "Feature-Management",
       "status": "umgesetzt",
-      "impl": "adminFlags/setFeatureFlag",
-      "tests": "admin-api.test.ts",
-      "note": "Historie im Audit-Log"
+      "impl": "modules/feature-flags.ts: Auswertung je Kunde (Zuweisung vor Standard, Abhängigkeiten), Zuweisung für ausgewählte Kunden, Rollout/Rücknahme für alle nur mit Begründung und Bestätigung des Schlüssels, Zyklusschutz, Historie aus dem Audit-Log, Wirkung je Flag sichtbar; live_publishing_meta/google wirken in der Freigabe-Vorprüfung",
+      "tests": "flags-releases.test.ts",
+      "note": "Flags ohne Code-Wirkung sind als „Vorbereitet“ gekennzeichnet (managed_ad_accounts, video_generation)"
     },
     "SA30": {
       "module": "System-Updates",
@@ -1403,10 +1403,10 @@
     },
     "SA32": {
       "module": "Changelogs und Schnellaktionen",
-      "status": "offen",
-      "impl": "",
-      "tests": "",
-      "note": "Versions-/Änderungsprotokoll hängt an Release-Prozess und Hosting (SA30); Schnellaktionen folgen"
+      "status": "umgesetzt",
+      "impl": "modules/release-notes.ts auf system_releases: Version, Titel, Änderungen, Zielgruppe (intern/Kunden), Teststatus; Entwurf → veröffentlicht → begründet zurückgenommen, nach Veröffentlichung unveränderlich, eindeutige Versionen, keine Veröffentlichung mit fehlgeschlagenen Tests; „Neuigkeiten“ in der Hilfe (nur veröffentlichte Kundeneinträge, App-Rolle nur lesend); Schnellaktionen auf der Superadmin-Übersicht (rollenabhängig, verlinken auf bestehende Vorgänge mit eigener Bestätigung)",
+      "tests": "flags-releases.test.ts",
+      "note": "Dokumentiert Versionen – die Auslieferung selbst (Deployment, schrittweiser Rollout) hängt an SA30/Hosting"
     },
     "SA33": {
       "module": "Geschäftsentwicklung",

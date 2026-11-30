@@ -1,10 +1,13 @@
 /**
- * Hilfe & Support (D06): Antworten auf häufige Fragen zu Preisen, Lead-Definition, Testmodus und Datenschutz.
- * Ein Support-Ticketsystem folgt mit dem Superadmin-Modul.
+ * Hilfe & Support (D06): Antworten auf häufige Fragen zu Preisen, Lead-Definition, Testmodus und Datenschutz sowie
+ * „Neuigkeiten“ aus dem Änderungsprotokoll (SA32, nur veröffentlichte Kundeneinträge).
  */
 import { useNavigate } from 'react-router';
-import { Sparkles } from 'lucide-react';
-import { Button, Card } from '../../components/ui';
+import { useQuery } from '@tanstack/react-query';
+import { Megaphone, Sparkles } from 'lucide-react';
+import { formatDateDe } from '@okun/shared';
+import { apiGet } from '../../app/api';
+import { Button, Card, Skeleton } from '../../components/ui';
 import { startConversation } from '../ai/startConversation';
 
 const FAQ: { q: string; a: string }[] = [
@@ -53,6 +56,7 @@ export default function HelpPage() {
           </Button>
         </div>
       </Card>
+      <ReleaseNotes />
       <Card>
         <h2 className="card__title">Häufige Fragen</h2>
         <div className="stack" style={{ gap: 6, marginTop: 10 }}>
@@ -65,5 +69,33 @@ export default function HelpPage() {
         </div>
       </Card>
     </div>
+  );
+}
+
+function ReleaseNotes() {
+  const q = useQuery({ queryKey: ['release-notes'], queryFn: () => apiGet<{ id: string; version: string; title: string; notes: string; releasedAt: string | null }[]>('/api/release-notes') });
+  if (q.isLoading) return <Skeleton height={80} />;
+  const notes = q.data ?? [];
+  if (!notes.length) return null;
+  return (
+    <Card>
+      <h2 className="card__title">
+        <Megaphone size={20} aria-hidden /> Neuigkeiten
+      </h2>
+      <ul className="release-notes">
+        {notes.map((n) => (
+          <li key={n.id}>
+            <p className="release-notes__head">
+              <strong>{n.title}</strong>{' '}
+              <span className="muted small">
+                Version {n.version}
+                {n.releasedAt ? ` · ${formatDateDe(n.releasedAt.slice(0, 10))}` : ''}
+              </span>
+            </p>
+            {n.notes ? <p className="release-notes__body">{n.notes}</p> : null}
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

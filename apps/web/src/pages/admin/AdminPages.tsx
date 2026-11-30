@@ -12,6 +12,7 @@ import { apiGet, apiPost, errorMessage } from '../../app/api';
 import { Badge, Button, EmptyState, ErrorState, Field, Input, Modal, Notice, Select, Skeleton, Textarea, useToast } from '../../components/ui';
 import { eur, hasRole, usd, useStaff } from './AdminApp';
 import { CreateCustomerButton, SupportSessionsPanel, TenantSupportCard } from './AdminSupportPages';
+import { QuickActionsCard } from './AdminReleases';
 import { ClosureQueueNotice, TenantClosureCard } from './AdminClosure';
 import { TenantOnboardingCard } from './AdminOnboarding';
 import { EmergencyPauseButton, EmergencyStopsCard } from './AdminEmergency';
@@ -126,6 +127,8 @@ export function AdminOverviewPage() {
         <Kpi icon={<CheckCircle2 size={22} />} value={d.leadsMtd} label="Leads (Monat, ohne Tests)" />
         <Kpi icon={<Receipt size={22} />} value={eur(revenueTotal)} label="Softwareumsatz netto (Monat)" hint={`fakturiert; davon bezahlt ${eur(d.revenueMtd.paidNet)}`} />
       </div>
+
+      <QuickActionsCard />
 
       <div className="admin-grid">
         <section className="card">
@@ -1075,74 +1078,6 @@ export function AdminSystemPage() {
 }
 
 // ---------------------------------------------------------------- Feature-Management
-
-export function AdminFlagsPage() {
-  const staff = useStaff();
-  const q = useAdmin<{ key: string; description: string; defaultEnabled: boolean; updatedAt: string; assignments: { tenantName: string; enabled: boolean }[] }[]>(['flags'], '/api/admin/flags');
-  const save = useAdminPost<{ key: string; description?: string; defaultEnabled: boolean; reason: string }>('/api/admin/flags', [['flags']], 'Feature Flag gespeichert');
-  const [key, setKey] = useState('');
-  const [desc, setDesc] = useState('');
-  const can = hasRole(staff, 'tech', 'management');
-  return (
-    <div className="stack" style={{ gap: 16 }}>
-      <PageHead icon={<Flag size={28} />} title="Feature-Management" subtitle="Funktionen für interne Tests oder ausgewählte Kunden aktivieren – mit Historie im Audit-Log." />
-      <section className="card">
-        {q.data?.length ? (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Schlüssel</th>
-                  <th>Beschreibung</th>
-                  <th>Standard</th>
-                  <th>Kunden-Zuweisungen</th>
-                </tr>
-              </thead>
-              <tbody>
-                {q.data.map((f) => (
-                  <tr key={f.key}>
-                    <td className="small">
-                      <code>{f.key}</code>
-                    </td>
-                    <td className="small">{f.description}</td>
-                    <td>
-                      {f.key === 'global_job_stop' ? (
-                        <Badge tone={f.defaultEnabled ? 'error' : 'neutral'}>{f.defaultEnabled ? 'aktiv' : 'aus'}</Badge>
-                      ) : (
-                        <Button size="sm" disabled={!can} onClick={() => save.mutate({ key: f.key, defaultEnabled: !f.defaultEnabled, reason: `Standard ${f.defaultEnabled ? 'aus' : 'ein'} (Superadmin)` })}>
-                          {f.defaultEnabled ? 'Ein' : 'Aus'}
-                        </Button>
-                      )}
-                    </td>
-                    <td className="small">{f.assignments.map((a) => `${a.tenantName}: ${a.enabled ? 'ein' : 'aus'}`).join(', ') || '–'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <EmptyState title="Noch keine Feature Flags" />
-        )}
-      </section>
-      {can ? (
-        <form
-          className="card grid grid--3"
-          style={{ alignItems: 'end' }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            save.mutate({ key, description: desc, defaultEnabled: false, reason: 'Neues Flag angelegt' }, { onSuccess: () => { setKey(''); setDesc(''); } });
-          }}
-        >
-          <Field label="Neuer Schlüssel (klein, mit _)">{(p) => <Input {...p} pattern="[a-z][a-z0-9_]{2,60}" value={key} onChange={(e) => setKey(e.target.value)} />}</Field>
-          <Field label="Beschreibung">{(p) => <Input {...p} value={desc} onChange={(e) => setDesc(e.target.value)} />}</Field>
-          <Button type="submit" variant="primary" disabled={!key}>
-            Anlegen (Standard aus)
-          </Button>
-        </form>
-      ) : null}
-    </div>
-  );
-}
 
 // ---------------------------------------------------------------- Support
 

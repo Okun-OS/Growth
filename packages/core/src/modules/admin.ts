@@ -15,7 +15,6 @@ import {
   campaigns,
   companyProfiles,
   contacts,
-  featureFlagAssignments,
   featureFlags,
   inboundWebhookEvents,
   integrationConnections,
@@ -533,29 +532,6 @@ export async function adminIntegrations(deps: CoreDeps, staff: StaffSession | nu
     .where(gte(inboundWebhookEvents.receivedAt, daysAgo(7)))
     .groupBy(inboundWebhookEvents.provider, inboundWebhookEvents.status);
   return { summary, problems, webhooks };
-}
-
-export async function adminFlags(deps: CoreDeps, staff: StaffSession | null) {
-  requireStaffRole(staff, ['management', 'tech', 'audit']);
-  const flags = await deps.db.system.select().from(featureFlags).orderBy(featureFlags.key);
-  const assignments = await deps.db.system
-    .select({ flagKey: featureFlagAssignments.flagKey, tenantId: featureFlagAssignments.tenantId, tenantName: tenants.name, enabled: featureFlagAssignments.enabled })
-    .from(featureFlagAssignments)
-    .innerJoin(tenants, eq(tenants.id, featureFlagAssignments.tenantId));
-  return flags.map((f) => ({ ...f, assignments: assignments.filter((a) => a.flagKey === f.key) }));
-}
-
-export const flagInput = z.object({ key: z.string().regex(/^[a-z][a-z0-9_]{2,60}$/), description: z.string().trim().max(300).optional(), defaultEnabled: z.boolean(), reason: z.string().trim().min(5).max(300) });
-
-export async function setFeatureFlag(deps: CoreDeps, staff: StaffSession | null, input: z.infer<typeof flagInput>) {
-  const s = requireStaffRole(staff, ['tech', 'management']);
-  if (input.key === GLOBAL_STOP_FLAG) throw precondition('Der globale Stopp wird über die eigene Notfallfunktion gesteuert.');
-  await deps.db.system
-    .insert(featureFlags)
-    .values({ key: input.key, description: input.description ?? '', defaultEnabled: input.defaultEnabled, updatedBy: s.staffId })
-    .onConflictDoUpdate({ target: featureFlags.key, set: { defaultEnabled: input.defaultEnabled, ...(input.description !== undefined ? { description: input.description } : {}), updatedBy: s.staffId, updatedAt: new Date() } });
-  await writeAudit(deps.db.system, { tenantId: null, actorType: 'staff', actorId: s.staffId, action: 'feature_flag.changed', targetType: 'feature_flag', targetId: input.key, changes: { defaultEnabled: input.defaultEnabled, reason: input.reason } });
-  return { ok: true };
 }
 
 // ---------------------------------------------------------------- Support (SA15)

@@ -41,6 +41,7 @@ import { enqueueJob } from '../jobs.js';
 import type { CoreDeps } from '../deps.js';
 import { registerJobHandlers } from '../worker/handlers.js';
 import { notify } from './notifications.js';
+import { isFeatureEnabled } from './feature-flags.js';
 import { evaluateCampaign } from './campaigns.js';
 import { nativeFormFor, validateAd, type AdIssue } from './ads.js';
 import { trackingCampaignTag } from './leads.js';
@@ -143,6 +144,10 @@ export async function preflightCampaign(deps: CoreDeps, tx: Tx, campaignId: stri
       if (!acc.res.permissionsOk) issues.push({ code: 'permissions', severity: 'blocker', message: `${NAME[platform]}: Die Berechtigungen für das Werbekonto reichen nicht aus.`, fixPath: '/settings/integrations' });
       if (platform === 'meta' && !acc.pageExternalId) issues.push({ code: 'page', severity: 'blocker', message: 'Meta: Keine Facebook-Seite für die Anzeigenidentität verbunden.', fixPath: '/settings/integrations' });
       if (!publisherFor(deps, platform, acc.conn.mode)) issues.push({ code: 'live_unavailable', severity: 'blocker', message: `Die Live-Veröffentlichung für ${NAME[platform]} ist in diesem Entwicklungsstand noch nicht freigeschaltet.`, fixPath: '/settings/integrations' });
+      // SA29: stufenweise Freischaltung echter Veröffentlichungen je Kunde (Feature Flag, Zuweisung vor Standard)
+      if (acc.conn.mode === 'live' && !(await isFeatureEnabled(tx, `live_publishing_${platform}`))) {
+        issues.push({ code: 'live_not_enabled', severity: 'blocker', message: `Die Live-Veröffentlichung für ${NAME[platform]} schaltet OKUN schrittweise frei – für dein Konto ist sie noch nicht aktiv.` });
+      }
       if (acc.conn.mode === 'sandbox') issues.push({ code: 'sandbox', severity: 'warning', message: `Testverbindung: ${NAME[platform]} wird nur simuliert – keine echte Veröffentlichung, keine Kosten.` });
     }
     const budgetCents = platformBudget(c, platform);

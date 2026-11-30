@@ -31,6 +31,14 @@ import {
   requireStaffRole,
   setAiLimit,
   setFeatureFlag,
+  setFlagAssignment,
+  flagAssignmentInput,
+  listReleases,
+  saveRelease,
+  releaseInput,
+  publishRelease,
+  rollbackRelease,
+  rollbackInput,
   setGlobalStop,
   setTenantStatus,
   staffConfirmMfa,
@@ -166,6 +174,12 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: CoreDeps) 
   app.get('/api/admin/system/integrations', async (req) => adminIntegrations(deps, req.staff));
   app.get('/api/admin/flags', async (req) => adminFlags(deps, req.staff));
   app.post('/api/admin/flags', async (req) => setFeatureFlag(deps, req.staff, flagInput.parse(req.body)));
+  app.post('/api/admin/flags/assignments', async (req) => setFlagAssignment(deps, req.staff, flagAssignmentInput.parse(req.body)));
+  // Änderungsprotokoll (SA32)
+  app.get('/api/admin/releases', async (req) => listReleases(deps, req.staff));
+  app.post('/api/admin/releases', async (req) => saveRelease(deps, req.staff, releaseInput.parse(req.body)));
+  app.post<{ Params: { id: string } }>('/api/admin/releases/:id/publish', async (req) => publishRelease(deps, req.staff, z.uuid().parse(req.params.id)));
+  app.post<{ Params: { id: string } }>('/api/admin/releases/:id/rollback', async (req) => rollbackRelease(deps, req.staff, rollbackInput.parse({ ...(req.body as object), id: req.params.id })));
   app.get('/api/admin/support/tickets', async (req) => adminTickets(deps, req.staff, z.object({ status: z.enum(['open', 'all']).default('open') }).parse(req.query).status));
   app.post('/api/admin/support/tickets', async (req) => createTicket(deps, req.staff, ticketInput.parse(req.body)));
   app.post<{ Params: { id: string } }>('/api/admin/support/tickets/:id', async (req) => updateTicket(deps, req.staff, ticketUpdateInput.parse({ ...(req.body as object), ticketId: req.params.id })));

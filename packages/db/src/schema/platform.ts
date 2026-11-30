@@ -263,11 +263,18 @@ export const featureFlagAssignments = pgTable(
   (t) => [uniqueIndex('feature_flag_assignments_uq').on(t.flagKey, t.tenantId)],
 );
 
-/** System-Updates/Changelog (SA30, SA32). */
+/**
+ * Versionen und Änderungen (SA30, SA32). Dient als Änderungsprotokoll: Einträge werden dokumentiert, veröffentlicht
+ * oder zurückgenommen; Kundeneinträge erscheinen unter „Neuigkeiten“. Die Auslieferung selbst (Deployment) erfolgt
+ * außerhalb der Anwendung über den Release-Prozess des Hostings.
+ */
 export const systemReleases = pgTable('system_releases', {
   id: pk(),
   version: text('version').notNull(),
+  title: text('title').notNull().default(''),
   notes: text('notes').notNull().default(''),
+  audience: text('audience').$type<'internal' | 'customers'>().notNull().default('internal'),
+  statusReason: text('status_reason'),
   status: text('status').$type<'planned' | 'approved' | 'rolling_out' | 'released' | 'rolled_back'>().notNull().default('planned'),
   testStatus: text('test_status').$type<'unknown' | 'passed' | 'failed'>().notNull().default('unknown'),
   rolloutPercent: integer('rollout_percent').notNull().default(0),

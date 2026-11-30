@@ -113,6 +113,13 @@
       "when": 1796017198649,
       "tag": "0015_emergency_stops",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796019757910,
+      "tag": "0016_release_notes",
+      "breakpoints": true
     }
   ]
 }

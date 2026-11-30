@@ -5,7 +5,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, Bot, Building2, FileClock, Flag, KeyRound, LayoutDashboard, LifeBuoy, Lock, LogOut, Receipt, ServerCog, ShieldCheck , BarChart3 } from 'lucide-react';
+import { Activity, Bot, Building2, FileClock, Flag, KeyRound, LayoutDashboard, LifeBuoy, Lock, LogOut, Megaphone, Receipt, ServerCog, ShieldCheck , BarChart3 } from 'lucide-react';
 import type { StaffRole } from '@okun/shared';
 import { ApiError, apiGet, apiPost, errorMessage } from '../../app/api';
 import { Button, Field, Input, Notice, Skeleton } from '../../components/ui';
@@ -56,6 +56,7 @@ const SECTIONS: { title: string; items: { to: string; label: string; icon: React
     items: [
       { to: '/admin/system', label: 'Plattform-Status & Jobs', icon: <ServerCog size={18} />, roles: ['management', 'tech', 'audit'] },
       { to: '/admin/flags', label: 'Feature-Management', icon: <Flag size={18} />, roles: ['management', 'tech', 'audit'] },
+      { to: '/admin/changelog', label: 'Änderungsprotokoll', icon: <Megaphone size={18} /> },
     ],
   },
   {

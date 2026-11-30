@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 361 · 🟡 teilweise: 109 · 🧪 Testadapter: 21 · ⬜ offen: 39 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 362 · 🟡 teilweise: 109 · 🧪 Testadapter: 21 · ⬜ offen: 38 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -28,7 +28,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · ⛔ blockiert: 4 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 10 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 |
 | Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 25 · ⛔ blockiert: 3 · 🟡 teilweise: 8 · 🧪 Testadapter: 4 |
-| Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 29 · 🟡 teilweise: 7 · ⬜ offen: 4 |
+| Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 30 · 🟡 teilweise: 7 · ⬜ offen: 3 |
 | KI-Modelle & API (S. 117–120) | 5 | 🟡 teilweise: 3 · ⛔ blockiert: 1 · ⬜ offen: 1 |
 | Externe APIs (S. 121–125) | 22 | ⬜ offen: 16 · 🧪 Testadapter: 2 · 🟡 teilweise: 1 · ✅ umgesetzt: 1 · 📄 dokumentiert: 2 |
 
@@ -624,10 +624,10 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | SA26 | Plattform-Status | 112 | Systembetrieb | ✅ umgesetzt | platformStatus, adminIntegrations, adminJobs, retryJob | admin.test.ts | Echte Prüfungen; Retry idempotent; strukturierte Logs ohne Geheimnisse |
 | SA27 | Fehler und Logs | 112 | Systembetrieb | ✅ umgesetzt | platformStatus, adminIntegrations, adminJobs, retryJob | admin.test.ts | Echte Prüfungen; Retry idempotent; strukturierte Logs ohne Geheimnisse |
 | SA28 | Fehlerbehebung und Datenqualität | 112 | Systembetrieb | ✅ umgesetzt | platformStatus, adminIntegrations, adminJobs, retryJob | admin.test.ts | Echte Prüfungen; Retry idempotent; strukturierte Logs ohne Geheimnisse |
-| SA29 | Feature-Management | 112 | Feature-Management | ✅ umgesetzt | adminFlags/setFeatureFlag | admin-api.test.ts | Historie im Audit-Log |
+| SA29 | Feature-Management | 112 | Feature-Management | ✅ umgesetzt | modules/feature-flags.ts: Auswertung je Kunde (Zuweisung vor Standard, Abhängigkeiten), Zuweisung für ausgewählte Kunden, Rollout/Rücknahme für alle nur mit Begründung und Bestätigung des Schlüssels, Zyklusschutz, Historie aus dem Audit-Log, Wirkung je Flag sichtbar; live_publishing_meta/google wirken in der Freigabe-Vorprüfung | flags-releases.test.ts | Flags ohne Code-Wirkung sind als „Vorbereitet“ gekennzeichnet (managed_ad_accounts, video_generation) |
 | SA30 | System-Updates | 112 | System-Updates | ⬜ offen |  |  | Deployment-Prozess hängt an der Hosting-Entscheidung |
 | SA31 | Testumgebungen | 112 | Testumgebungen | ✅ umgesetzt | Testverbindungen/Sandbox-Adapter, SANDBOX_CONNECTIONS | publishing.test.ts | Keine echten Ausgaben/Nachrichten durch Simulation |
-| SA32 | Changelogs und Schnellaktionen | 112 | Changelogs und Schnellaktionen | ⬜ offen |  |  | Versions-/Änderungsprotokoll hängt an Release-Prozess und Hosting (SA30); Schnellaktionen folgen |
+| SA32 | Changelogs und Schnellaktionen | 112 | Changelogs und Schnellaktionen | ✅ umgesetzt | modules/release-notes.ts auf system_releases: Version, Titel, Änderungen, Zielgruppe (intern/Kunden), Teststatus; Entwurf → veröffentlicht → begründet zurückgenommen, nach Veröffentlichung unveränderlich, eindeutige Versionen, keine Veröffentlichung mit fehlgeschlagenen Tests; „Neuigkeiten“ in der Hilfe (nur veröffentlichte Kundeneinträge, App-Rolle nur lesend); Schnellaktionen auf der Superadmin-Übersicht (rollenabhängig, verlinken auf bestehende Vorgänge mit eigener Bestätigung) | flags-releases.test.ts | Dokumentiert Versionen – die Auslieferung selbst (Deployment, schrittweiser Rollout) hängt an SA30/Hosting |
 | SA33 | Geschäftsentwicklung | 113 | Geschäftsentwicklung | ✅ umgesetzt | businessDevelopment: aktive Kunden, Neukunden, Abgänge, Abo-MRR (nur aktive Growth-Subscription-Verträge) und Performance-Umsatz (Rechnungen nach Leistungsmonat) getrennt, Gutschriften separat, Kohorten nach Anlagemonat; Definitionen und Datenstand in der Ansicht | admin-support.test.ts | Kein MRR aus Lead-Erlösen |
 | SA34 | Onboarding-Funnel | 113 | Onboarding-Funnel | ✅ umgesetzt | onboardingFunnelReport: Registrierung, Workspace, Tarif, Profil, Integration, Kampagnenentwurf, bestätigte Veröffentlichung; Kohorte, Zeitfenster (7/30/90 Tage) und Schrittdefinition sichtbar | admin-support.test.ts | Testverbindungen zählen nicht als Veröffentlichung |
 | SA35 | Reports und Exporte | 113 | Reports und Exporte | ✅ umgesetzt | adminExport (CSV): Kunden & Nutzung, Umsatz, KI-Kosten, Leadqualität (nur Anzahlen), Systembetrieb; rollengebunden, ohne Lead-Personendaten, jeder Export mit Bericht/Zeitraum/Zeilenzahl im Audit-Log | admin-support.test.ts |  |

@@ -63,4 +63,6 @@ export * from './modules/funnel-segments.js';
 export * from './modules/emergency.js';
 export * from './modules/setter-insights.js';
 export * from './modules/billing-explain.js';
+export * from './modules/feature-flags.js';
+export * from './modules/release-notes.js';
 export * from './modules/setter-readiness.js';

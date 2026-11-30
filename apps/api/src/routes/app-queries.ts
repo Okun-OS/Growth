@@ -22,6 +22,7 @@ import {
   AppError,
   billingOverview,
   explainBilling,
+  customerReleaseNotes,
   campaignOptions,
   campaignOptimization,
   apiAccessOverview,
@@ -108,6 +109,7 @@ const READ_PERMISSIONS: Record<string, Permission> = {
   '/api/integrations/api-access': 'integration:manage',
   '/api/billing/records': 'billing:read',
   '/api/billing/explanation': 'billing:read',
+  '/api/release-notes': 'tenant:read',
 };
 
 function scoped<T>(deps: CoreDeps, req: FastifyRequest, fn: (tx: Tx, auth: TenantAuth) => Promise<T>): Promise<T> {
@@ -471,6 +473,8 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
     const q = z.object({ periodKey: z.string().regex(/^\d{4}-\d{2}$/).optional() }).parse(req.query);
     return scoped(deps, req, async (tx, auth) => billingOverview(tx, auth.tenantId, q.periodKey ?? new Date().toISOString().slice(0, 7)));
   });
+  // SA32: Neuigkeiten (veröffentlichte Kundeneinträge des Änderungsprotokolls)
+  app.get('/api/release-notes', async (req) => scoped(deps, req, (tx) => customerReleaseNotes(tx)));
   // B12: Kosten und Nachweise erklärt (deterministisch, lesend)
   app.get('/api/billing/explanation', async (req) => {
     const q = z.object({ periodKey: z.string().regex(/^\d{4}-\d{2}$/).optional() }).parse(req.query);
