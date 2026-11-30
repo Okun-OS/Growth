@@ -12,7 +12,7 @@ import { useActionMutation } from '../../../app/hooks';
 import { useSession } from '../../../app/session';
 import { Badge, Button, EmptyState, Notice, Select, Skeleton, Textarea, usePopover } from '../../../components/ui';
 import { initials } from './ConversationsTab';
-import type { ConversationDetail, MessageRow, SetterOverview } from './types';
+import type { ConversationDetail, HandoverSummary, MessageRow, SetterOverview } from './types';
 
 const TABS = [
   ['chat', 'Chat'],
@@ -358,6 +358,12 @@ export function ChatPanel({ id, overview }: { id: string; overview: SetterOvervi
         <Notice tone="warning" title="Übergabe an Mensch">
           {c.handoverReason}
           {d.owner ? ` · zuständig: ${d.owner.name || d.owner.email}` : ''}
+          {c.handoverSummary ? <HandoverSummaryView s={c.handoverSummary} /> : null}
+        </Notice>
+      ) : null}
+      {c.rescheduleAppointmentId && c.aiState === 'active' ? (
+        <Notice tone="info" title="Umbuchung läuft">
+          Der Lead möchte seinen Termin verschieben. Neue Zeiten sind angeboten; der bisherige Termin bleibt bestehen, bis ein neuer gebucht ist.
         </Notice>
       ) : null}
       <div className="chat-tabs" role="tablist" aria-label="Ansicht">
@@ -483,5 +489,33 @@ export function ChatPanel({ id, overview }: { id: string; overview: SetterOvervi
         </div>
       )}
     </div>
+  );
+}
+
+const QUAL_LABEL: Record<string, string> = { qualified: 'Qualifiziert', not_qualified: 'Nicht qualifiziert', review: 'In Prüfung', unknown: 'Noch nicht bewertet' };
+const APPT_LABEL: Record<string, string> = { confirmed: 'bestätigt', cancelled: 'abgesagt', rescheduled: 'umgebucht', no_show: 'nicht erschienen', completed: 'stattgefunden' };
+
+/** Strukturierte Übergabe-Zusammenfassung (WA26) – aus den gespeicherten Gesprächsdaten, ohne KI-Interpretation. */
+function HandoverSummaryView({ s }: { s: HandoverSummary }) {
+  return (
+    <details className="handover-summary">
+      <summary>Zusammenfassung für die Übernahme</summary>
+      <dl className="dl dl--2 small">
+        <dt>Qualifizierung</dt>
+        <dd>
+          {QUAL_LABEL[s.qualification.status] ?? s.qualification.status}
+          {s.qualification.score !== null ? ` · Score ${s.qualification.score}` : ''}
+        </dd>
+        <dt>Erfasste Angaben</dt>
+        <dd>{s.collected.length ? s.collected.map((c) => `${c.label}: ${c.value}`).join(' · ') : 'keine'}</dd>
+        <dt>Offene Kriterien</dt>
+        <dd>{s.open.length ? s.open.map((o) => `${o.label}${o.required ? ' (Pflicht)' : ''}`).join(' · ') : 'keine'}</dd>
+        <dt>Termin</dt>
+        <dd>{s.appointment ? `${formatDateTimeDe(s.appointment.startsAt)} (${APPT_LABEL[s.appointment.status] ?? s.appointment.status})` : 'kein Termin'}</dd>
+      </dl>
+      <p className="muted small" style={{ margin: '6px 0 0' }}>
+        Erstellt {formatDateTimeDe(s.createdAt)} · auch als Notiz im Lead gespeichert
+      </p>
+    </details>
   );
 }

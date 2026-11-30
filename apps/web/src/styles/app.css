@@ -3853,7 +3853,7 @@ button.kpi {
 }
 .setter-kpis {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
   gap: 8px;
   padding: 14px 18px;
   margin-bottom: 16px;
@@ -3869,6 +3869,31 @@ button.kpi {
 }
 .setter-kpi:first-child {
   border-left: 0;
+}
+.setter-kpi--action {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+.setter-kpi--action:hover .setter-kpi__value,
+.setter-kpi--action:focus-visible .setter-kpi__value {
+  color: var(--brand);
+}
+.handover-summary {
+  margin-top: 8px;
+}
+.handover-summary summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.handover-summary dl {
+  margin: 8px 0 0;
 }
 .setter-kpi__icon {
   grid-row: span 2;

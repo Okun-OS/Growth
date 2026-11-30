@@ -6,8 +6,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, CalendarCheck, ChevronRight, CircleCheck, FlaskConical, MessagesSquare, Settings2, Timer, TrendingUp, Workflow } from 'lucide-react';
-import { formatNumber, formatPercent } from '@okun/shared';
+import { BookOpen, CalendarCheck, ChevronRight, CircleCheck, Filter, FlaskConical, MessagesSquare, Settings2, Timer, TrendingUp, Workflow } from 'lucide-react';
+import { formatDateDe, formatNumber, formatPercent } from '@okun/shared';
 import { apiGet } from '../../../app/api';
 import { usePeriod } from '../../../app/hooks';
 import { Badge, Notice, SandboxBadge, Skeleton } from '../../../components/ui';
@@ -17,6 +17,7 @@ import { SimulationTab } from './SimulationTab';
 import { AutomationTab } from './AutomationTab';
 import { KnowledgeTab } from './KnowledgeTab';
 import { SettingsTab } from './SettingsTab';
+import { FunnelPanel } from './FunnelPanel';
 import type { SetterOverview } from './types';
 
 const TABS = [
@@ -86,6 +87,7 @@ export default function SetterPage() {
   const [configId, setConfigId] = useState<string | null>(null);
   const activeConfigId = configId ?? d?.defaultConfigId ?? null;
   const k = d?.kpis;
+  const [funnelOpen, setFunnelOpen] = useState(false);
 
   return (
     <div className="page setter">
@@ -146,6 +148,11 @@ export default function SetterPage() {
               <span className="setter-kpi__value num">{secondsLabel(k.medianResponseSeconds)}</span>
               <span className="setter-kpi__label">Reaktionszeit (Median)</span>
             </div>
+            <button type="button" className="setter-kpi setter-kpi--action" onClick={() => setFunnelOpen(true)}>
+              <Filter size={26} aria-hidden className="setter-kpi__icon" />
+              <span className="setter-kpi__value">Funnel</span>
+              <span className="setter-kpi__label">Phasen, Dauer & Abbrüche</span>
+            </button>
           </>
         )}
       </section>
@@ -186,6 +193,7 @@ export default function SetterPage() {
       ) : (
         <SettingsTab overview={d} configId={activeConfigId} onConfigChange={setConfigId} />
       )}
+      {d ? <FunnelPanel funnel={d.funnel} open={funnelOpen} onClose={() => setFunnelOpen(false)} periodLabel={`${formatDateDe(d.period.current.from)} – ${formatDateDe(d.period.current.to)}`} /> : null}
       {d?.whatsapp?.mode === 'sandbox' ? (
         <p className="muted small" style={{ marginTop: 12 }}>
           <Badge tone="warning">Testmodus</Badge> Die WhatsApp-Verbindung ist eine Testverbindung: Nachrichten werden nicht zugestellt, Vorlagenprüfungen werden simuliert.

@@ -21,6 +21,7 @@ import {
   integrationConnections,
   integrationResources,
   leadEvents,
+  leadNotes,
   leads,
   memberships,
   messages,
@@ -31,11 +32,14 @@ import {
   tenants,
   waTemplates,
   withTenant,
+  type HandoverSummary,
   type Tx,
 } from '@okun/db';
 import {
   computeFreeSlots,
+  detectAppointmentChange,
   detectOptOut,
+  formatDateTimeDe,
   formatSlot,
   nextBusinessTime,
   renderTemplate,
@@ -61,7 +65,7 @@ import { notify } from './notifications.js';
 import { searchKnowledge } from './knowledge.js';
 import { activeProfile } from './ai-profiles.js';
 import { appointmentPayload, emitWebhookEvent } from './api-access.js';
-import { composeReply, handoverText, planReply, slotListText, toSlotOffers, type ReplyContext, type SlotOffer } from './setter-ai.js';
+import { composeReply, handoverText, openQuestions, planReply, slotListText, toSlotOffers, type ReplyContext, type SlotOffer } from './setter-ai.js';
 import { connectionUsageAllowed } from './integrations.js';
 
 type ConversationRow = typeof conversations.$inferSelect;
@@ -70,6 +74,12 @@ type LeadRow = typeof leads.$inferSelect;
 type ContactRow = typeof contacts.$inferSelect;
 
 const SYSTEM_ACTOR = { type: 'system' as const, userId: null, role: null };
+
+/** Phasenwechsel mit Zeitpunkt festhalten (Gesprächs-Funnel, WA34). */
+function phasePatch(cur: Pick<ConversationRow, 'phase' | 'phaseHistory'>, phase: string): { phase: string; phaseHistory?: { phase: string; at: string }[] } {
+  if (phase === cur.phase) return { phase };
+  return { phase, phaseHistory: [...(cur.phaseHistory ?? []), { phase, at: new Date().toISOString() }].slice(-50) };
+}
 
 // ---------------------------------------------------------------- Setter-Auflösung (WA06, WA30)
 
@@ -304,7 +314,7 @@ export async function startSetterForLead(deps: CoreDeps, tenantId: string, leadI
     // Ein Chat je Rufnummer: bestehendes offenes Gespräch weiterführen statt neu anzuschreiben
     await tx
       .insert(conversations)
-      .values({ tenantId, leadId, contactId: lead.contactId, campaignId: lead.campaignId, connectionId: wa.connectionId, setterConfigId: setter.config.id, setterVersionNo: setter.versionNo, source, phase: def.phases.find((p) => p.enabled)?.key ?? 'greeting' })
+      .values({ tenantId, leadId, contactId: lead.contactId, campaignId: lead.campaignId, connectionId: wa.connectionId, setterConfigId: setter.config.id, setterVersionNo: setter.versionNo, source, phase: def.phases.find((p) => p.enabled)?.key ?? 'greeting', phaseHistory: [{ phase: def.phases.find((p) => p.enabled)?.key ?? 'greeting', at: new Date().toISOString() }] })
       .onConflictDoNothing();
     const [conv] = await tx
       .select()
@@ -633,6 +643,7 @@ export async function recordInbound(deps: CoreDeps, tx: Tx, tenantId: string, co
         setterConfigId: setter.config?.id ?? null,
         setterVersionNo: setter.versionNo,
         source: 'inbound_whatsapp',
+        phaseHistory: [{ phase: 'greeting', at: new Date().toISOString() }],
         aiState: aiAllowed ? 'active' : 'paused',
         handoverReason: aiAllowed ? null : 'Eingehende Nachricht – Setter für diese Quelle nicht aktiv',
       })
@@ -688,12 +699,68 @@ async function applyOptOut(tx: Tx, tenantId: string, conv: ConversationRow) {
   await tx.update(messages).set({ status: 'cancelled', blockReason: 'opted_out' }).where(and(eq(messages.conversationId, conv.id), eq(messages.status, 'queued')));
 }
 
-/** KI pausiert, Mensch übernimmt (WA19). */
+/**
+ * Strukturierte Übergabe-Zusammenfassung (WA26): erfasste Angaben, offene Kriterien, Qualifizierung, Termin und
+ * letzter Verlauf – deterministisch aus den gespeicherten Daten, ohne KI-Interpretation.
+ */
+export async function buildHandoverSummary(tx: Tx, conv: ConversationRow, reason: string): Promise<HandoverSummary> {
+  const setter = await resolveSetter(tx, conv.campaignId);
+  const def = setter.definition;
+  const [lead] = conv.leadId ? await tx.select().from(leads).where(eq(leads.id, conv.leadId)) : [];
+  const answers = (lead?.answers ?? []).map((a) => [a.key, Array.isArray(a.value) ? a.value.join(', ') : a.value === null ? '' : String(a.value)] as const).filter(([, v]) => v);
+  const known: Record<string, string> = { ...Object.fromEntries(answers), ...conv.collected };
+  const labelOf = (key: string) => def?.qualification.questions.find((q) => q.key === key)?.label ?? lead?.answers.find((a) => a.key === key)?.label ?? key;
+  const collected = Object.entries(known)
+    .filter(([, v]) => v && String(v).trim())
+    .map(([key, value]) => ({ key, label: labelOf(key), value: String(value).slice(0, 300) }));
+  const open = def ? openQuestions(def, known).map((q) => ({ key: q.key, label: q.label, required: q.required })) : [];
+  const [appt] = conv.leadId
+    ? await tx.select({ id: appointments.id, startsAt: appointments.startsAt, status: appointments.status }).from(appointments).where(eq(appointments.leadId, conv.leadId)).orderBy(desc(appointments.startsAt)).limit(1)
+    : [];
+  const recent = await tx
+    .select({ direction: messages.direction, author: messages.author, body: messages.body, createdAt: messages.createdAt })
+    .from(messages)
+    .where(and(eq(messages.conversationId, conv.id), inArray(messages.status, ['sent', 'delivered', 'read', 'queued', 'sending'])))
+    .orderBy(desc(messages.createdAt))
+    .limit(6);
+  return {
+    reason,
+    createdAt: new Date().toISOString(),
+    collected,
+    open,
+    qualification: { status: lead?.qualificationStatus ?? 'unknown', score: lead?.score ?? null },
+    appointment: appt ? { id: appt.id, startsAt: appt.startsAt.toISOString(), status: appt.status } : null,
+    lastMessages: recent.reverse().map((m) => ({ from: m.direction === 'in' ? ('lead' as const) : m.author === 'user' ? ('mitarbeiter' as const) : ('setter' as const), text: m.body.slice(0, 240), at: m.createdAt.toISOString() })),
+  };
+}
+
+const QUAL_DE: Record<string, string> = { qualified: 'Qualifiziert', not_qualified: 'Nicht qualifiziert', review: 'In Prüfung', unknown: 'Noch nicht bewertet' };
+const APPT_DE: Record<string, string> = { confirmed: 'bestätigt', cancelled: 'abgesagt', rescheduled: 'umgebucht', no_show: 'nicht erschienen', completed: 'stattgefunden' };
+const FROM_DE = { lead: 'Lead', setter: 'Setter', mitarbeiter: 'Team' } as const;
+
+export function handoverSummaryText(sm: HandoverSummary): string {
+  const lines = [
+    'Übergabe-Zusammenfassung (WhatsApp-Setter, automatisch aus dem Gespräch erstellt)',
+    `Grund: ${sm.reason}`,
+    `Qualifizierung: ${QUAL_DE[sm.qualification.status] ?? sm.qualification.status}${sm.qualification.score !== null ? ` · Score ${sm.qualification.score}` : ''}`,
+    sm.collected.length ? `Erfasste Angaben:\n${sm.collected.map((c) => `• ${c.label}: ${c.value}`).join('\n')}` : 'Erfasste Angaben: keine',
+    sm.open.length ? `Offene Kriterien: ${sm.open.map((o) => `${o.label}${o.required ? ' (Pflicht)' : ''}`).join(', ')}` : 'Offene Kriterien: keine',
+    `Termin: ${sm.appointment ? `${formatDateTimeDe(sm.appointment.startsAt)} (${APPT_DE[sm.appointment.status] ?? sm.appointment.status})` : 'kein Termin'}`,
+    sm.lastMessages.length ? `Letzte Nachrichten:\n${sm.lastMessages.map((m) => `${FROM_DE[m.from]} (${formatDateTimeDe(m.at)}): ${m.text}`).join('\n')}` : '',
+  ];
+  return lines.filter(Boolean).join('\n');
+}
+
+/** KI pausiert, Mensch übernimmt (WA19) – mit strukturierter Zusammenfassung als Notiz und im Gespräch (WA26). */
 async function handOver(tx: Tx, tenantId: string, conv: ConversationRow, reason: string, extra: Record<string, unknown> = {}) {
-  await tx.update(conversations).set({ aiState: 'paused', handoverReason: reason, awaitingReplySince: null, updatedAt: new Date() }).where(eq(conversations.id, conv.id));
+  const summary = await buildHandoverSummary(tx, conv, reason);
+  const recent = conv.handoverSummary && Date.now() - new Date(conv.handoverSummary.createdAt).getTime() < 60_000 && conv.handoverSummary.reason === reason;
+  await tx.update(conversations).set({ aiState: 'paused', handoverReason: reason, handoverSummary: summary, awaitingReplySince: null, updatedAt: new Date() }).where(eq(conversations.id, conv.id));
   await cancelQueuedAiMessages(tx, [conv.id], 'ai_paused', ['followup', 'reply', 'reminder']);
-  const [lead] = conv.leadId ? await tx.select({ assignee: leads.assigneeUserId }).from(leads).where(eq(leads.id, conv.leadId)) : [];
-  await notify(tx, { tenantId, userId: conv.humanOwnerUserId ?? lead?.assignee ?? null, type: 'approval_required', title: 'WhatsApp-Gespräch braucht dich', body: reason, linkPath: `/leads/setter?c=${conv.id}`, isApproval: true, dedupeKey: `wa-handover:${conv.id}:${Math.floor(Date.now() / 60_000)}` });
+  const [lead] = conv.leadId ? await tx.select({ assignee: leads.assigneeUserId, erasedAt: leads.erasedAt }).from(leads).where(eq(leads.id, conv.leadId)) : [];
+  if (conv.leadId && !recent && !lead?.erasedAt) await tx.insert(leadNotes).values({ tenantId, leadId: conv.leadId, body: handoverSummaryText(summary), authorType: 'ai' });
+  const brief = [summary.open.length ? `${summary.open.length} offene Kriterien` : 'alle Kriterien erfasst', summary.appointment?.status === 'confirmed' ? 'Termin gebucht' : null].filter(Boolean).join(' · ');
+  await notify(tx, { tenantId, userId: conv.humanOwnerUserId ?? lead?.assignee ?? null, type: 'approval_required', title: 'WhatsApp-Gespräch braucht dich', body: `${reason}${brief ? ` (${brief})` : ''}`, linkPath: `/leads/setter?c=${conv.id}`, isApproval: true, dedupeKey: `wa-handover:${conv.id}:${Math.floor(Date.now() / 60_000)}` });
   await leadEvent(tx, tenantId, conv.leadId, `WhatsApp-Setter an Mensch übergeben: ${reason}`, { conversationId: conv.id, ...extra }, 'ai');
 }
 
@@ -823,6 +890,18 @@ function scoreFromAnswers(def: SetterDefinition, known: Record<string, string>) 
   return { score, status, details };
 }
 
+/** Bestätigter Termin des Leads, auf den sich Absage oder Umbuchung beziehen (WA25). */
+interface ApptRef {
+  id: string;
+  leadId: string;
+  startsAt: Date;
+  endsAt: Date;
+  label: string;
+  connectionId: string | null;
+  externalEventId: string | null;
+  provider: string;
+}
+
 export interface ReplySnapshot {
   conv: ConversationRow;
   lead: LeadRow | null;
@@ -831,6 +910,14 @@ export interface ReplySnapshot {
   ctx: ReplyContext;
   lastInbound: MessageRow;
   calendarConnectionId: string | null;
+  /** Nächster bestätigter künftiger Termin */
+  upcoming: ApptRef | null;
+  /** Termin, dessen Umbuchung gerade läuft (neue Zeiten angeboten) */
+  reschedule: ApptRef | null;
+}
+
+function apptRef(a: typeof appointments.$inferSelect, tz: string): ApptRef {
+  return { id: a.id, leadId: a.leadId, startsAt: a.startsAt, endsAt: a.endsAt, label: formatSlot({ start: a.startsAt.toISOString(), end: a.endsAt.toISOString() }, tz), connectionId: a.connectionId, externalEventId: a.externalEventId, provider: a.provider };
 }
 
 /** Lädt alles für eine Antwort (eine Transaktion) – null, wenn nichts zu beantworten ist. */
@@ -872,7 +959,120 @@ async function loadReplySnapshot(deps: CoreDeps, tx: Tx, tenantId: string, conve
     pendingQuestionKey,
     now: new Date().toISOString(),
   };
-  return { conv, lead: lead ?? null, def, versionNo: setter.versionNo, ctx, lastInbound: last, calendarConnectionId: eligible ? def.booking.connectionId : null };
+  const [up] = lead
+    ? await tx.select().from(appointments).where(and(eq(appointments.leadId, lead.id), eq(appointments.status, 'confirmed'), gt(appointments.startsAt, new Date()))).orderBy(asc(appointments.startsAt)).limit(1)
+    : [];
+  const [rs] = conv.rescheduleAppointmentId ? await tx.select().from(appointments).where(and(eq(appointments.id, conv.rescheduleAppointmentId), eq(appointments.status, 'confirmed'))) : [];
+  return {
+    conv,
+    lead: lead ?? null,
+    def,
+    versionNo: setter.versionNo,
+    ctx,
+    lastInbound: last,
+    // Für eine laufende Umbuchung ist der Buchungskalender auch ohne erneute Qualifizierung nötig
+    calendarConnectionId: eligible || rs ? def.booking.connectionId : null,
+    upcoming: up ? apptRef(up, def.timing.timezone) : null,
+    reschedule: rs ? apptRef(rs, def.timing.timezone) : null,
+  };
+}
+
+/** Storniert den Kalendereintrag eines Termins – Erfolg erst nach Bestätigung des Kalenders (WA25). */
+async function cancelCalendarEvent(deps: CoreDeps, tenantId: string, appt: ApptRef): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!appt.externalEventId) return { ok: false, error: 'Der Termin ist mit keinem verbundenen Kalender verknüpft' };
+  const cal = appt.connectionId ? await withTenant(deps.db.app, { tenantId, userId: null }, (tx) => calendarFor(deps, tx, appt.connectionId)) : null;
+  if (!cal) return { ok: false, error: 'Die Kalenderverbindung ist nicht verfügbar' };
+  try {
+    await cal.provider.cancelEvent(cal.ctx, { externalEventId: appt.externalEventId });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Kalenderfehler' };
+  }
+}
+
+/** Termin in OKUN als abgesagt bzw. umgebucht festhalten: Erinnerungen stoppen, CRM und Webhooks informieren. */
+async function closeAppointment(tx: Tx, tenantId: string, appt: ApptRef, conversationId: string, status: 'cancelled' | 'rescheduled', summary: string): Promise<boolean> {
+  const done = await tx.update(appointments).set({ status, cancelledAt: new Date() }).where(and(eq(appointments.id, appt.id), eq(appointments.status, 'confirmed'))).returning({ id: appointments.id });
+  if (!done.length) return false;
+  await tx
+    .update(messages)
+    .set({ status: 'cancelled', blockReason: 'appointment_changed' })
+    .where(and(eq(messages.status, 'queued'), eq(messages.purpose, 'reminder'), sql`${messages.meta}->>'appointmentId' = ${appt.id}`));
+  await tx.insert(leadEvents).values({ tenantId, leadId: appt.leadId, type: 'appointment', actorType: 'ai', summary, payload: { appointmentId: appt.id, conversationId, status } });
+  await enqueueJob(tx, 'crm.syncLead', { tenantId, payload: { leadId: appt.leadId }, singletonKey: `crm-lead:${appt.leadId}` });
+  const ap = await appointmentPayload(tx, appt.id);
+  if (ap) await emitWebhookEvent(tx, tenantId, 'appointment.updated', { ...ap, ...(status === 'rescheduled' ? { rescheduled: true } : { cancelled: true }) });
+  return true;
+}
+
+async function queueSetterMessage(tx: Tx, tenantId: string, conversationId: string, body: string, purpose: MessagePurpose, meta: Record<string, unknown>, key: string, kind: 'text' | 'booking' = 'text') {
+  const [m] = await tx
+    .insert(messages)
+    .values({ tenantId, conversationId, direction: 'out', author: 'ai', body, kind, purpose, status: 'queued', idempotencyKey: key, meta })
+    .onConflictDoNothing()
+    .returning({ id: messages.id });
+  if (m) await enqueueJob(tx, 'setter.send', { tenantId, payload: { messageId: m.id }, singletonKey: `wa-send:${m.id}`, maxAttempts: 6, priority: 5 });
+  return m?.id ?? null;
+}
+
+/**
+ * Absage oder Umbuchung im Chat (WA25). Absage: erst nach Bestätigung des Kalenders melden; danach neue Zeiten
+ * anbieten, wenn Buchung möglich ist. Umbuchung: freie Alternativen anbieten – der bisherige Termin bleibt bis zur
+ * neuen Buchung bestehen. Ohne Kalender oder bei Fehlern übernimmt ein Mensch.
+ */
+async function handleAppointmentChange(deps: CoreDeps, tenantId: string, snap: ReplySnapshot, kind: 'cancel' | 'reschedule') {
+  const { conv, def, lastInbound } = snap;
+  const appt = snap.upcoming!;
+  const you = (du: string, sie: string) => (def.identity.address === 'sie' ? sie : du);
+  const bookingCal = def.booking.enabled && def.booking.connectionId ? await withTenant(deps.db.app, { tenantId, userId: null }, (tx) => calendarFor(deps, tx, def.booking.connectionId)) : null;
+  const cancel = kind === 'cancel' ? await cancelCalendarEvent(deps, tenantId, appt) : null;
+  const canOffer = kind === 'reschedule' || (cancel?.ok && snap.ctx.booking.eligible);
+  const slots = bookingCal && canOffer ? toSlotOffers(await availableSlots(bookingCal, def, [appt.startsAt.toISOString()]), def.timing.timezone) : [];
+  const bookingPhase = def.phases.find((p) => p.key === 'appointment' && p.enabled)?.key;
+
+  return withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
+    const [cur] = await tx.select().from(conversations).where(eq(conversations.id, conv.id)).for('update');
+    if (!cur || cur.aiState !== 'active' || cur.optOutAt) return { skipped: 'ai_no_longer_active' };
+    const meta = { intent: kind === 'cancel' ? 'cancel_appointment' : 'reschedule_appointment', appointmentId: appt.id, setterVersionNo: snap.versionNo, basedOnInboundAt: cur.lastInboundAt?.toISOString() ?? null, offeredSlots: slots.map((x) => x.id) };
+    const handoverWith = async (reason: string) => {
+      await tx.update(conversations).set({ offeredSlots: [], rescheduleAppointmentId: null, updatedAt: new Date() }).where(eq(conversations.id, cur.id));
+      const id = await queueSetterMessage(tx, tenantId, cur.id, handoverText(def), 'handover', meta, `reply:${cur.id}:${lastInbound.id}`);
+      await handOver(tx, tenantId, cur, reason, { appointmentId: appt.id });
+      return { handover: true, messageId: id };
+    };
+
+    if (kind === 'cancel') {
+      if (!cancel!.ok) return handoverWith(`Absagewunsch zum Termin am ${appt.label} – ${cancel!.error}. Bitte manuell absagen.`);
+      await closeAppointment(tx, tenantId, appt, cur.id, 'cancelled', `Termin per WhatsApp abgesagt: ${appt.label}`);
+      // Pipeline: ohne weiteren bestätigten Termin zurück auf den Qualifizierungsstand
+      const [other] = await tx.select({ id: appointments.id }).from(appointments).where(and(eq(appointments.leadId, appt.leadId), eq(appointments.status, 'confirmed'), gt(appointments.startsAt, new Date()))).limit(1);
+      if (!other) {
+        const [l] = await tx.select({ stage: leads.pipelineStage, q: leads.qualificationStatus }).from(leads).where(eq(leads.id, appt.leadId));
+        if (l?.stage === 'appointment') await tx.update(leads).set({ pipelineStage: l.q === 'qualified' ? 'qualified' : 'qualifying', updatedAt: new Date() }).where(eq(leads.id, appt.leadId));
+      }
+      const [lead] = await tx.select({ assignee: leads.assigneeUserId }).from(leads).where(eq(leads.id, appt.leadId));
+      await notify(tx, { tenantId, userId: cur.humanOwnerUserId ?? lead?.assignee ?? null, type: 'appointment_booked', title: 'Termin per WhatsApp abgesagt', body: appt.label, linkPath: `/leads/setter?c=${cur.id}`, dedupeKey: `wa-appt-cancel:${appt.id}` });
+      const text = slots.length
+        ? `${you('Alles klar – dein Termin', 'Alles klar – Ihr Termin')} am ${appt.label} ist abgesagt. ${you('Falls du einen neuen Termin möchtest, diese Zeiten sind frei:', 'Falls Sie einen neuen Termin möchten, diese Zeiten sind frei:')}\n${slotListText(def, slots)}`
+        : `${you('Alles klar – dein Termin', 'Alles klar – Ihr Termin')} am ${appt.label} ist abgesagt. ${you('Melde dich gern, wenn du einen neuen Termin möchtest.', 'Melden Sie sich gern, wenn Sie einen neuen Termin möchten.')}`;
+      await tx
+        .update(conversations)
+        .set({ ...phasePatch(cur, slots.length && bookingPhase ? bookingPhase : cur.phase), offeredSlots: slots, rescheduleAppointmentId: null, awaitingReplySince: null, updatedAt: new Date() })
+        .where(eq(conversations.id, cur.id));
+      const id = await queueSetterMessage(tx, tenantId, cur.id, text, 'reply', meta, `cancel:${appt.id}`);
+      return { cancelled: true, appointmentId: appt.id, messageId: id };
+    }
+
+    if (!slots.length) return handoverWith(bookingCal ? `Umbuchungswunsch zum Termin am ${appt.label} – kein freier Alternativtermin gefunden` : `Umbuchungswunsch zum Termin am ${appt.label} – kein Kalender für Buchungen verbunden`);
+    await tx
+      .update(conversations)
+      .set({ ...phasePatch(cur, bookingPhase ?? cur.phase), offeredSlots: slots, rescheduleAppointmentId: appt.id, updatedAt: new Date() })
+      .where(eq(conversations.id, cur.id));
+    await leadEvent(tx, tenantId, cur.leadId, `Umbuchungswunsch per WhatsApp – ${slots.length} freie Alternativtermine angeboten`, { appointmentId: appt.id, conversationId: cur.id }, 'ai');
+    const text = `${you('Gern verschieben wir deinen Termin', 'Gern verschieben wir Ihren Termin')} am ${appt.label}. Diese Zeiten sind frei:\n${slotListText(def, slots)}\n${you('Dein bisheriger Termin bleibt bestehen, bis du einen neuen auswählst.', 'Ihr bisheriger Termin bleibt bestehen, bis Sie einen neuen auswählen.')}`;
+    const id = await queueSetterMessage(tx, tenantId, cur.id, text, 'reply', meta, `reschedule:${appt.id}:${lastInbound.id}`);
+    return { rescheduleOffered: slots.length, appointmentId: appt.id, messageId: id };
+  });
 }
 
 /** Freie Slots aus dem verbundenen Kalender (nur tatsächliche Verfügbarkeit, WA24). */
@@ -913,6 +1113,9 @@ export async function processReply(deps: CoreDeps, tenantId: string, conversatio
   const snap = await withTenant(deps.db.app, { tenantId, userId: null }, (tx) => loadReplySnapshot(deps, tx, tenantId, conversationId));
   if ('skip' in snap) return { skipped: snap.skip };
   const { conv, def, ctx, lastInbound } = snap;
+  // Absage- oder Umbuchungswunsch zu einem bestätigten Termin (WA25) – deterministisch vor der KI
+  const change = snap.upcoming ? detectAppointmentChange(lastInbound.body) : null;
+  if (change) return handleAppointmentChange(deps, tenantId, snap, change);
   const cal = snap.calendarConnectionId ? await withTenant(deps.db.app, { tenantId, userId: null }, (tx) => calendarFor(deps, tx, snap.calendarConnectionId)) : null;
   if (ctx.booking.eligible) ctx.booking.available = toSlotOffers(await availableSlots(cal, def), def.timing.timezone);
 
@@ -923,6 +1126,8 @@ export async function processReply(deps: CoreDeps, tenantId: string, conversatio
   if (plan.kind === 'book' && plan.bookSlot) {
     booking = await bookSlot(cal, def, conv.id, plan.bookSlot, `Termin mit ${ctx.lead.firstName ?? 'Lead'}${ctx.lead.company ? ` (${ctx.lead.company})` : ''}`);
   }
+  // Umbuchung: alten Kalendertermin erst nach erfolgreicher neuer Buchung stornieren
+  const oldCancel = booking?.ok && snap.reschedule ? await cancelCalendarEvent(deps, tenantId, snap.reschedule) : null;
 
   return withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
     const [cur] = await tx.select().from(conversations).where(eq(conversations.id, conv.id)).for('update');
@@ -942,7 +1147,11 @@ export async function processReply(deps: CoreDeps, tenantId: string, conversatio
       if (appointmentId) {
         await tx.update(leads).set({ pipelineStage: 'appointment', updatedAt: new Date() }).where(and(eq(leads.id, leadId), inArray(leads.pipelineStage, ['new', 'qualifying', 'qualified'])));
         await tx.insert(leadEvents).values({ tenantId, leadId, type: 'appointment', actorType: 'ai', summary: `Termin gebucht: ${booking.slot.label}${booking.mode === 'sandbox' ? ' (Testkalender – kein echter Termin)' : ''}`, payload: { appointmentId, conversationId: cur.id } });
-        await notify(tx, { tenantId, userId: cur.humanOwnerUserId, type: 'appointment_booked', title: 'Neuer Termin über WhatsApp gebucht', body: booking.slot.label, linkPath: `/leads/setter?c=${cur.id}`, dedupeKey: `wa-appt:${appointmentId}` });
+        if (snap.reschedule) {
+          await tx.update(appointments).set({ rescheduledFromId: snap.reschedule.id }).where(eq(appointments.id, appointmentId));
+          if (oldCancel?.ok) await closeAppointment(tx, tenantId, snap.reschedule, cur.id, 'rescheduled', `Termin per WhatsApp umgebucht: ${snap.reschedule.label} → ${booking.slot.label}`);
+        }
+        await notify(tx, { tenantId, userId: cur.humanOwnerUserId, type: 'appointment_booked', title: snap.reschedule ? 'Termin per WhatsApp umgebucht' : 'Neuer Termin über WhatsApp gebucht', body: snap.reschedule ? `${snap.reschedule.label} → ${booking.slot.label}` : booking.slot.label, linkPath: `/leads/setter?c=${cur.id}`, dedupeKey: `wa-appt:${appointmentId}` });
         await enqueueJob(tx, 'crm.syncLead', { tenantId, payload: { leadId }, singletonKey: `crm-lead:${leadId}` });
         const ap = await appointmentPayload(tx, appointmentId);
         if (ap) await emitWebhookEvent(tx, tenantId, 'appointment.booked', ap);
@@ -1005,14 +1214,26 @@ export async function processReply(deps: CoreDeps, tenantId: string, conversatio
     }
     if (plan.kind === 'book') {
       if (booking?.ok) {
-        const text = `${def.identity.address === 'sie' ? 'Ihr Termin ist bestätigt' : 'Dein Termin ist bestätigt'}: ${booking.slot.label}. ${def.identity.address === 'sie' ? 'Wir freuen uns auf das Gespräch!' : 'Wir freuen uns auf das Gespräch!'}`;
-        await tx.update(conversations).set({ collected, phase: def.phases.find((p) => p.key === 'closing' && p.enabled)?.key ?? plan.phase, offeredSlots: [], awaitingReplySince: null, updatedAt: new Date() }).where(eq(conversations.id, cur.id));
-        const id = await queue(text, 'booking_confirmation', 'booking', { appointmentId, slot: booking.slot }, `booked:${appointmentId ?? cur.id}`);
-        return { booked: true, appointmentId, messageId: id };
+        const sie = def.identity.address === 'sie';
+        const text = snap.reschedule
+          ? oldCancel?.ok
+            ? `${sie ? 'Ihr Termin wurde verschoben' : 'Dein Termin wurde verschoben'}: ${booking.slot.label}. Der bisherige Termin am ${snap.reschedule.label} ist abgesagt.`
+            : `${sie ? 'Ihr neuer Termin ist bestätigt' : 'Dein neuer Termin ist bestätigt'}: ${booking.slot.label}.`
+          : `${sie ? 'Ihr Termin ist bestätigt' : 'Dein Termin ist bestätigt'}: ${booking.slot.label}. Wir freuen uns auf das Gespräch!`;
+        await tx
+          .update(conversations)
+          .set({ collected, ...phasePatch(cur, def.phases.find((p) => p.key === 'closing' && p.enabled)?.key ?? plan.phase), offeredSlots: [], rescheduleAppointmentId: null, awaitingReplySince: null, updatedAt: new Date() })
+          .where(eq(conversations.id, cur.id));
+        const id = await queue(text, 'booking_confirmation', 'booking', { appointmentId, slot: booking.slot, ...(snap.reschedule ? { rescheduledFrom: snap.reschedule.id } : {}) }, `booked:${appointmentId ?? cur.id}`);
+        if (snap.reschedule && !oldCancel?.ok) {
+          // Neuer Termin steht, alter konnte nicht storniert werden → ehrlich an einen Menschen übergeben
+          await handOver(tx, tenantId, cur, `Neuer Termin gebucht (${booking.slot.label}), der bisherige Termin am ${snap.reschedule.label} konnte nicht storniert werden${oldCancel && !oldCancel.ok ? `: ${oldCancel.error}` : ''} – bitte prüfen`);
+        }
+        return { booked: true, appointmentId, rescheduled: Boolean(snap.reschedule && oldCancel?.ok), messageId: id };
       }
       if (booking && booking.alternatives.length) {
         const intro = def.identity.address === 'sie' ? 'Dieser Termin ist leider gerade vergeben worden. Diese Alternativen sind frei:' : 'Dieser Termin ist leider gerade vergeben worden. Diese Alternativen sind frei:';
-        await tx.update(conversations).set({ collected, phase: plan.phase, offeredSlots: booking.alternatives, updatedAt: new Date() }).where(eq(conversations.id, cur.id));
+        await tx.update(conversations).set({ collected, ...phasePatch(cur, plan.phase), offeredSlots: booking.alternatives, updatedAt: new Date() }).where(eq(conversations.id, cur.id));
         const id = await queue(`${intro}\n${slotListText(def, booking.alternatives)}`, 'reply', 'text', { conflict: true });
         return { conflict: true, alternatives: booking.alternatives.length, messageId: id };
       }
@@ -1022,14 +1243,14 @@ export async function processReply(deps: CoreDeps, tenantId: string, conversatio
       return { handover: true, messageId: id };
     }
     if (plan.kind === 'handover') {
-      await tx.update(conversations).set({ collected, phase: plan.phase, updatedAt: new Date() }).where(eq(conversations.id, cur.id));
+      await tx.update(conversations).set({ collected, ...phasePatch(cur, plan.phase), updatedAt: new Date() }).where(eq(conversations.id, cur.id));
       const id = plan.text ? await queue(plan.text, 'handover', 'text', { draft: plan.draft, claimIssues: plan.claimIssues }) : null;
       await handOver(tx, tenantId, cur, plan.handoverReason ?? 'Übergabe', plan.draft ? { draft: plan.draft, claimIssues: plan.claimIssues } : {});
       return { handover: true, messageId: id };
     }
     await tx
       .update(conversations)
-      .set({ collected, phase: plan.phase, ...(plan.offer ? { offeredSlots: plan.offer } : {}), updatedAt: new Date() })
+      .set({ collected, ...phasePatch(cur, plan.phase), ...(plan.offer ? { offeredSlots: plan.offer } : {}), updatedAt: new Date() })
       .where(eq(conversations.id, cur.id));
     if (plan.kind === 'none' || !plan.text) return { skipped: 'empty_reply' };
     const id = await queue(plan.text, 'reply', 'text', plan.offer ? { offeredSlots: plan.offer.map((s) => s.id) } : {});

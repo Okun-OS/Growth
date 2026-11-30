@@ -68,6 +68,16 @@ export const waTemplates = pgTable(
   (t) => [uniqueIndex('wa_templates_name_uq').on(t.tenantId, t.name, t.language, t.version)],
 );
 
+export interface HandoverSummary {
+  reason: string;
+  createdAt: string;
+  collected: { key: string; label: string; value: string }[];
+  open: { key: string; label: string; required: boolean }[];
+  qualification: { status: string; score: number | null };
+  appointment: { id: string; startsAt: string; status: string } | null;
+  lastMessages: { from: 'lead' | 'setter' | 'mitarbeiter'; text: string; at: string }[];
+}
+
 export const conversations = pgTable(
   'conversations',
   {
@@ -100,6 +110,12 @@ export const conversations = pgTable(
     awaitingReplySince: ts('awaiting_reply_since'),
     lastOutboundAt: ts('last_outbound_at'),
     handoverReason: text('handover_reason'),
+    /** Strukturierte Übergabe-Zusammenfassung (WA26) – deterministisch aus Gesprächsdaten erzeugt */
+    handoverSummary: jsonb('handover_summary').$type<HandoverSummary | null>(),
+    /** Phasenverlauf mit Zeitpunkten für den Gesprächs-Funnel (WA34) */
+    phaseHistory: jsonb('phase_history').$type<{ phase: string; at: string }[]>().notNull().default([]),
+    /** Offener Umbuchungswunsch: bisheriger Termin bleibt bis zur neuen Buchung bestehen (WA25) */
+    rescheduleAppointmentId: uuid('reschedule_appointment_id'),
     isSimulation: boolean('is_simulation').notNull().default(false),
     status: text('status').$type<'open' | 'closed'>().notNull().default('open'),
     createdAt: createdAt(),

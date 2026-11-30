@@ -139,6 +139,7 @@ export const SEND_BLOCK_REASONS = {
   claims_unapproved: 'Enthält nicht freigegebene Aussagen (Preis, Rabatt, Garantie) – an Mensch übergeben',
   tenant_suspended: 'Unternehmenskonto gesperrt',
   conversation_closed: 'Gespräch geschlossen',
+  appointment_changed: 'Termin abgesagt oder umgebucht',
 } as const;
 export type SendBlockReason = keyof typeof SEND_BLOCK_REASONS;
 
@@ -417,6 +418,21 @@ const HUMAN_REQUEST = /(mit (einem|einer) (menschen|mitarbeiter(in)?|echten pers
 /** Ausdrücklicher Wunsch nach einem Menschen oder Beschwerde → Übergabe (WA19). */
 export function detectHumanRequest(text: string): boolean {
   return HUMAN_REQUEST.test(text);
+}
+
+// ---------------------------------------------------------------- Absage & Umbuchung (WA25)
+
+const RESCHEDULE_RE = /(verschieb|verleg|umbuch|umleg|(ander|neu|späte?r|früher)\w*\s+(termin|tag|uhrzeit|zeitpunkt)|geht\s+(es|das)\s+auch\s+(später|früher|an\s+einem\s+anderen))/i;
+const CANCEL_RE = /(\babsag|stornier|termin\s+(fällt|faellt)\s+aus|kann\s+(\w+\s+){0,3}nicht\s+(kommen|teilnehmen|wahrnehmen|dabei\s+sein)|schaffe?\s+(\w+\s+){0,3}nicht|komme\s+(\w+\s+){0,2}nicht\b)/i;
+
+/**
+ * Wunsch, einen bestehenden Termin abzusagen oder zu verschieben. Wird nur ausgewertet, wenn der Lead einen
+ * bestätigten künftigen Termin hat. Umbuchung hat Vorrang („absagen und neuen Termin“).
+ */
+export function detectAppointmentChange(text: string): 'cancel' | 'reschedule' | null {
+  if (RESCHEDULE_RE.test(text)) return 'reschedule';
+  if (CANCEL_RE.test(text)) return 'cancel';
+  return null;
 }
 
 // ---------------------------------------------------------------- Nicht freigegebene Aussagen (WA18)

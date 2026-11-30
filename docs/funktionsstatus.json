@@ -1599,17 +1599,17 @@
     },
     "WA25": {
       "module": "Erinnerungen & Umbuchung",
-      "status": "teilweise",
-      "impl": "Bestätigung, Erinnerung (Vorlage)",
-      "tests": "—",
-      "note": "Absage/Umbuchung im Chat und No-show-Markierung folgen"
+      "status": "umgesetzt",
+      "impl": "Terminbestätigung, Erinnerung per Vorlage; Absage und Umbuchung im Chat bei bestätigtem Termin: Kalenderstornierung vor Bestätigung, Umbuchung mit Alternativen (alter Termin bleibt bis zur neuen Buchung), Erinnerungen werden gestoppt, CRM/Webhooks informiert; ohne Kalender oder bei Fehlern Übergabe; No-show im Lead Center",
+      "tests": "setter.test.ts",
+      "note": "Erkennung der Absage-/Umbuchungswünsche regelbasiert (OFFENE_PUNKTE)"
     },
     "WA26": {
       "module": "Leadstatus & CRM",
-      "status": "teilweise",
-      "impl": "Score/Status/Termin am Lead, crm.syncLead nach Qualifizierung/Buchung",
-      "tests": "setter.test.ts (CRM-Retry ohne Dublette)",
-      "note": "Automatische Gesprächszusammenfassung bei Übergabe folgt"
+      "status": "umgesetzt",
+      "impl": "Antworten, Score, Termin und Status strukturiert am Lead; bei Übergabe strukturierte Zusammenfassung (erfasste Angaben, offene Kriterien, Qualifizierung, Termin, letzte Nachrichten) im Chat und als Lead-Notiz",
+      "tests": "setter.test.ts",
+      "note": "Zusammenfassung deterministisch aus Gesprächsdaten, keine KI-Interpretation"
     },
     "WA27": {
       "module": "Konversationsliste",
@@ -1662,10 +1662,10 @@
     },
     "WA34": {
       "module": "Gesprächs-Funnel",
-      "status": "teilweise",
-      "impl": "setterFunnel (Phase/Status)",
-      "tests": "—",
-      "note": "Visualisierung folgt"
+      "status": "umgesetzt",
+      "impl": "Phasenverlauf je Gespräch; Funnel mit erreichten Phasen, Verweildauer (Median), Abbrüchen nach beobachtbarem Grund (Opt-out, Übergabe, keine Antwort, geschlossen) und Definitionen",
+      "tests": "setter.test.ts",
+      "note": "„Keine Antwort“ = Zustand, keine Ursache (72 h)"
     },
     "WA35": {
       "module": "Tests & Optimierung",

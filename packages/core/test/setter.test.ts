@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { and, eq, inArray, lte, or, sql } from 'drizzle-orm';
 import {
+  leadNotes,
   appointments,
   campaigns,
   contactConsents,
@@ -24,7 +25,7 @@ import {
   withTenant,
 } from '@okun/db';
 import type { SetterDefinition } from '@okun/shared';
-import { buildJobHandlers, conversationDetail, ingestInbound, ingestLead, JobWorker, runAction, sendQueuedMessage, syncLeadToCrm, type Actor } from '../src/index.js';
+import { buildJobHandlers, conversationDetail, ingestInbound, ingestLead, JobWorker, runAction, sendQueuedMessage, setterFunnel, syncLeadToCrm, type Actor } from '../src/index.js';
 import { createUserWithTenant, testCore } from './helpers.js';
 
 const deps = testCore();
@@ -401,5 +402,109 @@ describe('KI-WhatsApp-Setter – Abnahme (WA40)', () => {
     await expect(b.run('setter.publish', { configId: a.configId })).rejects.toThrow(/nicht gefunden/);
     const [stillActive] = await a.tx((x) => x.select().from(conversations).where(eq(conversations.id, conv.id)));
     expect(stillActive!.aiState).toBe('active');
+  });
+});
+
+describe('Absage, Umbuchung, Übergabe und Funnel (WA25, WA26, WA34)', () => {
+  const QUESTIONS = [{ key: 'mitarbeiter', label: 'Wie viele Mitarbeitende habt ihr?', required: true, weight: 100 }];
+
+  /** Führt ein Gespräch bis zum gebuchten Termin. */
+  async function booked(t: Awaited<ReturnType<typeof setup>>) {
+    const lead = await t.newLead();
+    await drain(t.tenantId);
+    const conv = (await t.conversationOf(lead.leadId))!;
+    for (const text of ['Ja, gerne', 'Wir sind etwa 40 Leute', 'Ja, ein Termin wäre gut', 'Der erste passt']) {
+      await t.inbound(conv.id, text);
+      await drain(t.tenantId);
+    }
+    const appts = await t.tx((x) => x.select().from(appointments).where(eq(appointments.leadId, lead.leadId)));
+    expect(appts).toHaveLength(1);
+    return { lead, conv, appt: appts[0]! };
+  }
+
+  it('Umbuchung im Chat: Alternativen, neuer Termin, alter erst danach storniert; Absage erst nach Kalenderbestätigung', async () => {
+    const from = new Date(Date.now() - 60_000);
+    const t = await setup({ booking: true, followups: false, questions: QUESTIONS });
+    const { lead, conv, appt } = await booked(t);
+    const cal = deps.external.calendar.sandbox;
+
+    // Umbuchungswunsch → freie Alternativen, bisheriger Termin bleibt bestehen
+    await t.inbound(conv.id, 'Können wir den Termin verschieben?');
+    await drain(t.tenantId);
+    let [c] = await t.tx((x) => x.select().from(conversations).where(eq(conversations.id, conv.id)));
+    expect(c!.rescheduleAppointmentId).toBe(appt.id);
+    expect(c!.offeredSlots.length).toBeGreaterThan(0);
+    expect(c!.offeredSlots.map((s) => s.start)).not.toContain(appt.startsAt.toISOString());
+    let msgs = await t.messagesOf(conv.id);
+    expect(msgs.at(-1)!.body).toMatch(/verschieben wir deinen Termin[\s\S]*bisheriger Termin bleibt bestehen/);
+    expect((await t.tx((x) => x.select().from(appointments).where(eq(appointments.id, appt.id))))[0]!.status).toBe('confirmed');
+
+    await t.inbound(conv.id, 'Der zweite passt');
+    await drain(t.tenantId);
+    let appts = await t.tx((x) => x.select().from(appointments).where(eq(appointments.leadId, lead.leadId)).orderBy(appointments.createdAt));
+    expect(appts).toHaveLength(2);
+    expect(appts[0]).toMatchObject({ id: appt.id, status: 'rescheduled' });
+    expect(appts[1]).toMatchObject({ status: 'confirmed', rescheduledFromId: appt.id, bookedBy: 'setter' });
+    expect(cal.events.get(appt.externalEventId!)!.cancelled).toBe(true);
+    msgs = await t.messagesOf(conv.id);
+    expect(msgs.at(-1)).toMatchObject({ purpose: 'booking_confirmation' });
+    expect(msgs.at(-1)!.body).toContain('verschoben');
+    [c] = await t.tx((x) => x.select().from(conversations).where(eq(conversations.id, conv.id)));
+    expect(c!.rescheduleAppointmentId).toBeNull();
+
+    // Absage → Kalender storniert, dann Bestätigung im Chat, Pipeline zurück auf qualifiziert
+    await t.inbound(conv.id, 'Ich muss den Termin leider absagen');
+    await drain(t.tenantId);
+    appts = await t.tx((x) => x.select().from(appointments).where(eq(appointments.leadId, lead.leadId)).orderBy(appointments.createdAt));
+    expect(appts[1]!.status).toBe('cancelled');
+    expect(cal.events.get(appts[1]!.externalEventId!)!.cancelled).toBe(true);
+    msgs = await t.messagesOf(conv.id);
+    expect(msgs.at(-1)!.body).toContain('ist abgesagt');
+    const [l] = await t.tx((x) => x.select().from(leads).where(eq(leads.id, lead.leadId)));
+    expect(l!.pipelineStage).toBe('qualified');
+    const events = await t.tx((x) => x.select().from(leadEvents).where(eq(leadEvents.leadId, lead.leadId)));
+    expect(events.map((e) => e.summary)).toEqual(expect.arrayContaining([expect.stringContaining('umgebucht'), expect.stringContaining('per WhatsApp abgesagt')]));
+
+    // Phasenverlauf und Funnel
+    [c] = await t.tx((x) => x.select().from(conversations).where(eq(conversations.id, conv.id)));
+    expect(c!.phaseHistory.map((h) => h.phase)).toEqual(expect.arrayContaining(['greeting', 'appointment']));
+    const funnel = await t.tx((x) => setterFunnel(x, from, new Date(Date.now() + 60_000)));
+    expect(funnel.total).toBe(1);
+    expect(funnel.outcomes.booked).toBe(1);
+    const apptPhase = funnel.phases.find((p) => p.key === 'appointment')!;
+    expect(apptPhase.reached).toBe(1);
+    expect(funnel.phases.find((p) => p.key === 'greeting')!.medianMinutes).not.toBeNull();
+  });
+
+  it('Absage ohne Kalenderbestätigung: kein falscher Erfolg, Übergabe mit strukturierter Zusammenfassung', async () => {
+    const t = await setup({ booking: true, followups: false, questions: QUESTIONS });
+    const { lead, conv, appt } = await booked(t);
+    deps.external.calendar.sandbox.failNextCancel = true;
+    await t.inbound(conv.id, 'Ich kann am Termin leider nicht kommen');
+    await drain(t.tenantId);
+    expect((await t.tx((x) => x.select().from(appointments).where(eq(appointments.id, appt.id))))[0]!.status).toBe('confirmed');
+    const msgs = await t.messagesOf(conv.id);
+    expect(msgs.some((m) => m.direction === 'out' && /ist abgesagt/.test(m.body))).toBe(false);
+    const [c] = await t.tx((x) => x.select().from(conversations).where(eq(conversations.id, conv.id)));
+    expect(c!.aiState).toBe('paused');
+    expect(c!.handoverReason).toMatch(/Absagewunsch.*simulierte Störung/);
+    expect(c!.handoverSummary).toMatchObject({ qualification: { status: 'qualified' }, appointment: { id: appt.id, status: 'confirmed' } });
+    expect(c!.handoverSummary!.collected).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'mitarbeiter', label: 'Wie viele Mitarbeitende habt ihr?' })]));
+    expect(c!.handoverSummary!.lastMessages.length).toBeGreaterThan(0);
+    const notes = await t.tx((x) => x.select().from(leadNotes).where(eq(leadNotes.leadId, lead.leadId)));
+    expect(notes.some((n) => n.authorType === 'ai' && n.body.startsWith('Übergabe-Zusammenfassung') && n.body.includes('Wie viele Mitarbeitende habt ihr?: Wir sind etwa 40 Leute'))).toBe(true);
+  });
+
+  it('Übergabe auf Wunsch nach einem Menschen enthält offene Kriterien', async () => {
+    const t = await setup({ booking: false, followups: false, questions: [...QUESTIONS, { key: 'budget', label: 'Welches Budget plant ihr?', required: true, weight: 0 }] });
+    const lead = await t.newLead();
+    await drain(t.tenantId);
+    const conv = (await t.conversationOf(lead.leadId))!;
+    await t.inbound(conv.id, 'Ich möchte bitte mit einem Menschen sprechen');
+    await drain(t.tenantId);
+    const [c] = await t.tx((x) => x.select().from(conversations).where(eq(conversations.id, conv.id)));
+    expect(c!.aiState).toBe('paused');
+    expect(c!.handoverSummary!.open.map((o) => o.key)).toEqual(expect.arrayContaining(['mitarbeiter', 'budget']));
+    expect(c!.handoverSummary!.appointment).toBeNull();
   });
 });

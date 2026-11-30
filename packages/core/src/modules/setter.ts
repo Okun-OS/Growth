@@ -628,14 +628,89 @@ export async function setterKpis(tx: Tx, from: Date, to: Date) {
   };
 }
 
-/** Gesprächs-Funnel: wo stehen bzw. enden Gespräche (WA34)? Nichtantwort ist keine gesicherte Ursache. */
+/** Ohne Antwort seit so vielen Stunden gilt ein Gespräch im Funnel als „keine Antwort“ (keine gesicherte Ursache). */
+export const FUNNEL_NO_REPLY_HOURS = 72;
+
+type FunnelOutcome = 'booked' | 'opt_out' | 'handover' | 'no_reply' | 'closed' | 'active';
+
+/**
+ * Gesprächs-Funnel (WA34): erreichte Phasen, Verweildauer je Phase (Median bis zum nächsten Phasenwechsel) und
+ * Abbrüche nach beobachtbarem Grund. „Keine Antwort“ beschreibt nur den Zustand, nicht die Ursache.
+ */
 export async function setterFunnel(tx: Tx, from: Date, to: Date) {
-  const rows = await tx
-    .select({ phase: conversations.phase, aiState: conversations.aiState, awaiting: sql<boolean>`${conversations.awaitingReplySince} is not null`, n: sql<number>`count(*)::int` })
+  const convs = await tx
+    .select({ id: conversations.id, leadId: conversations.leadId, phase: conversations.phase, phaseHistory: conversations.phaseHistory, aiState: conversations.aiState, optOutAt: conversations.optOutAt, handoverReason: conversations.handoverReason, status: conversations.status, awaitingReplySince: conversations.awaitingReplySince, createdAt: conversations.createdAt })
     .from(conversations)
-    .where(and(eq(conversations.isSimulation, false), gte(conversations.createdAt, from), lt(conversations.createdAt, to)))
-    .groupBy(conversations.phase, conversations.aiState, sql`${conversations.awaitingReplySince} is not null`);
-  return rows;
+    .where(and(eq(conversations.isSimulation, false), gte(conversations.createdAt, from), lt(conversations.createdAt, to)));
+  const setter = await resolveSetter(tx, null);
+  const defPhases = (setter.definition?.phases ?? []).filter((p) => p.enabled);
+  const leadIds = [...new Set(convs.map((c) => c.leadId).filter((x): x is string => Boolean(x)))];
+  const bookedLeads = new Set(
+    leadIds.length
+      ? (await tx.select({ leadId: appointments.leadId }).from(appointments).where(and(inArray(appointments.leadId, leadIds), eq(appointments.bookedBy, 'setter'), inArray(appointments.status, ['confirmed', 'completed', 'no_show', 'rescheduled'])))).map((r) => r.leadId)
+      : [],
+  );
+  const now = Date.now();
+  const outcomeOf = (c: (typeof convs)[number]): FunnelOutcome => {
+    if (c.optOutAt) return 'opt_out';
+    if (c.leadId && bookedLeads.has(c.leadId)) return 'booked';
+    if (c.aiState === 'paused' && c.handoverReason) return 'handover';
+    if (c.status === 'closed') return 'closed';
+    if (c.awaitingReplySince && now - c.awaitingReplySince.getTime() > FUNNEL_NO_REPLY_HOURS * 3600_000) return 'no_reply';
+    return 'active';
+  };
+  type Stat = { reached: number; durations: number[]; dropped: Record<'opt_out' | 'handover' | 'no_reply' | 'closed', number>; current: number };
+  const order = defPhases.map((p) => p.key);
+  const stats = new Map<string, Stat>();
+  const stat = (k: string): Stat => {
+    if (!order.includes(k)) order.push(k);
+    let st = stats.get(k);
+    if (!st) stats.set(k, (st = { reached: 0, durations: [], dropped: { opt_out: 0, handover: 0, no_reply: 0, closed: 0 }, current: 0 }));
+    return st;
+  };
+  for (const k of [...order]) stat(k);
+  const outcomes: Record<FunnelOutcome, number> = { booked: 0, opt_out: 0, handover: 0, no_reply: 0, closed: 0, active: 0 };
+  for (const c of convs) {
+    const hist = c.phaseHistory.length ? c.phaseHistory : [{ phase: c.phase, at: c.createdAt.toISOString() }];
+    const seen = new Set<string>();
+    hist.forEach((h, i) => {
+      const st = stat(h.phase);
+      if (!seen.has(h.phase)) {
+        st.reached++;
+        seen.add(h.phase);
+      }
+      const next = hist[i + 1];
+      if (next) {
+        const minutes = (new Date(next.at).getTime() - new Date(h.at).getTime()) / 60_000;
+        if (Number.isFinite(minutes) && minutes >= 0) st.durations.push(minutes);
+      }
+    });
+    const out = outcomeOf(c);
+    outcomes[out]++;
+    const last = stat(hist[hist.length - 1]!.phase);
+    if (out === 'active') last.current++;
+    else if (out !== 'booked') last.dropped[out]++;
+  }
+  const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]! : null);
+  return {
+    from: from.toISOString(),
+    to: to.toISOString(),
+    total: convs.length,
+    outcomes,
+    phases: order
+      .map((k) => {
+        const st = stats.get(k)!;
+        return { key: k, label: defPhases.find((p) => p.key === k)?.label ?? k, reached: st.reached, medianMinutes: median(st.durations), transitions: st.durations.length, dropped: st.dropped, current: st.current };
+      })
+      .filter((p) => p.reached > 0 || defPhases.some((d) => d.key === p.key)),
+    definitions: {
+      cohort: 'Gespräche, die im Zeitraum begonnen haben (ohne Simulationen)',
+      reached: 'Gespräche, die die Phase mindestens einmal erreicht haben',
+      duration: 'Median der Zeit vom Eintritt in die Phase bis zum Wechsel in die nächste Phase',
+      dropped: 'Gespräche, die in dieser Phase geendet haben – nach beobachtbarem Grund',
+      noReply: `Letzte Setter-Nachricht seit mehr als ${FUNNEL_NO_REPLY_HOURS} Stunden unbeantwortet – das beschreibt den Zustand, nicht die Ursache`,
+    },
+  };
 }
 
 // ---------------------------------------------------------------- Abfragen

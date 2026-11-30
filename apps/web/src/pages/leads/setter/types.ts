@@ -67,8 +67,29 @@ export interface SetterOverview {
   knowledge: { key: string; label: string; confirmedEntries: number; activeOffers: number; ready: boolean }[];
   publishedDefinition: SetterDefinition | null;
   kpis: SetterKpis;
-  funnel: { phase: string; aiState: AiState; awaiting: boolean; n: number }[];
+  funnel: SetterFunnel;
   period: ResolvedPeriod;
+}
+
+export type FunnelDropReason = 'opt_out' | 'handover' | 'no_reply' | 'closed';
+
+export interface SetterFunnel {
+  from: string;
+  to: string;
+  total: number;
+  outcomes: Record<'booked' | 'opt_out' | 'handover' | 'no_reply' | 'closed' | 'active', number>;
+  phases: { key: string; label: string; reached: number; medianMinutes: number | null; transitions: number; dropped: Record<FunnelDropReason, number>; current: number }[];
+  definitions: Record<'cohort' | 'reached' | 'duration' | 'dropped' | 'noReply', string>;
+}
+
+export interface HandoverSummary {
+  reason: string;
+  createdAt: string;
+  collected: { key: string; label: string; value: string }[];
+  open: { key: string; label: string; required: boolean }[];
+  qualification: { status: string; score: number | null };
+  appointment: { id: string; startsAt: string; status: string } | null;
+  lastMessages: { from: 'lead' | 'setter' | 'mitarbeiter'; text: string; at: string }[];
 }
 
 export interface ConversationRow {
@@ -119,6 +140,8 @@ export interface ConversationDetail {
     source: string;
     humanOwnerUserId: string | null;
     handoverReason: string | null;
+    handoverSummary: HandoverSummary | null;
+    rescheduleAppointmentId: string | null;
     optOutAt: string | null;
     lastInboundAt: string | null;
     awaitingReplySince: string | null;

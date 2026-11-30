@@ -11,6 +11,8 @@ export class SandboxCalendar implements CalendarProvider {
   readonly events = new Map<string, { start: string; end: string; summary: string; idempotencyKey: string; cancelled: boolean }>();
   /** Für Tests: Slot wird zwischen Angebot und Buchung durch Dritte belegt */
   raceConflictOnce = false;
+  /** Für Tests: nächste Stornierung schlägt fehl (Kalender nicht erreichbar) */
+  failNextCancel = false;
 
   async freeBusy(_ctx: CalendarContext, input: { from: string; to: string }): Promise<BusyInterval[]> {
     const events = [...this.events.values()].filter((e) => !e.cancelled).map((e) => ({ start: e.start, end: e.end }));
@@ -35,6 +37,10 @@ export class SandboxCalendar implements CalendarProvider {
   }
 
   async cancelEvent(_ctx: CalendarContext, input: { externalEventId: string }) {
+    if (this.failNextCancel) {
+      this.failNextCancel = false;
+      throw new Error('Testkalender: Stornierung nicht möglich (simulierte Störung)');
+    }
     const e = this.events.get(input.externalEventId);
     if (e) e.cancelled = true;
   }

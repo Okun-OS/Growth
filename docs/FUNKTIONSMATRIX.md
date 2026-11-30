@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 344 · 🟡 teilweise: 119 · 🧪 Testadapter: 21 · ⬜ offen: 46 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 347 · 🟡 teilweise: 116 · 🧪 Testadapter: 21 · ⬜ offen: 46 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -23,7 +23,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ✅ umgesetzt: 6 · 🟡 teilweise: 6 |
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 32 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 |
-| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 30 · 🟡 teilweise: 6 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
+| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 33 · 🟡 teilweise: 3 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
 | Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 34 · 🟡 teilweise: 5 · ⛔ blockiert: 1 |
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · ⛔ blockiert: 4 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 9 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
@@ -423,8 +423,8 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | WA22 | Kalender verbinden | 81 | Kalender verbinden | 🧪 Testadapter | calendarFor, Testkalender | setter.test.ts | Live-Adapter Google/Microsoft/Cal.com folgen (OAuth-Apps fehlen) |
 | WA23 | Buchungsregeln | 81 | Buchungsregeln | ✅ umgesetzt | computeFreeSlots (Dauer, Puffer, Vorlauf, Zeiten, Qualifizierungspflicht) | shared setter.test.ts |  |
 | WA24 | Termin anbieten & buchen | 81 | Termin anbieten & buchen | 🧪 Testadapter | Nur geprüfte Slots, erneute Prüfung vor Buchung, Alternativen bei Konflikt | setter.test.ts (Kalenderkonflikt) | Mit Testkalender getestet |
-| WA25 | Erinnerungen & Umbuchung | 81 | Erinnerungen & Umbuchung | 🟡 teilweise | Bestätigung, Erinnerung (Vorlage) | — | Absage/Umbuchung im Chat und No-show-Markierung folgen |
-| WA26 | Leadstatus & CRM | 81 | Leadstatus & CRM | 🟡 teilweise | Score/Status/Termin am Lead, crm.syncLead nach Qualifizierung/Buchung | setter.test.ts (CRM-Retry ohne Dublette) | Automatische Gesprächszusammenfassung bei Übergabe folgt |
+| WA25 | Erinnerungen & Umbuchung | 81 | Erinnerungen & Umbuchung | ✅ umgesetzt | Terminbestätigung, Erinnerung per Vorlage; Absage und Umbuchung im Chat bei bestätigtem Termin: Kalenderstornierung vor Bestätigung, Umbuchung mit Alternativen (alter Termin bleibt bis zur neuen Buchung), Erinnerungen werden gestoppt, CRM/Webhooks informiert; ohne Kalender oder bei Fehlern Übergabe; No-show im Lead Center | setter.test.ts | Erkennung der Absage-/Umbuchungswünsche regelbasiert (OFFENE_PUNKTE) |
+| WA26 | Leadstatus & CRM | 81 | Leadstatus & CRM | ✅ umgesetzt | Antworten, Score, Termin und Status strukturiert am Lead; bei Übergabe strukturierte Zusammenfassung (erfasste Angaben, offene Kriterien, Qualifizierung, Termin, letzte Nachrichten) im Chat und als Lead-Notiz | setter.test.ts | Zusammenfassung deterministisch aus Gesprächsdaten, keine KI-Interpretation |
 | WA27 | Konversationsliste | 82 | Konversationsliste | ✅ umgesetzt | listSetterConversations (Suche, Filter, Seiten) | setter-api.test.ts |  |
 | WA28 | Chat & Lead-Details | 82 | Chat & Lead-Details | ✅ umgesetzt | conversationDetail, ChatPanel (Zustell-/Lesestatus, Sperrgründe) | setter-api.test.ts |  |
 | WA29 | Manuell übernehmen | 82 | Manuell übernehmen | ✅ umgesetzt | setter.takeOver (atomar), setter.sendManual, setter.assign | setter.test.ts |  |
@@ -432,7 +432,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | WA31 | Simulation | 82 | Simulation | ✅ umgesetzt | setter-sim.ts (Szenarien, isoliert) | setter.test.ts (keine externen Aktionen) |  |
 | WA32 | Training & Versionierung | 82 | Training & Versionierung | ✅ umgesetzt | simulationRate, applyLearning, publish/restoreVersion, Vergleich | — |  |
 | WA33 | Setter-Kennzahlen | 83 | Setter-Kennzahlen | ✅ umgesetzt | setterKpis (Kohorte, Zähler/Nenner, Definitionen) | setter-api.test.ts | Terminquote = bestätigte Setter-Termine / qualifizierte Leads der Kohorte |
-| WA34 | Gesprächs-Funnel | 83 | Gesprächs-Funnel | 🟡 teilweise | setterFunnel (Phase/Status) | — | Visualisierung folgt |
+| WA34 | Gesprächs-Funnel | 83 | Gesprächs-Funnel | ✅ umgesetzt | Phasenverlauf je Gespräch; Funnel mit erreichten Phasen, Verweildauer (Median), Abbrüchen nach beobachtbarem Grund (Opt-out, Übergabe, keine Antwort, geschlossen) und Definitionen | setter.test.ts | „Keine Antwort“ = Zustand, keine Ursache (72 h) |
 | WA35 | Tests & Optimierung | 83 | Tests & Optimierung | ⬜ offen | — | — | Kontrollierte Varianten folgen mit dem Experiment-Modul |
 | WA36 | Proaktive Growth AI | 83 | Proaktive Growth AI | 🟡 teilweise | Growth-AI-Kontext „setter“ (Entwürfe auf Anfrage) | — | Proaktive Schwachstellenanalyse folgt |
 | WA37 | Growth AI Aktionszugriff | 83 | Growth AI Aktionszugriff | ✅ umgesetzt | aiExposed: saveDraft, createTemplate, knowledge.createEntry, simulationStart/Step, pause, assign, applyLearning | — | Kein Zugriff auf Freigabe, Aktivierung, Einreichung, Versand |
