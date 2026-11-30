@@ -3284,6 +3284,12 @@ button.kpi {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.fb-bars--wide .fb-bar {
+  grid-template-columns: minmax(140px, 340px) minmax(0, 1fr) auto;
+}
+.fb-bars--wide .fb-bar__label {
+  white-space: normal;
+}
 .fb-bar__track {
   height: 10px;
   border-radius: 99px;

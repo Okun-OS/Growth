@@ -44,6 +44,19 @@ import {
   ticketUpdateInput,
   updateTicket,
   STAFF_READ_ROLES,
+  adminExport,
+  businessDevelopment,
+  createCustomer,
+  decideSupportWrite,
+  endSupportSession,
+  listSupportSessions,
+  onboardingFunnelReport,
+  ownerInviteStatus,
+  reportCatalog,
+  resendOwnerInvite,
+  startSupportSession,
+  supportAction,
+  supportView,
   type CoreDeps,
   type StaffSession,
 } from '@okun/core';
@@ -132,4 +145,33 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: CoreDeps) 
   app.post('/api/admin/support/tickets', async (req) => createTicket(deps, req.staff, ticketInput.parse(req.body)));
   app.post<{ Params: { id: string } }>('/api/admin/support/tickets/:id', async (req) => updateTicket(deps, req.staff, ticketUpdateInput.parse({ ...(req.body as object), ticketId: req.params.id })));
   app.get('/api/admin/audit', async (req) => adminAudit(deps, req.staff, auditFilter.parse(req.query)));
+
+  // ------------------------------------------------------------ Kontrollierter Support-Zugriff (SA16)
+  app.get('/api/admin/support/sessions', async (req) => listSupportSessions(deps, req.staff, z.object({ tenantId: z.uuid().optional(), scope: z.enum(['open', 'all']).default('all') }).parse(req.query)));
+  app.post('/api/admin/support/sessions', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } }, async (req) => startSupportSession(deps, req.staff, req.body));
+  app.post<{ Params: { id: string } }>('/api/admin/support/sessions/:id/decide', async (req) => decideSupportWrite(deps, req.staff, { ...(req.body as object), sessionId: req.params.id }));
+  app.post<{ Params: { id: string } }>('/api/admin/support/sessions/:id/end', async (req) => endSupportSession(deps, req.staff, z.uuid().parse(req.params.id)));
+  app.get<{ Params: { id: string; section: string } }>('/api/admin/support/sessions/:id/view/:section', async (req) => supportView(deps, req.staff, z.uuid().parse(req.params.id), req.params.section));
+  app.post<{ Params: { id: string } }>('/api/admin/support/sessions/:id/action', async (req) => supportAction(deps, req.staff, { ...(req.body as object), sessionId: req.params.id }));
+
+  // ------------------------------------------------------------ Kunden anlegen (SA10)
+  app.post('/api/admin/tenants', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } }, async (req) => createCustomer(deps, req.staff, req.body));
+  app.get<{ Params: { id: string } }>('/api/admin/tenants/:id/owner-invite', async (req) => {
+    requireStaffRole(req.staff, STAFF_READ_ROLES);
+    return ownerInviteStatus(deps, z.uuid().parse(req.params.id));
+  });
+  app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/resend-invite', async (req) => resendOwnerInvite(deps, req.staff, z.uuid().parse(req.params.id)));
+
+  // ------------------------------------------------------------ Berichte und Exporte (SA06, SA33–SA35)
+  app.get('/api/admin/reports/catalog', async (req) => reportCatalog(req.staff));
+  app.get('/api/admin/reports/business', async (req) => businessDevelopment(deps, req.staff, z.object({ months: z.coerce.number().int().min(3).max(24).default(12) }).parse(req.query).months));
+  app.get('/api/admin/reports/funnel', async (req) => onboardingFunnelReport(deps, req.staff, z.object({ days: z.coerce.number().int().default(30) }).parse(req.query).days));
+  app.get('/api/admin/reports/export', { config: { rateLimit: { max: 30, timeWindow: '10 minutes' } } }, async (req, reply) => {
+    const out = await adminExport(deps, req.staff, req.query);
+    reply.header('Content-Type', 'text/csv; charset=utf-8');
+    reply.header('Content-Disposition', `attachment; filename="${out.filename}"`);
+    reply.header('Cache-Control', 'no-store');
+    reply.header('X-OKUN-Data-As-Of', out.asOf);
+    return reply.send(out.csv);
+  });
 }

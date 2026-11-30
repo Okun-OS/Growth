@@ -11,6 +11,7 @@ import type {
   AutomationMode,
   LeadSource,
   QualificationStatus,
+  ConnectionStatus,
 } from './domain.js';
 
 export const CAMPAIGN_STATUS_LABEL: Record<CampaignStatus, string> = {
@@ -119,3 +120,9 @@ export const LEAD_SOURCE_LABEL: Record<LeadSource, string> = {
   import: 'Import',
   whatsapp: 'WhatsApp',
 };
+
+export const CONNECTION_STATUS_LABEL: Record<ConnectionStatus, string> = { pending: 'Ausstehend', connected: 'Verbunden', error: 'Fehler', expired: 'Autorisierung abgelaufen', disconnected: 'Getrennt' };
+
+export const CRM_SYNC_STATUS_LABEL: Record<'not_connected' | 'pending' | 'synced' | 'error' | 'conflict', string> = { not_connected: 'Kein CRM verbunden', pending: 'Ausstehend', synced: 'Synchronisiert', error: 'Fehler', conflict: 'Konflikt' };
+
+export const TENANT_STATUS_LABEL: Record<'pending' | 'active' | 'suspended' | 'cancelled', string> = { pending: 'Ausstehend', active: 'Aktiv', suspended: 'Gesperrt', cancelled: 'Gekündigt' };

@@ -41,6 +41,9 @@ const AdminSystemPage = lazy(() => adminPages().then((m) => ({ default: m.AdminS
 const AdminFlagsPage = lazy(() => adminPages().then((m) => ({ default: m.AdminFlagsPage })));
 const AdminSupportPage = lazy(() => adminPages().then((m) => ({ default: m.AdminSupportPage })));
 const AdminAuditPage = lazy(() => adminPages().then((m) => ({ default: m.AdminAuditPage })));
+const adminSupport = () => import('../pages/admin/AdminSupportPages');
+const AdminReportsPage = lazy(() => adminSupport().then((m) => ({ default: m.AdminReportsPage })));
+const AdminSupportSessionPage = lazy(() => adminSupport().then((m) => ({ default: m.AdminSupportSessionPage })));
 const CampaignWorkspacePage = lazy(() => import('../pages/campaigns/CampaignWorkspacePage'));
 const LeadsPage = lazy(() => import('../pages/leads/LeadsPage'));
 const SetterPage = lazy(() => import('../pages/leads/setter/SetterPage'));
@@ -150,6 +153,8 @@ const router = createBrowserRouter([
           { path: 'flags', element: <AdminFlagsPage /> },
           { path: 'support', element: <AdminSupportPage /> },
           { path: 'audit', element: <AdminAuditPage /> },
+          { path: 'reports', element: <AdminReportsPage /> },
+          { path: 'support/sessions/:id', element: <AdminSupportSessionPage /> },
         ],
       },
       {

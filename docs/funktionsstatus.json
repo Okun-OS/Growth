@@ -1284,10 +1284,10 @@
     },
     "SA06": {
       "module": "Reports",
-      "status": "offen",
-      "impl": "",
-      "tests": "",
-      "note": "Exporte folgen (SA35)"
+      "status": "umgesetzt",
+      "impl": "Berichte & Exporte (/admin/reports): Berichtskatalog nach Rolle, Zeitraumfilter, Währung (EUR netto, KI-Kosten USD) und Datenstand sichtbar",
+      "tests": "admin-support.test.ts",
+      "note": ""
     },
     "SA07-SA08": {
       "module": "Übersicht",
@@ -1298,10 +1298,10 @@
     },
     "SA10": {
       "module": "Kunden anlegen",
-      "status": "offen",
-      "impl": "",
-      "tests": "",
-      "note": "Kunden registrieren sich selbst; Anlage durch OKUN mit Einladung folgt"
+      "status": "umgesetzt",
+      "impl": "createCustomer/resendOwnerInvite (nur Geschäftsführung): Workspace mit Standardwerten und Inhaber-Einladung per E-Mail; kein Vertrag, keine Kosten, keine Werbeschaltung; Einladung erneut senden im Kundendetail",
+      "tests": "admin-support.test.ts",
+      "note": "Tarif, Profil und Freigaben erledigt der Kunde selbst"
     },
     "SA12": {
       "module": "Tarife und Verträge",
@@ -1333,10 +1333,10 @@
     },
     "SA16": {
       "module": "Support-Zugriff",
-      "status": "offen",
-      "impl": "Tabelle support_access_sessions vorbereitet",
-      "tests": "",
-      "note": "Befristete, begründete Lesesitzung folgt"
+      "status": "umgesetzt",
+      "impl": "support_access_sessions: befristet (15–240 Min.), begründet, standardmäßig lesend; Schreibzugriff erst nach Freigabe durch eine zweite Person (Geschäftsführung) und nur für SUPPORT_ACTIONS über das Aktionsregister; jede Ansicht und Aktion im Audit-Log; Kunde wird benachrichtigt; Personendaten maskiert",
+      "tests": "admin-support.test.ts",
+      "note": "Keine Passwortübernahme oder Anmeldung als Kunde; erlaubte Supportaktionen siehe OFFENE_PUNKTE"
     },
     "SA17": {
       "module": "Umsatzübersicht",
@@ -1401,12 +1401,33 @@
       "tests": "publishing.test.ts",
       "note": "Keine echten Ausgaben/Nachrichten durch Simulation"
     },
-    "SA32-SA35": {
-      "module": "Changelog, Geschäftsentwicklung, Reports",
+    "SA32": {
+      "module": "Changelogs und Schnellaktionen",
       "status": "offen",
       "impl": "",
       "tests": "",
-      "note": "Onboarding-Funnel vorhanden; Kohorten/Exporte folgen"
+      "note": "Versions-/Änderungsprotokoll hängt an Release-Prozess und Hosting (SA30); Schnellaktionen folgen"
+    },
+    "SA33": {
+      "module": "Geschäftsentwicklung",
+      "status": "umgesetzt",
+      "impl": "businessDevelopment: aktive Kunden, Neukunden, Abgänge, Abo-MRR (nur aktive Growth-Subscription-Verträge) und Performance-Umsatz (Rechnungen nach Leistungsmonat) getrennt, Gutschriften separat, Kohorten nach Anlagemonat; Definitionen und Datenstand in der Ansicht",
+      "tests": "admin-support.test.ts",
+      "note": "Kein MRR aus Lead-Erlösen"
+    },
+    "SA34": {
+      "module": "Onboarding-Funnel",
+      "status": "umgesetzt",
+      "impl": "onboardingFunnelReport: Registrierung, Workspace, Tarif, Profil, Integration, Kampagnenentwurf, bestätigte Veröffentlichung; Kohorte, Zeitfenster (7/30/90 Tage) und Schrittdefinition sichtbar",
+      "tests": "admin-support.test.ts",
+      "note": "Testverbindungen zählen nicht als Veröffentlichung"
+    },
+    "SA35": {
+      "module": "Reports und Exporte",
+      "status": "umgesetzt",
+      "impl": "adminExport (CSV): Kunden & Nutzung, Umsatz, KI-Kosten, Leadqualität (nur Anzahlen), Systembetrieb; rollengebunden, ohne Lead-Personendaten, jeder Export mit Bericht/Zeitraum/Zeilenzahl im Audit-Log",
+      "tests": "admin-support.test.ts",
+      "note": ""
     },
     "SA36": {
       "module": "Interner Growth AI Assistant",

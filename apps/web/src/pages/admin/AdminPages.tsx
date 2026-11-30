@@ -11,12 +11,13 @@ import { formatDateTimeDe } from '@okun/shared';
 import { apiGet, apiPost, errorMessage } from '../../app/api';
 import { Badge, Button, EmptyState, ErrorState, Field, Input, Modal, Notice, Select, Skeleton, Textarea, useToast } from '../../components/ui';
 import { eur, hasRole, usd, useStaff } from './AdminApp';
+import { CreateCustomerButton, SupportSessionsPanel, TenantSupportCard } from './AdminSupportPages';
 
-function useAdmin<T>(key: unknown[], path: string, params?: Record<string, string | number | undefined>) {
+export function useAdmin<T>(key: unknown[], path: string, params?: Record<string, string | number | undefined>) {
   return useQuery({ queryKey: ['admin', ...key], queryFn: () => apiGet<T>(path, params) });
 }
 
-function useAdminPost<TBody>(path: string | ((b: TBody) => string), invalidate: unknown[][], success: string) {
+export function useAdminPost<TBody>(path: string | ((b: TBody) => string), invalidate: unknown[][], success: string) {
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation({
@@ -29,7 +30,7 @@ function useAdminPost<TBody>(path: string | ((b: TBody) => string), invalidate: 
   });
 }
 
-function PageHead({ icon, title, subtitle, actions }: { icon: React.ReactNode; title: string; subtitle: string; actions?: React.ReactNode }) {
+export function PageHead({ icon, title, subtitle, actions }: { icon: React.ReactNode; title: string; subtitle: string; actions?: React.ReactNode }) {
   return (
     <header className="admin-head">
       <span className="icon-tile" aria-hidden>
@@ -310,7 +311,7 @@ export function AdminTenantsPage() {
     });
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <PageHead icon={<Building2 size={28} />} title="Kundenunternehmen" subtitle="Suchen, filtern, Details – Kundenkontext immer eindeutig sichtbar." />
+      <PageHead icon={<Building2 size={28} />} title="Kundenunternehmen" subtitle="Suchen, filtern, Details – Kundenkontext immer eindeutig sichtbar." actions={<CreateCustomerButton />} />
       <form
         className="toolbar"
         onSubmit={(e) => {
@@ -460,6 +461,7 @@ export function AdminTenantDetailPage() {
           </div>
         }
       />
+      <TenantSupportCard tenantId={d.tenant.id} tickets={d.tickets.map((t) => ({ id: t.id, subject: t.subject }))} />
       <div className="admin-grid">
         <section className="card">
           <h2 className="card__title">Vertrag & Tarif</h2>
@@ -1133,6 +1135,7 @@ export function AdminSupportPage() {
   return (
     <div className="stack" style={{ gap: 16 }}>
       <PageHead icon={<LifeBuoy size={28} />} title="Supportfälle" subtitle="Tickets mit Zuständigkeit, Priorität und Verlauf. Zugriff auf Kundendaten nur soweit erforderlich." />
+      <SupportSessionsPanel />
       <div className="segmented segmented--sm" role="group" aria-label="Filter">
         <button type="button" className="segmented__item" aria-pressed={state === 'open'} onClick={() => setState('open')}>
           Offen

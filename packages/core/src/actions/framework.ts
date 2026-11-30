@@ -30,7 +30,15 @@ export interface Actor {
   apiKeyId?: string | null;
   /** Testschlüssel: erzeugt und sieht nur Testleads */
   apiTest?: boolean;
+  /** Nur OKUN-Support (type „staff“): freigegebene Schreibsitzung (SA16) */
+  supportSessionId?: string | null;
 }
+
+/**
+ * Unterstützende Aktionen, die der OKUN-Support mit freigegebenem Schreibzugriff ausführen darf (SA16).
+ * Keine Kosten, keine Veröffentlichung, keine Vertrags-, Zahlungs- oder Rechteänderung.
+ */
+export const SUPPORT_ACTIONS: ReadonlySet<string> = new Set(['integration.test', 'crm.retryFailed', 'campaign.syncStatus', 'setter.pause']);
 
 export interface ActionContext {
   deps: CoreDeps;
@@ -151,7 +159,11 @@ function assertPermitted(def: AnyAction, actor: Actor): void {
     return;
   }
   if (actor.type === 'staff') {
-    throw forbidden('Supportzugriffe nutzen den gesonderten, protokollierten Supportweg.');
+    // Nur im freigegebenen Supportweg und nur für ausgewählte, kostenfreie Aktionen
+    if (!actor.supportSessionId || !actor.staffId || !SUPPORT_ACTIONS.has(def.name) || def.effect === 'cost') {
+      throw forbidden('Supportzugriffe nutzen den gesonderten, protokollierten Supportweg.');
+    }
+    return;
   }
   if (!actor.role || !actor.userId) throw new AppError('unauthenticated', 'Bitte melde dich an.');
   if (!roleHas(actor.role, def.permission)) {
@@ -249,11 +261,11 @@ export async function runAction<O = unknown>(deps: CoreDeps, registry: ActionReg
       await writeAudit(tx, {
         tenantId: req.tenantId,
         actorType: req.actor.type,
-        actorId: req.actor.userId,
+        actorId: req.actor.type === 'staff' ? (req.actor.staffId ?? null) : req.actor.userId,
         action: def.name,
         targetType: outcome.object?.type ?? null,
         targetId: outcome.object?.id ?? null,
-        changes: { input, summary: outcome.summary, aiConversationId: req.aiConversationId ?? null },
+        changes: { input, summary: outcome.summary, aiConversationId: req.aiConversationId ?? null, ...(req.actor.supportSessionId ? { supportSessionId: req.actor.supportSessionId } : {}) },
         requestId,
       });
       return { executionId, action: def.name, title: def.title, replayed: false, ...outcome };

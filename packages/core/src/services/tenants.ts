@@ -44,15 +44,8 @@ export function slugify(input: string): string {
   );
 }
 
-export async function createTenant(deps: CoreDeps, userId: string, input: { name: string; timezone?: string }): Promise<{ tenantId: string }> {
-  const name = input.name.trim();
-  if (name.length < 2 || name.length > 120) throw invalid('Bitte gib einen Unternehmensnamen mit 2–120 Zeichen an.');
-  const [user] = await deps.db.system.select().from(users).where(eq(users.id, userId));
-  if (!user) throw new AppError('unauthenticated', 'Bitte melde dich an.');
-  if (!user.emailVerifiedAt) throw new AppError('precondition_failed', 'Bitte bestätige zuerst deine E-Mail-Adresse.');
-
-  // Eindeutigen Slug über die Systemrolle ermitteln (Slugs sind global eindeutig)
-  // Slug ist Teil öffentlicher Seiten-URLs (/p/<slug>/<seite>) – reservierte Pfade und sehr kurze Slugs vermeiden
+/** Eindeutigen Slug über die Systemrolle ermitteln (Slugs sind global eindeutig und Teil öffentlicher Seiten-URLs /p/<slug>/<seite>). */
+export async function uniqueTenantSlug(deps: CoreDeps, name: string): Promise<string> {
   let base = slugify(name);
   if (RESERVED_PAGE_SLUGS.has(base) || base.length < 3) base = `${base}-unternehmen`.slice(0, 48);
   let slug = base;
@@ -61,6 +54,17 @@ export async function createTenant(deps: CoreDeps, userId: string, input: { name
     if (!hit) break;
     slug = `${base}-${i}`;
   }
+  return slug;
+}
+
+export async function createTenant(deps: CoreDeps, userId: string, input: { name: string; timezone?: string }): Promise<{ tenantId: string }> {
+  const name = input.name.trim();
+  if (name.length < 2 || name.length > 120) throw invalid('Bitte gib einen Unternehmensnamen mit 2–120 Zeichen an.');
+  const [user] = await deps.db.system.select().from(users).where(eq(users.id, userId));
+  if (!user) throw new AppError('unauthenticated', 'Bitte melde dich an.');
+  if (!user.emailVerifiedAt) throw new AppError('precondition_failed', 'Bitte bestätige zuerst deine E-Mail-Adresse.');
+
+  const slug = await uniqueTenantSlug(deps, name);
 
   const tenantId = randomUUID();
   await withTenant(deps.db.app, { tenantId, userId }, async (tx) => {
@@ -72,9 +76,10 @@ export async function createTenant(deps: CoreDeps, userId: string, input: { name
   return { tenantId };
 }
 
-async function seedTenantDefaults(tx: Tx, tenantId: string, name: string, userId: string) {
-  // Den bei der Registrierung eingegebenen Namen hat der Nutzer selbst angegeben – gilt als bestätigt
-  await tx.insert(companyProfiles).values({ tenantId, legalName: name, confirmedFields: ['legalName'], updatedBy: userId });
+export async function seedTenantDefaults(tx: Tx, tenantId: string, name: string, userId: string | null) {
+  // Den bei der Registrierung eingegebenen Namen hat der Nutzer selbst angegeben – gilt als bestätigt.
+  // Von OKUN angelegte Unternehmen (SA10): Name ist ein Vorschlag, den der Kunde bestätigt.
+  await tx.insert(companyProfiles).values({ tenantId, legalName: name, confirmedFields: userId ? ['legalName'] : [], updatedBy: userId });
   await tx.insert(brandProfiles).values({ tenantId });
   await tx.insert(billingSettings).values({ tenantId });
   await tx.insert(onboardingProgress).values({ tenantId });

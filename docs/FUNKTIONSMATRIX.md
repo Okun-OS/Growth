@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 336 · 🟡 teilweise: 120 · 🧪 Testadapter: 21 · ⬜ offen: 53 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 342 · 🟡 teilweise: 120 · 🧪 Testadapter: 21 · ⬜ offen: 47 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -28,7 +28,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · ⛔ blockiert: 4 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 9 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 22 · ⛔ blockiert: 3 · 🟡 teilweise: 8 · 🧪 Testadapter: 4 · ⬜ offen: 3 |
-| Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 22 · 🟡 teilweise: 7 · ⬜ offen: 11 |
+| Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 28 · 🟡 teilweise: 7 · ⬜ offen: 5 |
 | KI-Modelle & API (S. 117–120) | 5 | 🟡 teilweise: 3 · ⛔ blockiert: 1 · ⬜ offen: 1 |
 | Externe APIs (S. 121–125) | 22 | ⬜ offen: 16 · 🧪 Testadapter: 2 · 🟡 teilweise: 1 · ✅ umgesetzt: 1 · 📄 dokumentiert: 2 |
 
@@ -601,17 +601,17 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | SA03 | Umsätze | 109 | Superadmin | 🟡 teilweise | Abrechnung/System-Bereiche | admin.test.ts | Umsätze aus Rechnungen (Sandbox-Belege bis Stripe live), Systemstatus mit echten Prüfungen |
 | SA04 | System | 109 | Superadmin | 🟡 teilweise | Abrechnung/System-Bereiche | admin.test.ts | Umsätze aus Rechnungen (Sandbox-Belege bis Stripe live), Systemstatus mit echten Prüfungen |
 | SA05 | KI & Kosten | 109 | KI & Kosten | ✅ umgesetzt | apps/web/src/pages/admin/AdminPages.tsx (AdminAiPage), adminAiCosts | admin.test.ts | Kosten aus tatsächlichem Verbrauch; unbekannte Kosten gekennzeichnet |
-| SA06 | Reports | 109 | Reports | ⬜ offen |  |  | Exporte folgen (SA35) |
+| SA06 | Reports | 109 | Reports | ✅ umgesetzt | Berichte & Exporte (/admin/reports): Berichtskatalog nach Rolle, Zeitraumfilter, Währung (EUR netto, KI-Kosten USD) und Datenstand sichtbar | admin-support.test.ts |  |
 | SA07 | Kennzahlen und Diagramme | 109 | Übersicht | ✅ umgesetzt | adminOverview (Kennzahlen, Hinweise, Aktivitäten) | admin.test.ts | Definitionen sichtbar, keine erfundenen Daten; Hinweise verlinken auf den Vorgang |
 | SA08 | Aufgaben & Alerts | 109 | Übersicht | ✅ umgesetzt | adminOverview (Kennzahlen, Hinweise, Aktivitäten) | admin.test.ts | Definitionen sichtbar, keine erfundenen Daten; Hinweise verlinken auf den Vorgang |
 | SA09 | Kunden suchen und filtern | 110 | Kunden | ✅ umgesetzt | adminTenants/adminTenantDetail | admin.test.ts | Suche, Filter, Paginierung, Detail mit Vertrag, Nutzern, Abrechnung, Integrationen, Supportfällen |
-| SA10 | Kunden anlegen | 110 | Kunden anlegen | ⬜ offen |  |  | Kunden registrieren sich selbst; Anlage durch OKUN mit Einladung folgt |
+| SA10 | Kunden anlegen | 110 | Kunden anlegen | ✅ umgesetzt | createCustomer/resendOwnerInvite (nur Geschäftsführung): Workspace mit Standardwerten und Inhaber-Einladung per E-Mail; kein Vertrag, keine Kosten, keine Werbeschaltung; Einladung erneut senden im Kundendetail | admin-support.test.ts | Tarif, Profil und Freigaben erledigt der Kunde selbst |
 | SA11 | Kundendetail | 110 | Kunden | ✅ umgesetzt | adminTenants/adminTenantDetail | admin.test.ts | Suche, Filter, Paginierung, Detail mit Vertrag, Nutzern, Abrechnung, Integrationen, Supportfällen |
 | SA12 | Tarife und Verträge | 110 | Tarife und Verträge | 🟡 teilweise | Vertragshistorie im Kundendetail | core-chain.test.ts | Änderungen nur mit Zustimmung des Kunden (Kundenseite); DB verhindert Überlappung |
 | SA13 | Onboarding-Status | 110 | Onboarding-Status | 🟡 teilweise | Onboarding-Funnel der Kohorte | admin.test.ts | Je-Kunde-Abbruchstellen folgen |
 | SA14 | Kundenstatus und Sperren | 110 | Kundenstatus und Sperren | ✅ umgesetzt | setTenantStatus; Sperrwirkung in requireTenant, öffentlichen Formularen/Seiten, Worker | admin.test.ts | Anzeigen laufen bewusst weiter (Hinweis) |
 | SA15 | Supportfälle | 110 | Supportfälle | ✅ umgesetzt | createTicket/updateTicket/adminTickets | admin-api.test.ts | Notizen, Status, Priorität, Verlauf |
-| SA16 | Kontrollierter Support-Zugriff | 110 | Support-Zugriff | ⬜ offen | Tabelle support_access_sessions vorbereitet |  | Befristete, begründete Lesesitzung folgt |
+| SA16 | Kontrollierter Support-Zugriff | 110 | Support-Zugriff | ✅ umgesetzt | support_access_sessions: befristet (15–240 Min.), begründet, standardmäßig lesend; Schreibzugriff erst nach Freigabe durch eine zweite Person (Geschäftsführung) und nur für SUPPORT_ACTIONS über das Aktionsregister; jede Ansicht und Aktion im Audit-Log; Kunde wird benachrichtigt; Personendaten maskiert | admin-support.test.ts | Keine Passwortübernahme oder Anmeldung als Kunde; erlaubte Supportaktionen siehe OFFENE_PUNKTE |
 | SA17 | Umsatzübersicht | 111 | Umsatzübersicht | 🟡 teilweise | revenueMtd/revenueByMonth | admin.test.ts | Netto aus Rechnungen; Steuer/Brutto mit Stripe Tax |
 | SA18 | Lead-Abrechnungsregister | 111 | Abrechnungsregister & Reklamationen | ✅ umgesetzt | adminBillingRecords, adminDisputes, adminDecideDispute | admin.test.ts | Entscheidung als neue Buchung, Benachrichtigung des Kunden |
 | SA19 | Lead-Reklamationen | 111 | Abrechnungsregister & Reklamationen | ✅ umgesetzt | adminBillingRecords, adminDisputes, adminDecideDispute | admin.test.ts | Entscheidung als neue Buchung, Benachrichtigung des Kunden |
@@ -627,10 +627,10 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | SA29 | Feature-Management | 112 | Feature-Management | ✅ umgesetzt | adminFlags/setFeatureFlag | admin-api.test.ts | Historie im Audit-Log |
 | SA30 | System-Updates | 112 | System-Updates | ⬜ offen |  |  | Deployment-Prozess hängt an der Hosting-Entscheidung |
 | SA31 | Testumgebungen | 112 | Testumgebungen | ✅ umgesetzt | Testverbindungen/Sandbox-Adapter, SANDBOX_CONNECTIONS | publishing.test.ts | Keine echten Ausgaben/Nachrichten durch Simulation |
-| SA32 | Changelogs und Schnellaktionen | 112 | Changelog, Geschäftsentwicklung, Reports | ⬜ offen |  |  | Onboarding-Funnel vorhanden; Kohorten/Exporte folgen |
-| SA33 | Geschäftsentwicklung | 113 | Changelog, Geschäftsentwicklung, Reports | ⬜ offen |  |  | Onboarding-Funnel vorhanden; Kohorten/Exporte folgen |
-| SA34 | Onboarding-Funnel | 113 | Changelog, Geschäftsentwicklung, Reports | ⬜ offen |  |  | Onboarding-Funnel vorhanden; Kohorten/Exporte folgen |
-| SA35 | Reports und Exporte | 113 | Changelog, Geschäftsentwicklung, Reports | ⬜ offen |  |  | Onboarding-Funnel vorhanden; Kohorten/Exporte folgen |
+| SA32 | Changelogs und Schnellaktionen | 112 | Changelogs und Schnellaktionen | ⬜ offen |  |  | Versions-/Änderungsprotokoll hängt an Release-Prozess und Hosting (SA30); Schnellaktionen folgen |
+| SA33 | Geschäftsentwicklung | 113 | Geschäftsentwicklung | ✅ umgesetzt | businessDevelopment: aktive Kunden, Neukunden, Abgänge, Abo-MRR (nur aktive Growth-Subscription-Verträge) und Performance-Umsatz (Rechnungen nach Leistungsmonat) getrennt, Gutschriften separat, Kohorten nach Anlagemonat; Definitionen und Datenstand in der Ansicht | admin-support.test.ts | Kein MRR aus Lead-Erlösen |
+| SA34 | Onboarding-Funnel | 113 | Onboarding-Funnel | ✅ umgesetzt | onboardingFunnelReport: Registrierung, Workspace, Tarif, Profil, Integration, Kampagnenentwurf, bestätigte Veröffentlichung; Kohorte, Zeitfenster (7/30/90 Tage) und Schrittdefinition sichtbar | admin-support.test.ts | Testverbindungen zählen nicht als Veröffentlichung |
+| SA35 | Reports und Exporte | 113 | Reports und Exporte | ✅ umgesetzt | adminExport (CSV): Kunden & Nutzung, Umsatz, KI-Kosten, Leadqualität (nur Anzahlen), Systembetrieb; rollengebunden, ohne Lead-Personendaten, jeder Export mit Bericht/Zeitraum/Zeilenzahl im Audit-Log | admin-support.test.ts |  |
 | SA36 | Interner Growth AI Assistant | 113 | Interner Growth AI Assistant | ⬜ offen |  |  |  |
 | SA37 | Rollen und Zugriffsrechte | 113 | Rollen & Audit | ✅ umgesetzt | requireStaffRole, Audit-Log mit Hash-Kette, Audit-Ansicht | admin.test.ts, admin-api.test.ts | Rollenmatrix in ROLLENMATRIX.md |
 | SA38 | Audit und Mandantentrennung | 113 | Rollen & Audit | ✅ umgesetzt | requireStaffRole, Audit-Log mit Hash-Kette, Audit-Ansicht | admin.test.ts, admin-api.test.ts | Rollenmatrix in ROLLENMATRIX.md |
