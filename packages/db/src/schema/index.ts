@@ -14,3 +14,4 @@ export * from './integrations.js';
 export * from './automation.js';
 export * from './ai.js';
 export * from './onboarding.js';
+export * from './lifecycle.js';

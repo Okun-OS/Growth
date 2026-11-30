@@ -8,7 +8,7 @@ import { eq } from 'drizzle-orm';
 import { emailOutbox } from '@okun/db';
 import { buildServer } from '../src/server.js';
 import { createUserWithTenant, latestMailLink, testCore, uniqueEmail, TEST_PASSWORD } from '../../../packages/core/test/helpers.js';
-import { registerUser, verifyEmail } from '../../../packages/core/src/index.js';
+import { buildTenantExport, registerUser, verifyEmail } from '../../../packages/core/src/index.js';
 
 const deps = testCore();
 let app: FastifyInstance;
@@ -90,5 +90,30 @@ describe('Datenschutz-API', () => {
     res = await app.inject({ method: 'GET', url: '/api/privacy', headers: { cookie } });
     expect(res.statusCode).toBe(200);
     expect((res.json() as { requests: { kind: string }[] }).requests.map((r) => r.kind).sort()).toEqual(['access', 'erasure']);
+  });
+
+  it('Komplettexport: anfordern, Liste, ZIP-Download mit sicheren Headern; fremder Mandant erhält 404', async () => {
+    const owner = await createUserWithTenant(deps);
+    const cookie = await loginCookie(owner.email);
+    let res = await action(cookie, 'privacy.requestTenantExport', { includeFiles: false });
+    expect(res.statusCode).toBe(200);
+    const exportId = (res.json() as { data: { exportId: string } }).data.exportId;
+    res = await app.inject({ method: 'GET', url: `/api/privacy/exports/${exportId}/download`, headers: { cookie } });
+    expect(res.statusCode).toBe(412);
+    await buildTenantExport(deps, owner.tenantId, exportId);
+    res = await app.inject({ method: 'GET', url: '/api/privacy/exports', headers: { cookie } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual([expect.objectContaining({ id: exportId, status: 'ready', expired: false })]);
+    res = await app.inject({ method: 'GET', url: `/api/privacy/exports/${exportId}/download`, headers: { cookie } });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('application/zip');
+    expect(res.headers['content-disposition']).toMatch(/^attachment; filename="okun-growth-komplettexport-\d{4}-\d{2}-\d{2}\.zip"$/);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.rawPayload.subarray(0, 2).toString()).toBe('PK');
+
+    const stranger = await createUserWithTenant(deps);
+    const strangerCookie = await loginCookie(stranger.email);
+    expect((await app.inject({ method: 'GET', url: `/api/privacy/exports/${exportId}/download`, headers: { cookie: strangerCookie } })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: '/api/privacy/exports', headers: { cookie: strangerCookie } })).json()).toEqual([]);
   });
 });

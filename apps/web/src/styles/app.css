@@ -6313,3 +6313,39 @@ tr.is-changed td {
 .diff-new {
   color: var(--success, #4ade80);
 }
+
+/* Komplettexport (SA39, U39) */
+.export-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.export-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.export-item__main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.export-item__action {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+}
+@media (max-width: 640px) {
+  .export-item__action {
+    justify-items: start;
+  }
+}

@@ -16,6 +16,7 @@
     "@okun/renderer": "workspace:*",
     "@okun/shared": "workspace:*",
     "drizzle-orm": "^0.45.0",
+    "fflate": "0.8.2",
     "libphonenumber-js": "^1.12.0",
     "zod": "^4.1.0"
   },

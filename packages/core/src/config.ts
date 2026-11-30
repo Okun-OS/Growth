@@ -85,6 +85,10 @@ const envSchema = z.object({
   MALWARE_SCANNER: z.enum(['clamav', 'none']).default('none'),
   CLAMAV_HOST: optional,
   CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+  /** Komplettexport (SA39): Höchstmenge an Dateien (MB), die in die ZIP-Datei aufgenommen werden; darüber werden Dateien nur aufgelistet */
+  TENANT_EXPORT_MAX_FILE_MB: z.coerce.number().int().min(0).max(4000).default(500),
+  /** Komplettexport (SA39): Tage, die eine fertige Exportdatei herunterladbar bleibt */
+  TENANT_EXPORT_DOWNLOAD_DAYS: z.coerce.number().int().min(1).max(30).default(7),
 
   SENTRY_DSN: optional,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),

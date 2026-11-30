@@ -71,6 +71,13 @@
       "when": 1796010531748,
       "tag": "0009_creative_editor",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796012506808,
+      "tag": "0010_tenant_export",
+      "breakpoints": true
     }
   ]
 }

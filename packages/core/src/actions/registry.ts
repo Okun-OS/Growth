@@ -28,10 +28,11 @@ import { apiAccessActions } from '../modules/api-access.js';
 import { knowledgeImportActions } from '../modules/knowledge-import.js';
 import { aiProfileActions } from '../modules/ai-profiles.js';
 import { privacyActions } from '../modules/privacy.js';
+import { tenantExportActions } from '../modules/tenant-export.js';
 import { integrationCenterActions } from '../modules/integration-center.js';
 
 export function buildRegistry(): ActionRegistry {
   const registry = new ActionRegistry();
-  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...pageActions, ...knowledgeActions, ...setterActions, ...setterSimActions, ...optimizationActions, ...leadCenterActions, ...apiAccessActions, ...knowledgeImportActions, ...aiProfileActions, ...integrationCenterActions, ...privacyActions, ...extraActions());
+  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...pageActions, ...knowledgeActions, ...setterActions, ...setterSimActions, ...optimizationActions, ...leadCenterActions, ...apiAccessActions, ...knowledgeImportActions, ...aiProfileActions, ...integrationCenterActions, ...privacyActions, ...tenantExportActions, ...extraActions());
   return registry;
 }

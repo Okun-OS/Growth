@@ -7,7 +7,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { assets, withTenant, type Tx } from '@okun/db';
-import { AppError, exportContactData, privacyOverview, privacySettingsInput, retentionPreview, runAction, storeLeadAttachment, type CoreDeps } from '@okun/core';
+import { AppError, downloadTenantExport, exportContactData, listTenantExports, privacyOverview, privacySettingsInput, retentionPreview, runAction, storeLeadAttachment, type CoreDeps } from '@okun/core';
 import { roleHas, type Permission } from '@okun/shared';
 import { requireTenant, type TenantAuth } from '../server.js';
 
@@ -36,6 +36,21 @@ export async function registerPrivacyRoutes(app: FastifyInstance, deps: CoreDeps
       .header('content-disposition', `attachment; filename="okun-datenauskunft-${new Date().toISOString().slice(0, 10)}-${out.requestId.slice(0, 8)}.json"`)
       .header('cache-control', 'no-store')
       .send(JSON.stringify(out.data, null, 2));
+  });
+
+  /** Komplettexport der Unternehmensdaten (SA39, U39): Liste der Aufträge und befristeter, protokollierter Download. */
+  app.get('/api/privacy/exports', async (req) => scoped(deps, req, 'privacy:manage', (tx) => listTenantExports(tx)));
+
+  app.get('/api/privacy/exports/:id/download', { config: { rateLimit: { max: 10, timeWindow: '5 minutes' } } }, async (req, reply) => {
+    const { id } = idParam.parse(req.params);
+    const auth = requireTenant(req);
+    if (!roleHas(auth.role, 'privacy:manage')) throw new AppError('forbidden', 'Dafür fehlen dir die Berechtigungen.');
+    const out = await downloadTenantExport(deps, { tenantId: auth.tenantId, userId: auth.userId }, id);
+    return reply
+      .header('content-type', 'application/zip')
+      .header('content-disposition', `attachment; filename="okun-growth-komplettexport-${out.createdAt.toISOString().slice(0, 10)}.zip"`)
+      .header('cache-control', 'no-store')
+      .send(out.buffer);
   });
 
   /** Lead-Anhang hochladen und anhängen (LC28): Typ- und Schadsoftwareprüfung, dann Aktion lead.attachFile. */

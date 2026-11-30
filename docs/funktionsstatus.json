@@ -1446,9 +1446,9 @@
     "SA39": {
       "module": "Datenschutz & Lebenszyklus",
       "status": "teilweise",
-      "impl": "modules/privacy.ts: Datenauskunft je Kontakt (JSON), zulässige Löschung per Anonymisierung (Abrechnungsnachweis ohne Personenbezug bleibt), vom Kunden festgelegte Aufbewahrungsfristen mit Vorschau und täglichem Lauf, Register der Anfragen, endgültige Dateilöschung im Bereinigungsjob, Protokolle ohne Kontaktdaten (personalData im Aktionsregister)",
-      "tests": "privacy.test.ts, privacy-api.test.ts, e2e/leads.spec.ts",
-      "note": "Backups/Wiederherstellung hängen an der Hosting-Entscheidung; Komplettexport und Löschung eines Kundenkontos folgen"
+      "impl": "modules/privacy.ts: Datenauskunft je Kontakt (JSON), zulässige Löschung per Anonymisierung (Abrechnungsnachweis ohne Personenbezug bleibt), vom Kunden festgelegte Aufbewahrungsfristen mit Vorschau und täglichem Lauf, Register der Anfragen, endgültige Dateilöschung im Bereinigungsjob, Protokolle ohne Kontaktdaten (personalData im Aktionsregister). modules/tenant-export.ts: Komplettexport aller Mandantendaten als ZIP (JSON je Tabelle, Mitglieder, optional Dateien bis TENANT_EXPORT_MAX_FILE_MB) im Worker mit Mandantenkontext (RLS), Geheimnisse ausgelassen, Download-Fenster TENANT_EXPORT_DOWNLOAD_DAYS mit Audit je Download, automatische Löschung der Exportdatei",
+      "tests": "privacy.test.ts, privacy-api.test.ts, tenant-export.test.ts, e2e/leads.spec.ts",
+      "note": "Backups/Wiederherstellung hängen an der Hosting-Entscheidung; Schließung und Löschung eines ganzen Kundenkontos folgt"
     },
     "SA40": {
       "module": "Notfallmechanismen",
@@ -2041,9 +2041,9 @@
     "U39": {
       "module": "Sicherheit und Datenschutz",
       "status": "teilweise",
-      "impl": "Mandantentrennung (RLS), Rollen, importierte Inhalte als Daten, Zugriffsprotokoll (Audit); Frist für archivierte Importquellen (Rohtexte, Originaldatei) durch den Kunden",
-      "tests": "packages/core/test/knowledge.test.ts, privacy.test.ts",
-      "note": "Export der Unternehmensdaten folgt mit dem Komplettexport (SA39)"
+      "impl": "Mandantentrennung (RLS), Rollen, importierte Inhalte als Daten, Zugriffsprotokoll (Audit); Frist für archivierte Importquellen (Rohtexte, Originaldatei) durch den Kunden; Komplettexport der Unternehmensdaten (Datenschutz & Aufbewahrung, nur Owner/Admin, nicht durch Growth AI)",
+      "tests": "packages/core/test/knowledge.test.ts, privacy.test.ts, tenant-export.test.ts, apps/api/test/privacy-api.test.ts",
+      "note": "Löschung eines ganzen Kundenkontos folgt mit der Kontoschließung (SA39)"
     },
     "U40": {
       "module": "Wissensverarbeitung und Fehler",

@@ -1,6 +1,7 @@
 /**
  * Datenschutz & Aufbewahrung (SA39, LC39, WA39, U39): Fristen legt das Unternehmen als Verantwortlicher fest;
- * ohne Festlegung löscht OKUN nichts automatisch. Register der Datenauskünfte, Löschungen und Fristenläufe.
+ * ohne Festlegung löscht OKUN nichts automatisch. Register der Datenauskünfte, Löschungen und Fristenläufe;
+ * Komplettexport der Unternehmensdaten.
  */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
@@ -11,6 +12,7 @@ import { apiGet, apiPost } from '../../app/api';
 import { useActionMutation } from '../../app/hooks';
 import { useSession } from '../../app/session';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Notice, Skeleton, Toggle } from '../../components/ui';
+import { TenantExportCard } from './TenantExportCard';
 
 interface Settings {
   leadRetentionMonths: number | null;
@@ -204,6 +206,8 @@ export default function PrivacySettings() {
           </div>
         )}
       </Card>
+
+      <TenantExportCard />
 
       <Card>
         <h2 className="card__title">
