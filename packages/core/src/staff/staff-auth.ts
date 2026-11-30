@@ -3,7 +3,7 @@
  * eigenes Cookie), MFA verpflichtend, kurze Sitzungsdauer, protokolliert. Kein Selbstregistrieren –
  * Mitarbeiterkonten werden per CLI (`pnpm staff:create`) angelegt.
  */
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne } from 'drizzle-orm';
 import { staffSessions, staffUsers } from '@okun/db';
 import { STAFF_ROLES, type StaffRole } from '@okun/shared';
 import type { CoreDeps } from '../deps.js';
@@ -99,6 +99,33 @@ export async function staffVerifyMfa(deps: CoreDeps, session: StaffSession, code
     throw new AppError('unauthenticated', 'Der Code ist ungültig.');
   }
   await deps.db.system.update(staffSessions).set({ mfaVerified: true }).where(eq(staffSessions.id, session.sessionId));
+}
+
+/**
+ * Eigenes Passwort ändern (SA37) – z. B. direkt nach der ersten Anmeldung mit dem Startpasswort aus dem Deployment.
+ * Verlangt eine vollständig bestätigte Sitzung (inkl. zweitem Faktor) und das aktuelle Passwort; alle anderen
+ * Sitzungen dieses Kontos werden beendet.
+ */
+export async function staffChangePassword(deps: CoreDeps, session: StaffSession | null, input: { currentPassword: string; newPassword: string }) {
+  const me = requireStaffRole(session, STAFF_READ_ROLES);
+  const [u] = await deps.db.system.select().from(staffUsers).where(eq(staffUsers.id, me.staffId));
+  if (!u || !(await verifyPassword(u.passwordHash, input.currentPassword))) {
+    await writeAudit(deps.db.system, { tenantId: null, actorType: 'staff', actorId: me.staffId, action: 'staff.password_change_failed', targetType: 'staff_user', targetId: me.staffId });
+    throw invalid('Das aktuelle Passwort ist falsch.');
+  }
+  const next = input.newPassword;
+  if (next.length < 14) throw invalid('Mitarbeiter-Passwörter brauchen mindestens 14 Zeichen.');
+  if (next.length > 200) throw invalid('Höchstens 200 Zeichen.');
+  if (next === input.currentPassword) throw invalid('Das neue Passwort muss sich vom bisherigen unterscheiden.');
+  if (next.toLowerCase().includes(u.email.split('@')[0]!.toLowerCase())) throw invalid('Das Passwort darf nicht die E-Mail-Adresse enthalten.');
+  await deps.db.system.update(staffUsers).set({ passwordHash: await hashPassword(next), updatedAt: new Date() }).where(eq(staffUsers.id, u.id));
+  const ended = await deps.db.system
+    .update(staffSessions)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(staffSessions.staffId, u.id), ne(staffSessions.id, me.sessionId), isNull(staffSessions.revokedAt)))
+    .returning({ id: staffSessions.id });
+  await writeAudit(deps.db.system, { tenantId: null, actorType: 'staff', actorId: u.id, action: 'staff.password_changed', targetType: 'staff_user', targetId: u.id, changes: { endedSessions: ended.length } });
+  return { ok: true, endedSessions: ended.length };
 }
 
 /** Least Privilege (SA37): jede Verwaltungsfunktion nennt die zulässigen Rollen. */

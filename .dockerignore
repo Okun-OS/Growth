@@ -1,0 +1,13 @@
+# Nicht ins Image: Abhängigkeiten (werden neu installiert), lokale Daten, Geheimnisse, Testartefakte, Produktunterlagen
+**/node_modules
+.git
+.env
+.env.*
+!.env.example
+var
+apps/web/dist
+test-results
+playwright-report
+OKUN_Growth_Development_Package
+*.log
+.DS_Store

@@ -1,0 +1,195 @@
+# Hosting auf Railway
+
+Stand: 30.11.2026 · Hosting-Entscheidung: **Railway** (API, Web-App und Worker). Diese Anleitung beschreibt zuerst die
+**Testumgebung** (`APP_STAGE=staging`) und danach, was für den **Livebetrieb** zusätzlich nötig ist.
+
+Lokal verifiziert: Das Docker-Image wurde gebaut und gegen eine frische PostgreSQL-16-Datenbank mit Superuser-Zugang
+(wie Railway Postgres) betrieben – Vorbereitung (Rollen, Migrationen, Referenzdaten, erster Superadmin) zweimal
+hintereinander (idempotent), danach Registrierung → Superadmin-Anmeldung mit Zwei-Faktor-Einrichtung → E-Mail-Postausgang
+→ Bestätigung → Workspace → Passwortwechsel im Browser. Railway selbst (Projekt, Domain, Bucket) wurde **nicht** angelegt:
+Dafür braucht es dein Railway-Konto, und es entstehen Kosten.
+
+## Was läuft wo
+
+```
+Railway-Projekt „OKUN Growth“ (Umgebung: staging)
+ ├─ Service „okun-growth“   Dockerfile aus dem Repository, öffentliche Domain
+ │    Pre-Deploy: Rollen + Migrationen + Referenzdaten (+ erster Superadmin)
+ │    Start: node scripts/start.mjs  →  OKUN_PROCESS=all: API (inkl. Web-App) + Worker
+ ├─ Postgres                Railway-Datenbank (DATABASE_URL mit Admin-Rechten)
+ └─ Bucket                  S3-kompatibler, privater Speicher (Creatives, Uploads, Exporte)
+```
+
+- **Ein Image für alles** (`Dockerfile` im Repository-Wurzelverzeichnis, Railway erkennt es automatisch). Die API liefert
+  die gebaute Web-App mit aus – eine Domain, dadurch bleiben Sitzungscookie und CSRF-Prüfung „same-origin“.
+- **`OKUN_PROCESS`** wählt die Prozesse: `api` (API + Web-App), `worker` (Hintergrundjobs) oder `all` (beides in einem
+  Container). Für die Testumgebung genügt ein Service mit `all`.
+- **Datenbankrollen**: Die App arbeitet nie mit dem Superuser. `deploy:prepare` legt aus `DATABASE_URL` die Rollen
+  `okun_app` (ohne BYPASSRLS, für alle Mandantendaten) und `okun_system` (BYPASSRLS, nur Auth, Webhook-Routing,
+  Worker-Fan-out, Superadmin) an; die App leitet ihre Verbindungen daraus ab.
+- Es gibt bewusst **keine `railway.json`**: Railway führt Konfiguration als Code für neue Services nicht mehr ein
+  (Altdienste nur noch bis 01.01.2027). Die wenigen Einstellungen unten setzt du einmalig im Dashboard.
+
+## Testumgebung einrichten (einmalig, ca. 20 Minuten)
+
+1. **Projekt anlegen**: Railway → *New Project* → *Deploy from GitHub repo* → `okun-os/growth`. Branch: der Zweig, den du
+   testen willst (aktuell `claude/gracious-planck-aq3s12`, nach einem Merge `main`). Jeder Push auf diesen Zweig löst ein
+   neues Deployment aus.
+2. **Datenbank**: im Projekt *New* → *Database* → *PostgreSQL*. Der Servicename ist meist `Postgres`.
+3. **Speicher**: *New* → *Bucket*. Notiere den Servicenamen (unten als `Bucket` angenommen).
+4. **Variablen** im App-Service setzen (Tabelle unten). Werte in `${{…}}` sind Railway-Referenzen und werden von Railway
+   eingesetzt – so wie geschrieben eintragen und den Servicenamen ggf. anpassen.
+5. **Einstellungen** im App-Service:
+   - *Deploy → Pre-Deploy Command*: `node --import tsx packages/core/src/cli/deploy.ts`
+     (nicht `pnpm …`: im Laufzeit-Image müsste pnpm sich erst aus dem Internet nachladen)
+   - *Deploy → Healthcheck Path*: `/api/health` (prüft auch die Datenbank)
+   - *Deploy → Restart Policy*: *On Failure*
+   - *Deploy → Serverless/App Sleeping*: **aus** (der Worker führt zeitgesteuerte Jobs aus)
+   - *Settings → Replicas*: **1** (Ratenbegrenzung liegt im Speicher des Prozesses)
+   - *Networking → Generate Domain* (Zielport 8080, das Image lauscht auf `PORT`)
+6. **Deployen** und die Logs prüfen: zuerst `[deploy] …`-Zeilen aus der Vorbereitung, danach
+   `OKUN Growth API (staging) lauscht auf Port 8080` und der Start des Workers. Schlägt die Vorbereitung fehl, startet Railway
+   die neue Version nicht – die Meldung nennt die Ursache (siehe Fehlerbehebung).
+7. **Erste Anmeldung im Superadmin**: `https://<deine-domain>/admin/login` mit `STAFF_BOOTSTRAP_EMAIL` und
+   `STAFF_BOOTSTRAP_PASSWORD`. Die Zwei-Faktor-Anmeldung ist Pflicht und wird direkt eingerichtet (Authenticator-App).
+   Danach unter **Mein Zugang** das Passwort ändern und die Variable `STAFF_BOOTSTRAP_PASSWORD` in Railway **löschen**.
+8. **Testkonten**: Unter `https://<deine-domain>/register` registrieren. E-Mails werden in der Testumgebung nicht
+   versendet: Den Bestätigungslink findest du im Superadmin unter **E-Mail-Postausgang (Test)** (jede Einsicht wird
+   protokolliert). Den Link nur an die jeweilige Person weitergeben.
+
+### Variablen der Testumgebung
+
+| Variable | Wert | Hinweis |
+|---|---|---|
+| `NODE_ENV` | `production` | Gehärteter Betrieb (sichere Cookies, keine Entwicklungsrouten) |
+| `APP_STAGE` | `staging` | Testumgebung: Hinweisleiste, nicht indexierbar, Testadapter erlaubt |
+| `OKUN_PROCESS` | `all` | API, Web-App und Worker in einem Container |
+| `APP_BASE_URL` | `https://${{RAILWAY_PUBLIC_DOMAIN}}` | Nach „Generate Domain“; später die eigene Domain |
+| `API_BASE_URL` | `https://${{RAILWAY_PUBLIC_DOMAIN}}` | Gleiche Domain wie die Web-App |
+| `PAGES_BASE_URL` | `https://${{RAILWAY_PUBLIC_DOMAIN}}/p` | Gehostete Landingpages und Formulare |
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` | Admin-Verbindung für die Vorbereitung |
+| `OKUN_DB_APP_PASSWORD` | Zufallswert (≥ 16 Zeichen) | Passwort der Rolle `okun_app` |
+| `OKUN_DB_SYSTEM_PASSWORD` | anderer Zufallswert (≥ 16 Zeichen) | Passwort der Rolle `okun_system` |
+| `OKUN_ALLOW_PROD_MIGRATION` | `yes` | Bestätigt Migrationen bei `NODE_ENV=production` |
+| `ENCRYPTION_KEYS` | `k1:<32 Byte Base64>` | Verschlüsselt Zugangsdaten von Integrationen. **Sicher aufbewahren** – ohne Schlüssel sind gespeicherte Zugänge unlesbar |
+| `URL_SIGNING_SECRET` | 32 Byte Base64 | Signierte Vorschau- und Asset-Links |
+| `HASH_PEPPER` | 32 Byte Base64 | Für Token- und IP-Hashes; danach **nie ändern** |
+| `AUTH_PROVIDER` | `local` | Testumgebung (im Livebetrieb Supabase Auth) |
+| `EMAIL_TRANSPORT` | `dev_outbox` | E-Mails nur im Superadmin-Postausgang |
+| `PAYMENTS_PROVIDER` | `sandbox` | Keine echten Zahlungen |
+| `STORAGE_DRIVER` | `s3` | Railway Bucket |
+| `S3_ENDPOINT` | `${{Bucket.ENDPOINT}}` | |
+| `S3_BUCKET` | `${{Bucket.BUCKET}}` | |
+| `S3_ACCESS_KEY_ID` | `${{Bucket.ACCESS_KEY_ID}}` | |
+| `S3_SECRET_ACCESS_KEY` | `${{Bucket.SECRET_ACCESS_KEY}}` | |
+| `S3_REGION` | `${{Bucket.REGION}}` | Railway: `auto` |
+| `STAFF_BOOTSTRAP_EMAIL` | interne Adresse | Erster Superadmin (Rolle Geschäftsführung) |
+| `STAFF_BOOTSTRAP_PASSWORD` | Startpasswort (≥ 14 Zeichen) | Nur bis zur ersten Anmeldung, dann löschen |
+| `LOG_LEVEL` | `info` | |
+
+Optional: `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` für echte KI-Antworten. Ohne Schlüssel arbeitet die KI im gekennzeichneten
+Testmodus. Die Kosten gehen auf das jeweilige Anbieterkonto, die Tageslimits je Unternehmen gelten weiter.
+
+**Zufallswerte erzeugen** (lokal, nie in Chats oder Tickets kopieren):
+
+```bash
+openssl rand -base64 32                     # ENCRYPTION_KEYS (mit „k1:“ davor), URL_SIGNING_SECRET, HASH_PEPPER
+openssl rand -base64 24 | tr -d '/+='       # OKUN_DB_APP_PASSWORD, OKUN_DB_SYSTEM_PASSWORD
+```
+
+Railway zeigt Variablen allen Projektmitgliedern. Für Geheimnisse die Option zum Versiegeln („sealed“) nutzen, wo
+verfügbar, und Zugriffe auf das Projekt klein halten.
+
+### Was in der Testumgebung echt ist und was nicht
+
+- **Echt**: Anmeldung, Mandantentrennung (RLS), Kampagnen-, Formular- und Landingpage-Builder, öffentliche Formulare und
+  Seiten unter `/p/…`, Lead Center, Aktionsregister mit Audit, Superadmin, Hintergrundjobs.
+- **Testmodus (gekennzeichnet)**: Zahlungen (Sandbox), Veröffentlichung auf Meta/Google und WhatsApp (Testverbindungen ohne
+  echte Ausgaben oder Nachrichten), KI ohne Schlüssel, E-Mail-Versand (nur Postausgang).
+- Jede Seite zeigt oben die Leiste „Testumgebung – keine echten Zahlungen, Veröffentlichungen oder Nachrichten“.
+  Suchmaschinen erhalten `noindex` (Header und `robots.txt`).
+
+### Sicherheit im gehosteten Betrieb
+
+- **Client-IP**: Ratenbegrenzung und Anmeldeprotokoll nutzen auf Railway den Header `X-Real-IP` des Railway-Proxys. Das
+  wird automatisch erkannt (an `RAILWAY_PROJECT_ID`). Ein vom Client mitgeschicktes `X-Forwarded-For` wird nicht als
+  Client-IP übernommen. Außerhalb von Railway gilt nur der rechte Eintrag aus `X-Forwarded-For` (eine Proxy-Stufe,
+  `TRUST_PROXY_HOPS=1`).
+- **Web-App**: Content-Security-Policy (nur eigene Skripte, kein `eval`, Einbettung nur durch die eigene Domain), HSTS,
+  `X-Frame-Options`. HTTP leitet Railway auf HTTPS um.
+- **Healthcheck** `/api/health` gibt nur Status und Stufe aus, keine Adapter- oder Zugangsdetails.
+- **Entwicklungsrouten** (z. B. die öffentliche Entwicklungs-Outbox `/api/dev/mail`) existieren bei `NODE_ENV=production`
+  nicht. Die Testumgebung startet nur mit `NODE_ENV=production`.
+
+## Lokal nachstellen (optional)
+
+```bash
+docker build -t okun-growth .
+docker run -d --name okun-pg -e POSTGRES_PASSWORD=<admin-pw> -e POSTGRES_DB=railway -p 55432:5432 postgres:16
+# env-Datei mit den Variablen oben (DATABASE_URL=postgresql://postgres:<admin-pw>@localhost:55432/railway,
+# APP_BASE_URL beliebig mit https, STORAGE_DRIVER=local + OKUN_PROCESS=all + STORAGE_LOCAL_DIR=/tmp/okun-storage)
+docker run --rm --network host --env-file staging.env okun-growth node --import tsx packages/core/src/cli/deploy.ts
+docker run -d --network host --env-file staging.env -e PORT=8085 okun-growth
+curl http://localhost:8085/api/health
+```
+
+Hinweis: Lokaler Speicher ist gehostet nur mit `OKUN_PROCESS=all` und einem absoluten Pfad zulässig (Railway-Volume
+unter z. B. `/data/storage`; das Image läuft als Benutzer `node`, auf Railway dafür `RAILWAY_RUN_UID=0` setzen). Empfohlen
+ist der Bucket.
+
+## Updates, Rollback und mehrere Umgebungen (SA30)
+
+- **Update**: Push auf den verbundenen Zweig → Railway baut das Image, führt die Vorbereitung aus (Migrationen) und
+  schaltet erst auf die neue Version um, wenn `/api/health` antwortet. Schlägt die Vorbereitung fehl, läuft die alte
+  Version weiter.
+- **Rollback**: im Railway-Dashboard ein früheres Deployment erneut ausrollen. Migrationen laufen nur vorwärts – sie
+  werden deshalb rückwärtskompatibel geschrieben (erst Spalten ergänzen, später entfernen). Vor riskanten Migrationen
+  eine Sicherung ziehen.
+- **Funktionen schrittweise freigeben**: Feature-Flags und Rollout im Superadmin (SA32) – unabhängig vom Deployment.
+- **Zweite Umgebung**: Railway-Umgebungen (z. B. `staging` und `production`) im selben Projekt, jede mit eigener
+  Datenbank, eigenem Bucket und eigenen Variablen. Nie Datenbank oder Bucket zwischen Umgebungen teilen.
+
+## Livebetrieb (später) – zusätzlich nötig
+
+Der Start mit `APP_STAGE=production` (oder ohne `APP_STAGE` bei `NODE_ENV=production`) wird verweigert, solange
+Entwicklungs-Adapter aktiv sind. Voraussetzungen:
+
+| Bereich | Variable(n) | Stand |
+|---|---|---|
+| Anmeldung | `AUTH_PROVIDER=supabase`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase-Projekt (EU) fehlt |
+| E-Mail | `EMAIL_TRANSPORT=resend`, `RESEND_API_KEY`, `EMAIL_FROM` (verifizierte Domain), `RESEND_WEBHOOK_SECRET` | fehlt |
+| Zahlungen | `PAYMENTS_PROVIDER=stripe`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, Preis-IDs | fehlt |
+| Speicher | `STORAGE_DRIVER=s3` (Bucket) oder `supabase` | Bucket vorhanden, sobald angelegt |
+| Domain | eigene Domain in Railway, danach `APP_BASE_URL`/`API_BASE_URL`/`PAGES_BASE_URL` umstellen | offen |
+| Rechtstexte | AGB, Datenschutzinformationen, Impressum, AVV (O06) | Texte liefert OKUN; bis dahin Entwurfsseiten |
+| Betrieb | Backups und Wiederherstellungstest, Monitoring (`SENTRY_DSN`), Alarmierung | offen |
+| Werbeplattformen | Meta-/Google-App-Freigaben, WhatsApp Business | siehe `ZUGAENGE.md` |
+
+Laut Masterkonzept sind Supabase (Daten/Auth/Storage) und Cloudflare (Domains/Kundendomains) vorgesehen. Railway übernimmt
+das Hosting von API, Web-App und Worker. Ob die Live-Datenbank bei Supabase oder Railway liegt, ist offen
+(`OFFENE_PUNKTE.md`); beides wird unterstützt (explizite `DATABASE_URL_*` bzw. `DATABASE_URL` + Rollen-Passwörter).
+
+Für den Livebetrieb empfohlen: zwei Services aus demselben Image – `web` (`OKUN_PROCESS=api`, Domain, Healthcheck,
+Pre-Deploy-Befehl) und `worker` (`OKUN_PROCESS=worker`, ohne Domain, **ohne** Pre-Deploy) – mit gemeinsamen Variablen
+(*Shared Variables*, `${{shared.NAME}}`). Weiterhin genau eine API-Instanz, solange die Ratenbegrenzung prozesslokal ist.
+
+## Kosten
+
+Railway rechnet nach Verbrauch ab (Plan plus CPU, Arbeitsspeicher, Datenbank-Speicher und ausgehender Datenverkehr).
+Aktuelle Preise stehen auf railway.com/pricing. Bucket-Speicher kostet laut Railway-Doku 0,015 USD je GB und Monat (Stand
+der Recherche). Es gibt keine Kosten, die das System selbst auslöst: Zahlungen, Werbeausgaben und Nachrichten laufen in
+der Testumgebung nur im Testmodus.
+
+## Fehlerbehebung
+
+| Meldung | Ursache und Lösung |
+|---|---|
+| `Die Admin-Verbindung (DATABASE_URL) braucht Superuser-Rechte …` | `DATABASE_URL` zeigt nicht auf die Admin-Verbindung → `${{Postgres.DATABASE_URL}}` verwenden |
+| `OKUN_DB_APP_PASSWORD und OKUN_DB_SYSTEM_PASSWORD setzen …` | Rollen-Passwörter fehlen, sind kürzer als 16 Zeichen oder gleich |
+| `DATABASE_URL_APP fehlt (oder DATABASE_URL und OKUN_DB_APP_PASSWORD setzen)` | Rollen-Passwort fehlt |
+| `Migrationen im gehosteten Betrieb nur mit ausdrücklicher Freigabe …` | `OKUN_ALLOW_PROD_MIGRATION=yes` setzen |
+| `Start der Testumgebung verweigert: …` | Die Meldung listet jede fehlende Einstellung (z. B. HTTPS-Adresse, S3-Zugang) |
+| `APP_STAGE=staging erfordert NODE_ENV=production` | `NODE_ENV=production` setzen |
+| Healthcheck schlägt fehl (503) | Datenbank nicht erreichbar → Postgres-Service und `DATABASE_URL` prüfen |
+| Superadmin-Erstzugang „übersprungen“ | Es gibt bereits Mitarbeitende → mit bestehendem Zugang anmelden; Variable löschen |
+| Registrierung ohne E-Mail | Erwartet: Bestätigungslink im Superadmin unter „E-Mail-Postausgang (Test)“ |

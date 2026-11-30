@@ -38,6 +38,12 @@ Schritt für Schritt, veröffentlichtes OKUN-Formular mit öffentlicher Eintragu
 mit Anhang, Datenauskunft und Löschung, Mandantentrennung im Browser sowie eine Mobilprüfung aller Hauptseiten auf
 horizontalen Überlauf. Fehlerbilder landen unter `var/e2e-results/`.
 
+## Hosting (Railway)
+
+Ein Docker-Image (`Dockerfile`) enthält API, Web-App und Worker; die API liefert die gebaute Web-App mit aus.
+Einrichtung der Testumgebung, Variablen, Vorbereitung vor dem Deployment und Voraussetzungen für den Livebetrieb:
+[`docs/DEPLOY_RAILWAY.md`](docs/DEPLOY_RAILWAY.md).
+
 ## Struktur
 
 ```

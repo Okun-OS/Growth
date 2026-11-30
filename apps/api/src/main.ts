@@ -19,7 +19,8 @@ async function main() {
   };
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
-  await app.listen({ port: config.API_PORT, host: '0.0.0.0' });
+  await app.listen({ port: config.port, host: '0.0.0.0' });
+  app.log.info(`OKUN Growth API (${config.stage}) lauscht auf Port ${config.port}`);
   const sandbox = Object.entries(config.adapterModes).filter(([, m]) => m !== 'live').map(([k]) => k);
   if (sandbox.length) app.log.warn(`Testmodus/nicht konfiguriert: ${sandbox.join(', ')}`);
 }

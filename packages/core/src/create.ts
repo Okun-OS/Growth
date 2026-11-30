@@ -3,7 +3,7 @@
  */
 import path from 'node:path';
 import { createDatabases, type Databases } from '@okun/db';
-import { LocalStorageDriver, ResendTransport, SupabaseAuthClient, SupabaseStorageDriver } from '@okun/integrations';
+import { LocalStorageDriver, ResendTransport, S3StorageDriver, SupabaseAuthClient, SupabaseStorageDriver, type StorageDriver } from '@okun/integrations';
 import type { AppConfig } from './config.js';
 import { Crypto } from './crypto.js';
 import { consoleLogger, type CoreDeps, type Logger } from './deps.js';
@@ -31,10 +31,21 @@ export function createCore(config: AppConfig, opts: CreateCoreOptions = {}): Cor
     auth = new LocalAuthProvider();
   }
 
-  const storage =
-    config.STORAGE_DRIVER === 'supabase' && config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY
-      ? new SupabaseStorageDriver(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY, config.SUPABASE_STORAGE_BUCKET)
-      : new LocalStorageDriver(path.resolve(config.STORAGE_LOCAL_DIR));
+  let storage: StorageDriver;
+  if (config.STORAGE_DRIVER === 's3' && config.S3_BUCKET && config.S3_ACCESS_KEY_ID && config.S3_SECRET_ACCESS_KEY) {
+    storage = new S3StorageDriver({
+      endpoint: config.S3_ENDPOINT,
+      bucket: config.S3_BUCKET,
+      region: config.S3_REGION,
+      accessKeyId: config.S3_ACCESS_KEY_ID,
+      secretAccessKey: config.S3_SECRET_ACCESS_KEY,
+      forcePathStyle: config.S3_FORCE_PATH_STYLE === 'true',
+    });
+  } else if (config.STORAGE_DRIVER === 'supabase' && config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY) {
+    storage = new SupabaseStorageDriver(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY, config.SUPABASE_STORAGE_BUCKET);
+  } else {
+    storage = new LocalStorageDriver(path.resolve(config.STORAGE_LOCAL_DIR));
+  }
 
   const email = config.EMAIL_TRANSPORT === 'resend' && config.RESEND_API_KEY ? new ResendTransport(config.RESEND_API_KEY, config.EMAIL_FROM) : null;
 

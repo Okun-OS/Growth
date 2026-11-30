@@ -13,6 +13,7 @@
     "@fastify/helmet": "^13.0.0",
     "@fastify/multipart": "^9.0.0",
     "@fastify/rate-limit": "^10.3.0",
+    "@fastify/static": "^11.0.0",
     "@okun/core": "workspace:*",
     "@okun/db": "workspace:*",
     "@okun/integrations": "workspace:*",
@@ -22,5 +23,7 @@
     "fastify": "^5.6.0",
     "zod": "^4.1.0"
   },
-  "devDependencies": { "pino-pretty": "^13.0.0" }
+  "devDependencies": {
+    "pino-pretty": "^13.0.0"
+  }
 }

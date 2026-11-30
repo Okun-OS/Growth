@@ -1,6 +1,13 @@
 /**
- * Zentrale, validierte Konfiguration. Produktionsbetrieb verweigert den Start mit
- * Entwicklungs-Adaptern (lokale Auth, Dev-Outbox, lokaler Speicher, Zahlungs-Sandbox).
+ * Zentrale, validierte Konfiguration.
+ *
+ * Betriebsstufen (APP_STAGE):
+ *  - development: lokale Entwicklung (NODE_ENV development/test).
+ *  - staging: gehostete Testumgebung (z. B. Railway) – gehärtet wie Produktion (NODE_ENV=production: sichere Cookies,
+ *    keine Entwicklungsrouten), aber mit klar gekennzeichneten Testadaptern (lokale Anmeldung, E-Mail-Postausgang nur
+ *    für den Superadmin, Zahlungs-Sandbox). Kein echtes Geld, keine echten Veröffentlichungen ohne Live-Zugänge.
+ *  - production: Livebetrieb. Der Start wird mit Entwicklungs-Adaptern verweigert (lokale Auth, Postausgang,
+ *    lokaler Speicher, Zahlungs-Sandbox).
  */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -21,15 +28,24 @@ export function resolveFromRoot(p: string, start = process.cwd()): string {
 
 const optional = z.string().trim().optional().transform((v) => (v && !v.startsWith('<') ? v : undefined));
 
+const DB_APP_MISSING = 'DATABASE_URL_APP fehlt (oder DATABASE_URL und OKUN_DB_APP_PASSWORD setzen)';
+const DB_SYSTEM_MISSING = 'DATABASE_URL_SYSTEM fehlt (oder DATABASE_URL und OKUN_DB_SYSTEM_PASSWORD setzen)';
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   APP_BASE_URL: z.string().url().default('http://localhost:5173'),
   API_BASE_URL: z.string().url().default('http://localhost:4000'),
   API_PORT: z.coerce.number().int().positive().default(4000),
+  /** Von Hostern wie Railway gesetzt; hat Vorrang vor API_PORT */
+  PORT: z.coerce.number().int().positive().optional(),
+  /** Betriebsstufe; ohne Angabe: production bei NODE_ENV=production, sonst development */
+  APP_STAGE: z.enum(['development', 'staging', 'production']).optional(),
+  /** Verzeichnis der gebauten Web-App, die die API ausliefert (gehosteter Betrieb); leer = keine Auslieferung */
+  WEB_DIST_DIR: optional,
   PAGES_BASE_URL: z.string().url().default('http://localhost:4000/p'),
 
-  DATABASE_URL_APP: z.string().min(1),
-  DATABASE_URL_SYSTEM: z.string().min(1),
+  DATABASE_URL_APP: z.string({ error: DB_APP_MISSING }).min(1, DB_APP_MISSING),
+  DATABASE_URL_SYSTEM: z.string({ error: DB_SYSTEM_MISSING }).min(1, DB_SYSTEM_MISSING),
   DATABASE_URL_OWNER: optional,
 
   ENCRYPTION_KEYS: z.string().min(1),
@@ -73,9 +89,16 @@ const envSchema = z.object({
   CLOUDFLARE_API_TOKEN: optional,
   CLOUDFLARE_ZONE_ID: optional,
 
-  STORAGE_DRIVER: z.enum(['local', 'supabase']).default('local'),
+  STORAGE_DRIVER: z.enum(['local', 'supabase', 's3']).default('local'),
   STORAGE_LOCAL_DIR: z.string().default('var/storage'),
   SUPABASE_STORAGE_BUCKET: z.string().default('okun-private'),
+  /** S3-kompatibler Speicher (z. B. Railway Bucket, Cloudflare R2, AWS S3) – privat, Auslieferung nur über die API */
+  S3_ENDPOINT: optional,
+  S3_BUCKET: optional,
+  S3_ACCESS_KEY_ID: optional,
+  S3_SECRET_ACCESS_KEY: optional,
+  S3_REGION: z.string().default('auto'),
+  S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
 
   /** Testverbindungen (Sandbox-Adapter) im Integrationscenter zulassen. In Produktion standardmäßig aus. */
   SANDBOX_CONNECTIONS: z.enum(['enabled', 'disabled']).optional(),
@@ -96,10 +119,24 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   /** Anmelde-, Registrierungs- und Reset-Versuche je IP und Minute. Nur für automatisierte Tests erhöhen; in Produktion höchstens 10. */
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(10),
+  // Client-IP hinter Proxys (Ratenbegrenzung, Anmeldeprotokoll): Anzahl vertrauenswürdiger Proxy-Stufen für
+  // X-Forwarded-For; alternativ ein Header, den ausschließlich der Hoster setzt (Railway: x-real-ip – auf Railway
+  // automatisch, erkennbar an RAILWAY_PROJECT_ID). „none“ schaltet die Header-Auswertung ab.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
+  CLIENT_IP_HEADER: z.string().trim().toLowerCase().regex(/^[a-z0-9-]{1,64}$/).optional(),
 });
 
+export type AppStage = 'development' | 'staging' | 'production';
+
 export type AppConfig = z.infer<typeof envSchema> & {
+  /** Gehärteter Betrieb (NODE_ENV=production): sichere Cookies, keine Entwicklungsrouten – gilt für staging und production */
   isProduction: boolean;
+  /** Betriebsstufe (siehe Dateikopf) */
+  stage: AppStage;
+  /** Port, auf dem die API lauscht (PORT vor API_PORT) */
+  port: number;
+  /** Header mit der Client-IP, den nur der Hoster setzt (z. B. x-real-ip auf Railway); sonst X-Forwarded-For über TRUST_PROXY_HOPS */
+  clientIpHeader: string | undefined;
   /** Testverbindungen erlaubt (klar gekennzeichnet; nie als Produktiverfolg) */
   sandboxConnections: boolean;
   /** Ausgehende Anfragen an private Netze erlaubt (nur Entwicklung/Tests) */
@@ -109,7 +146,30 @@ export type AppConfig = z.infer<typeof envSchema> & {
   adapterModes: Record<string, 'live' | 'sandbox' | 'not_configured'>;
 };
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+/**
+ * Gehostete Datenbank mit nur einer Verbindungs-URL (z. B. Railway Postgres): Anwendungs- und Systemrolle werden aus
+ * DATABASE_URL abgeleitet (gleicher Host/Port/Datenbank, eigene Rollen und Passwörter). Explizit gesetzte URLs gehen vor.
+ */
+export function deriveDatabaseUrls(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const base = env.DATABASE_URL;
+  if (!base) return env;
+  const withRole = (role: string, password: string | undefined) => {
+    if (!password) return undefined;
+    const u = new URL(base);
+    u.username = role;
+    u.password = password;
+    return u.toString();
+  };
+  return {
+    ...env,
+    DATABASE_URL_APP: env.DATABASE_URL_APP || withRole('okun_app', env.OKUN_DB_APP_PASSWORD),
+    DATABASE_URL_SYSTEM: env.DATABASE_URL_SYSTEM || withRole('okun_system', env.OKUN_DB_SYSTEM_PASSWORD),
+    DATABASE_URL_OWNER: env.DATABASE_URL_OWNER || base,
+  };
+}
+
+export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): AppConfig {
+  const env = deriveDatabaseUrls(rawEnv);
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
@@ -117,16 +177,27 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
   const c = parsed.data;
   const isProduction = c.NODE_ENV === 'production';
+  const stage: AppStage = c.APP_STAGE ?? (isProduction ? 'production' : 'development');
 
+  // Gehostete Stufen laufen immer gehärtet – sonst wären Entwicklungsrouten (z. B. der E-Mail-Postausgang) öffentlich
+  if (stage !== 'development' && !isProduction) throw new Error(`Start verweigert: APP_STAGE=${stage} erfordert NODE_ENV=production`);
   if (isProduction) {
     const problems: string[] = [];
-    if (c.AUTH_PROVIDER !== 'supabase') problems.push('AUTH_PROVIDER muss in Produktion "supabase" sein');
-    if (c.EMAIL_TRANSPORT !== 'resend') problems.push('EMAIL_TRANSPORT muss in Produktion "resend" sein');
-    if (c.STORAGE_DRIVER !== 'supabase') problems.push('STORAGE_DRIVER muss in Produktion "supabase" sein');
-    if (c.PAYMENTS_PROVIDER !== 'stripe') problems.push('PAYMENTS_PROVIDER muss in Produktion "stripe" sein');
+    const s3Ready = Boolean(c.S3_BUCKET && c.S3_ACCESS_KEY_ID && c.S3_SECRET_ACCESS_KEY);
     if (!c.APP_BASE_URL.startsWith('https://')) problems.push('APP_BASE_URL muss HTTPS verwenden');
-    if (c.AUTH_RATE_LIMIT_MAX > 10) problems.push('AUTH_RATE_LIMIT_MAX darf in Produktion höchstens 10 sein');
-    if (problems.length) throw new Error(`Produktionsstart verweigert: ${problems.join('; ')}`);
+    if (c.AUTH_RATE_LIMIT_MAX > 10) problems.push('AUTH_RATE_LIMIT_MAX darf höchstens 10 sein');
+    if (c.STORAGE_DRIVER === 's3' && !s3Ready) problems.push('STORAGE_DRIVER "s3" erfordert S3_BUCKET, S3_ACCESS_KEY_ID und S3_SECRET_ACCESS_KEY');
+    if (c.STORAGE_DRIVER === 'supabase' && !(c.SUPABASE_URL && c.SUPABASE_SERVICE_ROLE_KEY)) problems.push('STORAGE_DRIVER "supabase" erfordert SUPABASE_URL und SUPABASE_SERVICE_ROLE_KEY');
+    if (stage === 'production') {
+      if (c.AUTH_PROVIDER !== 'supabase') problems.push('AUTH_PROVIDER muss in Produktion "supabase" sein');
+      if (c.EMAIL_TRANSPORT !== 'resend') problems.push('EMAIL_TRANSPORT muss in Produktion "resend" sein');
+      if (c.STORAGE_DRIVER === 'local') problems.push('STORAGE_DRIVER muss in Produktion "s3" oder "supabase" sein');
+      if (c.PAYMENTS_PROVIDER !== 'stripe') problems.push('PAYMENTS_PROVIDER muss in Produktion "stripe" sein');
+    } else if (c.STORAGE_DRIVER === 'local' && (env.OKUN_PROCESS !== 'all' || !path.isAbsolute(c.STORAGE_LOCAL_DIR))) {
+      // Testumgebung: lokaler Speicher nur, wenn API und Worker im selben Container laufen und auf ein Volume schreiben
+      problems.push('STORAGE_DRIVER "local" ist gehostet nur mit OKUN_PROCESS=all und absolutem STORAGE_LOCAL_DIR (Volume) zulässig – sonst "s3" verwenden');
+    }
+    if (problems.length) throw new Error(`${stage === 'production' ? 'Produktionsstart' : 'Start der Testumgebung'} verweigert: ${problems.join('; ')}`);
   }
 
   const mode = (configured: boolean): 'live' | 'not_configured' => (configured ? 'live' : 'not_configured');
@@ -134,7 +205,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     auth: c.AUTH_PROVIDER === 'supabase' ? 'live' : 'sandbox',
     email: c.EMAIL_TRANSPORT === 'resend' && c.RESEND_API_KEY ? 'live' : 'sandbox',
     payments: c.PAYMENTS_PROVIDER === 'stripe' && c.STRIPE_SECRET_KEY ? 'live' : 'sandbox',
-    storage: c.STORAGE_DRIVER === 'supabase' ? 'live' : 'sandbox',
+    storage: c.STORAGE_DRIVER === 'local' ? 'sandbox' : 'live',
     openai: c.OPENAI_API_KEY ? 'live' : 'sandbox',
     anthropic: c.ANTHROPIC_API_KEY ? 'live' : 'sandbox',
     google_vertex: mode(Boolean(c.GOOGLE_CLOUD_PROJECT)),
@@ -145,7 +216,20 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     malware_scanner: mode(c.MALWARE_SCANNER === 'clamav' && Boolean(c.CLAMAV_HOST)),
   };
 
-  const sandboxConnections = c.SANDBOX_CONNECTIONS ? c.SANDBOX_CONNECTIONS === 'enabled' : !isProduction;
+  // Testverbindungen: in Entwicklung und Testumgebung standardmäßig an, im Livebetrieb aus
+  const sandboxConnections = c.SANDBOX_CONNECTIONS ? c.SANDBOX_CONNECTIONS === 'enabled' : stage !== 'production';
   const outboundPrivateTargets = !isProduction && c.OUTBOUND_PRIVATE_TARGETS === 'allowed';
-  return { ...c, STORAGE_LOCAL_DIR: resolveFromRoot(c.STORAGE_LOCAL_DIR), isProduction, isTest: c.NODE_ENV === 'test', adapterModes, sandboxConnections, outboundPrivateTargets };
+  return {
+    ...c,
+    STORAGE_LOCAL_DIR: resolveFromRoot(c.STORAGE_LOCAL_DIR),
+    WEB_DIST_DIR: c.WEB_DIST_DIR ? resolveFromRoot(c.WEB_DIST_DIR) : undefined,
+    isProduction,
+    stage,
+    port: c.PORT ?? c.API_PORT,
+    clientIpHeader: c.CLIENT_IP_HEADER === 'none' ? undefined : (c.CLIENT_IP_HEADER ?? (env.RAILWAY_PROJECT_ID ? 'x-real-ip' : undefined)),
+    isTest: c.NODE_ENV === 'test',
+    adapterModes,
+    sandboxConnections,
+    outboundPrivateTargets,
+  };
 }

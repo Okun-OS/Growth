@@ -3620,6 +3620,11 @@ button.kpi {
 .admin-top__user {
   font-size: 13px;
   color: var(--muted);
+  text-decoration: none;
+}
+a.admin-top__user:hover {
+  color: var(--text);
+  text-decoration: underline;
 }
 .admin-badge {
   display: inline-flex;
@@ -6801,4 +6806,33 @@ tr.is-changed td {
   list-style: none;
   display: grid;
   gap: 12px;
+}
+
+/* Testumgebung (SA31): Hinweisleiste und Postausgang */
+.env-banner {
+  /* steht über der Seite und scrollt mit – überdeckt so weder Kopfleisten noch Dialoge */
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  color: #ede9fe;
+  background: #5b21b6;
+}
+:root[data-theme='light'] .env-banner {
+  color: #ffffff;
+}
+.outbox-mail__text {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
 }

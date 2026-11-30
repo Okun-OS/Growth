@@ -16,6 +16,7 @@ import {
   campaigns,
   companyProfiles,
   conversations,
+  emailOutbox,
   inboundWebhookEvents,
   integrationConnections,
   integrationLogs,
@@ -500,3 +501,25 @@ export function reportCatalog(staff: StaffSession | null) {
   return Object.entries(REPORTS).map(([key, r]) => ({ key, label: r.label, allowed: s.roles.some((role) => (r.roles as readonly string[]).includes(role)) }));
 }
 
+// ---------------------------------------------------------------- Testumgebung: E-Mail-Postausgang (SA31)
+
+/** Postausgang ist verfügbar, wenn außerhalb der Produktion keine E-Mails versendet werden. */
+export function outboxAvailable(deps: CoreDeps): boolean {
+  return deps.config.stage !== 'production' && !(deps.config.EMAIL_TRANSPORT === 'resend' && deps.config.RESEND_API_KEY);
+}
+
+/**
+ * Gehostete Testumgebung ohne E-Mail-Versand: Bestätigungs- und Einladungs-E-Mails liegen nur im Postausgang. Einsicht
+ * ausschließlich für angemeldete Mitarbeitende (MFA), jede Einsicht wird protokolliert – nie als öffentliche Route.
+ */
+export async function adminOutbox(deps: CoreDeps, staff: StaffSession | null) {
+  const s = requireStaffRole(staff, ['management', 'support', 'tech']);
+  if (!outboxAvailable(deps)) throw notFound('Postausgang');
+  const rows = await deps.db.system
+    .select({ id: emailOutbox.id, to: emailOutbox.toEmail, subject: emailOutbox.subject, template: emailOutbox.template, text: emailOutbox.bodyText, createdAt: emailOutbox.createdAt })
+    .from(emailOutbox)
+    .orderBy(desc(emailOutbox.createdAt))
+    .limit(50);
+  await writeAudit(deps.db.system, { tenantId: null, actorType: 'staff', actorId: s.staffId, action: 'staff.outbox_viewed', targetType: 'email_outbox', targetId: null, changes: { count: rows.length } });
+  return { notice: 'Testumgebung: E-Mails werden nicht versendet, sondern hier abgelegt. Links nur an die jeweilige Person weitergeben.', mails: rows };
+}

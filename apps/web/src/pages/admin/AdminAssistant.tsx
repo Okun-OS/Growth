@@ -5,10 +5,10 @@
  */
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { ArrowRight, ClipboardCopy, Download, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowRight, ClipboardCopy, Download, Mail, RefreshCw, Sparkles } from 'lucide-react';
 import { formatDateTimeDe } from '@okun/shared';
 import { errorMessage } from '../../app/api';
-import { Badge, Button, ErrorState, Notice, Skeleton, useToast } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorState, Notice, Skeleton, useToast } from '../../components/ui';
 import { PageHead, useAdmin } from './AdminPages';
 
 type Severity = 'high' | 'medium' | 'info';
@@ -139,6 +139,35 @@ export function AdminAssistantPage() {
           </div>
         </>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Testumgebung ohne E-Mail-Versand (SA31): Bestätigungs-, Einladungs- und Benachrichtigungs-E-Mails liegen nur hier.
+ * Nur für angemeldete Mitarbeitende; jede Einsicht wird protokolliert. Links nur an die jeweilige Person weitergeben.
+ */
+export function AdminOutboxPage() {
+  const q = useAdmin<{ notice: string; mails: { id: string; to: string; subject: string; template: string; text: string; createdAt: string }[] }>(['outbox'], '/api/admin/outbox');
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      <PageHead icon={<Mail size={28} />} title="E-Mail-Postausgang" subtitle="Testumgebung: E-Mails werden nicht versendet, sondern hier abgelegt – die letzten 50, neueste zuerst." />
+      {q.isLoading ? <Skeleton height={200} /> : null}
+      {q.isError ? <ErrorState message={errorMessage(q.error)} onRetry={() => void q.refetch()} /> : null}
+      {q.data ? <Notice tone="sandbox" title="Testumgebung">{q.data.notice}</Notice> : null}
+      {q.data && !q.data.mails.length ? <EmptyState title="Noch keine E-Mails" text="Registrierungen, Einladungen und Benachrichtigungen erscheinen hier." /> : null}
+      {q.data?.mails.map((m) => (
+        <article key={m.id} className="card outbox-mail">
+          <div className="row row--between" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <strong>{m.subject}</strong>
+            <span className="muted small">{formatDateTimeDe(m.createdAt)}</span>
+          </div>
+          <p className="small muted" style={{ margin: '2px 0 8px' }}>
+            An: {m.to} · Vorlage: {m.template}
+          </p>
+          <pre className="outbox-mail__text">{m.text}</pre>
+        </article>
+      ))}
     </div>
   );
 }

@@ -3,13 +3,14 @@
  * Meldungen bewusst generisch (Schutz vor Konto-Enumeration).
  */
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MailCheck, ShieldCheck } from 'lucide-react';
 import { apiPost, ApiError, errorMessage } from '../../app/api';
 import { useSession } from '../../app/session';
 import { BareShell } from '../../components/shell/AppShell';
 import { Button, Card, Field, Input, Notice } from '../../components/ui';
+import { useEnvironment } from '../../components/EnvironmentBanner';
 
 function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
@@ -182,14 +183,24 @@ export function CheckEmailPage() {
   );
 }
 
-/** Im Entwicklungsmodus werden E-Mails nicht versendet – Hinweis auf die Outbox. */
+/** Ohne E-Mail-Versand (Entwicklung bzw. Testumgebung) landen E-Mails im Postausgang – Hinweis darauf. */
 function DevMailHint() {
-  if (!import.meta.env.DEV) return null;
-  return (
-    <Notice tone="sandbox" title="Entwicklungsmodus">
-      E-Mails werden lokal nicht versendet. Du findest sie unter <a href="/dev/mail">/dev/mail</a>.
-    </Notice>
-  );
+  const env = useEnvironment();
+  if (import.meta.env.DEV) {
+    return (
+      <Notice tone="sandbox" title="Entwicklungsmodus">
+        E-Mails werden lokal nicht versendet. Du findest sie unter <a href="/dev/mail">/dev/mail</a>.
+      </Notice>
+    );
+  }
+  if (env.data?.stage === 'staging' && env.data.emailDelivery === 'outbox') {
+    return (
+      <Notice tone="sandbox" title="Testumgebung">
+        In dieser Testumgebung werden keine E-Mails versendet. Den Bestätigungslink erhältst du vom OKUN-Team (Superadmin, E-Mail-Postausgang).
+      </Notice>
+    );
+  }
+  return null;
 }
 
 export function VerifyEmailPage() {
@@ -423,6 +434,42 @@ export function MfaVerifyPage() {
           Bestätigen
         </Button>
       </form>
+    </AuthLayout>
+  );
+}
+
+const LEGAL_DOCS = {
+  agb: { title: 'Allgemeine Geschäftsbedingungen', key: 'agb' as const },
+  datenschutz: { title: 'Datenschutzinformationen', key: 'datenschutz' as const },
+};
+
+/**
+ * Rechtstexte (O06): Die verbindlichen Texte liefert OKUN. Bis dahin ehrlicher Platzhalter mit der Fassung, die bei der
+ * Registrierung protokolliert wird – keine erfundenen Rechtstexte.
+ */
+export function LegalPage() {
+  const { doc } = useParams();
+  const env = useEnvironment();
+  const entry = doc === 'agb' || doc === 'datenschutz' ? LEGAL_DOCS[doc] : null;
+  if (!entry) {
+    return (
+      <AuthLayout title="Seite nicht gefunden">
+        <Link to="/register">Zur Registrierung</Link>
+      </AuthLayout>
+    );
+  }
+  const version = env.data?.legalVersions[entry.key];
+  return (
+    <AuthLayout title={entry.title}>
+      <div className="stack">
+        <Notice tone="warning" title="Entwurf – verbindlicher Text folgt">
+          Den verbindlichen Text stellt OKUN bereit; er wird hier veröffentlicht. Bis dahin gilt diese Seite als Platzhalter.
+          {version ? ` Bei der Registrierung wird die Fassung „${version}“ protokolliert.` : null}
+        </Notice>
+        <p className="small muted">
+          <Link to="/register">Zur Registrierung</Link> · <Link to="/login">Zur Anmeldung</Link>
+        </p>
+      </div>
     </AuthLayout>
   );
 }

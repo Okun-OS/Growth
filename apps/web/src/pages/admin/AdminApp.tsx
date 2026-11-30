@@ -5,7 +5,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, Bot, Building2, FileClock, Flag, KeyRound, LayoutDashboard, LifeBuoy, Lock, LogOut, Megaphone, Receipt, ServerCog, ShieldCheck, Sparkles, BarChart3 } from 'lucide-react';
+import { Activity, Bot, Building2, FileClock, Flag, KeyRound, LayoutDashboard, LifeBuoy, Lock, LogOut, Mail, Megaphone, Receipt, ServerCog, ShieldCheck, Sparkles, BarChart3, UserRound } from 'lucide-react';
 import type { StaffRole } from '@okun/shared';
 import { ApiError, apiGet, apiPost, errorMessage } from '../../app/api';
 import { Button, Field, Input, Notice, Skeleton } from '../../components/ui';
@@ -17,6 +17,8 @@ export interface StaffView {
   roles: StaffRole[];
   mfaConfigured: boolean;
   mfaVerified: boolean;
+  /** Betriebsstufe und ob der E-Mail-Postausgang (Testumgebung ohne Versand) verfügbar ist */
+  environment?: { stage: string; outbox: boolean };
 }
 
 export const ROLE_LABEL: Record<StaffRole, string> = { management: 'Geschäftsführung', finance: 'Finance', support: 'Support', tech: 'Technik', audit: 'Audit' };
@@ -27,10 +29,10 @@ export const hasRole = (s: StaffView, ...roles: StaffRole[]) => s.roles.some((r)
 
 /** Lädt die Mitarbeitersitzung; ohne Anmeldung bzw. ohne zweiten Faktor → Anmeldeseite. */
 export function RequireStaff() {
-  const q = useQuery({ queryKey: ['admin-me'], queryFn: () => apiGet<{ staff: StaffView }>('/api/admin/auth/me'), retry: false });
+  const q = useQuery({ queryKey: ['admin-me'], queryFn: () => apiGet<{ staff: StaffView; environment?: StaffView['environment'] }>('/api/admin/auth/me'), retry: false });
   const location = useLocation();
   if (q.isLoading) return <div className="admin-splash"><Skeleton height={60} /></div>;
-  const staff = q.data?.staff;
+  const staff = q.data?.staff ? { ...q.data.staff, environment: q.data.environment } : undefined;
   if (!staff || !staff.mfaVerified) return <Navigate to={`/admin/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   return (
     <StaffCtx.Provider value={staff}>
@@ -41,7 +43,7 @@ export function RequireStaff() {
   );
 }
 
-const SECTIONS: { title: string; items: { to: string; label: string; icon: ReactNode; roles?: StaffRole[] }[] }[] = [
+const SECTIONS: { title: string; items: { to: string; label: string; icon: ReactNode; roles?: StaffRole[]; when?: (s: StaffView) => boolean }[] }[] = [
   { title: 'Kunden & Accounts', items: [{ to: '/admin/tenants', label: 'Kundenunternehmen', icon: <Building2 size={18} /> }] },
   {
     title: 'Betrieb & Abrechnung',
@@ -65,8 +67,10 @@ const SECTIONS: { title: string; items: { to: string; label: string; icon: React
     items: [
       { to: '/admin/support', label: 'Supportfälle', icon: <LifeBuoy size={18} />, roles: ['management', 'support', 'audit'] },
       { to: '/admin/audit', label: 'Audit-Log', icon: <FileClock size={18} />, roles: ['management', 'tech', 'audit'] },
+      { to: '/admin/outbox', label: 'E-Mail-Postausgang (Test)', icon: <Mail size={18} />, roles: ['management', 'support', 'tech'], when: (s) => Boolean(s.environment?.outbox) },
     ],
   },
+  { title: 'Konto', items: [{ to: '/admin/account', label: 'Mein Zugang', icon: <UserRound size={18} /> }] },
 ];
 
 function AdminShell({ children }: { children: ReactNode }) {
@@ -92,9 +96,9 @@ function AdminShell({ children }: { children: ReactNode }) {
         <span className="admin-badge">
           <Lock size={14} aria-hidden /> Interner Bereich – nur für OKUN
         </span>
-        <span className="admin-top__user">
+        <Link to="/admin/account" className="admin-top__user" title="Mein Zugang – Passwort ändern">
           {staff.displayName} · {staff.roles.map((r) => ROLE_LABEL[r]).join(', ')}
-        </span>
+        </Link>
         <button type="button" className="icon-btn" aria-label="Abmelden" onClick={() => void logout()}>
           <LogOut size={18} />
         </button>
@@ -105,7 +109,7 @@ function AdminShell({ children }: { children: ReactNode }) {
             <LayoutDashboard size={18} aria-hidden /> Superadmin – Übersicht
           </NavLink>
           {SECTIONS.map((sec) => {
-            const items = sec.items.filter((i) => !i.roles || hasRole(staff, ...i.roles));
+            const items = sec.items.filter((i) => (!i.roles || hasRole(staff, ...i.roles)) && (!i.when || i.when(staff)));
             if (!items.length) return null;
             return (
               <div key={sec.title} className="admin-side__section">

@@ -704,8 +704,8 @@
     "O06": {
       "module": "Rechtstexte",
       "status": "teilweise",
-      "impl": "legalAcceptances",
-      "tests": "—",
+      "impl": "legalAcceptances; Entwurfsseiten /legal/agb und /legal/datenschutz mit protokollierter Fassung",
+      "tests": "hosting-api.test.ts (Fassungen in /api/environment)",
       "note": "Texte durch OKUN bereitzustellen"
     },
     "O07-O08": {
@@ -1389,17 +1389,17 @@
     },
     "SA30": {
       "module": "System-Updates",
-      "status": "offen",
-      "impl": "",
-      "tests": "",
-      "note": "Deployment-Prozess hängt an der Hosting-Entscheidung"
+      "status": "teilweise",
+      "impl": "Dockerfile, scripts/start.mjs, core/cli/deploy.ts (Rollen, Migrationen mit ausdrücklicher Freigabe, Referenzdaten, erster Superadmin – idempotent), Healthcheck /api/health mit Datenbankprüfung; Railway-Anleitung docs/DEPLOY_RAILWAY.md (Umschalten erst nach Healthcheck, Rollback auf früheres Deployment, schrittweise Freigabe über Feature-Flags SA32)",
+      "tests": "hosting-api.test.ts, hosting-config.test.ts; Image lokal gegen frische Postgres-16-Datenbank geprüft",
+      "note": "Freigabe- und Teststatus je Deployment im Superadmin nicht abgebildet; Deployments steuert Railway (Git-Zweig, Dashboard)"
     },
     "SA31": {
       "module": "Testumgebungen",
       "status": "umgesetzt",
-      "impl": "Testverbindungen/Sandbox-Adapter, SANDBOX_CONNECTIONS",
-      "tests": "publishing.test.ts",
-      "note": "Keine echten Ausgaben/Nachrichten durch Simulation"
+      "impl": "Testverbindungen/Sandbox-Adapter (SANDBOX_CONNECTIONS); Betriebsstufe APP_STAGE=staging: gehärtet (NODE_ENV=production, keine Entwicklungsrouten), Hinweisleiste auf jeder Seite, noindex, E-Mail-Postausgang nur für Mitarbeitende (protokolliert); Produktion verweigert Entwicklungs-Adapter",
+      "tests": "publishing.test.ts, hosting-api.test.ts, hosting-config.test.ts",
+      "note": "Keine echten Ausgaben, Nachrichten oder Zahlungen durch Simulation; getrennte Datenbank/Bucket je Umgebung"
     },
     "SA32": {
       "module": "Changelogs und Schnellaktionen",
@@ -1439,8 +1439,8 @@
     "SA37-SA38": {
       "module": "Rollen & Audit",
       "status": "umgesetzt",
-      "impl": "requireStaffRole, Audit-Log mit Hash-Kette, Audit-Ansicht",
-      "tests": "admin.test.ts, admin-api.test.ts",
+      "impl": "requireStaffRole, Audit-Log mit Hash-Kette, Audit-Ansicht; eigener Zugang mit Passwortwechsel (aktuelles Passwort, mind. 14 Zeichen, beendet andere Sitzungen, protokolliert)",
+      "tests": "admin.test.ts, admin-api.test.ts, hosting-api.test.ts",
       "note": "Rollenmatrix in ROLLENMATRIX.md"
     },
     "SA39": {

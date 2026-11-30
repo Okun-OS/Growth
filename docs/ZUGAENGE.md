@@ -20,7 +20,7 @@ Grundlage: API19–API22, AI04 (S. 120, 125). Keine Schlüssel im Repository; Hi
 | 14 | **Sentry** (optional) | Fehlerüberwachung mit PII-Filter | `SENTRY_DSN` | fehlt | |
 | 15 | **Domain & DNS** | App-, API- und Seiten-Domains, Versand-Subdomain | – | fehlt | |
 | 16 | **Testwerbekonten** Meta/Google | Abnahmetests T01–T03 ohne echte Ausgaben | – | fehlt | |
-| 17 | **Backend-Hosting** (API + Worker) | Dauerhafte Prozesse | – | Entscheidung offen | Laut Konzept noch festzulegen |
+| 17 | **Railway** (Projekt mit Umgebung `staging`, später `production`; Postgres, Bucket) | Hosting von API, Web-App und Worker; Datenbank und Speicher der Testumgebung | `DATABASE_URL`, `OKUN_DB_APP_PASSWORD`, `OKUN_DB_SYSTEM_PASSWORD`, `S3_*`, `STAFF_BOOTSTRAP_*` (siehe `DEPLOY_RAILWAY.md`) | fehlt (Entscheidung: Railway) | Projekt legt OKUN an (Konto, Kosten); GitHub-Repository verbinden |
 
 ## Vom Entwickler eingerichtet (API20)
 
@@ -40,4 +40,6 @@ Grundlage: API19–API22, AI04 (S. 120, 125). Keine Schlüssel im Repository; Hi
 
 - Mitarbeiterkonten ausschließlich per CLI: `pnpm staff:create --email <adresse> --name "<Name>" --roles management,finance,support,tech,audit` (Passwort aus `STAFF_PASSWORD` oder einmalig zufällig erzeugt und ausgegeben).
 - Anmeldung unter `/admin`; die Zwei-Faktor-Anmeldung (TOTP) wird bei der ersten Anmeldung verpflichtend eingerichtet.
-- In Produktion muss `/api/admin` nur über die interne Domain erreichbar sein (Empfehlung: zusätzlich IP-Beschränkung am Hosting).
+- Gehostet (Railway): Der erste Zugang entsteht bei der Vorbereitung aus `STAFF_BOOTSTRAP_EMAIL`/`STAFF_BOOTSTRAP_PASSWORD` (nur solange es keine Mitarbeitenden gibt). Startpasswort nach der ersten Anmeldung unter „Mein Zugang“ ändern, danach die Variable löschen. Der Passwortwechsel beendet alle anderen Sitzungen.
+- Testumgebung: Bestätigungs- und Einladungs-E-Mails liegen im Superadmin unter „E-Mail-Postausgang (Test)“ (Rollen Geschäftsführung, Support, Technik; jede Einsicht protokolliert). Im Livebetrieb und bei echtem E-Mail-Versand gibt es den Postausgang nicht.
+- Empfehlung für den Livebetrieb: `/admin` und `/api/admin` zusätzlich per vorgeschalteter Regel (z. B. IP-Liste) beschränken – siehe `OFFENE_PUNKTE.md`.

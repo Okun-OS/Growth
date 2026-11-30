@@ -7,10 +7,12 @@ import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoratio
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SessionProvider, useSession } from './session';
 import { AppShell } from '../components/shell/AppShell';
+import { EnvironmentBanner } from '../components/EnvironmentBanner';
 import { Skeleton, ToastProvider } from '../components/ui';
 import {
   CheckEmailPage,
   ForgotPasswordPage,
+  LegalPage,
   LoginPage,
   MfaVerifyPage,
   RegisterPage,
@@ -43,6 +45,8 @@ const adminReleases = () => import('../pages/admin/AdminReleases');
 const AdminFlagsPage = lazy(() => adminReleases().then((m) => ({ default: m.AdminFlagsPage })));
 const AdminChangelogPage = lazy(() => adminReleases().then((m) => ({ default: m.AdminChangelogPage })));
 const AdminAssistantPage = lazy(() => import('../pages/admin/AdminAssistant').then((m) => ({ default: m.AdminAssistantPage })));
+const AdminOutboxPage = lazy(() => import('../pages/admin/AdminAssistant').then((m) => ({ default: m.AdminOutboxPage })));
+const AdminAccountPage = lazy(() => import('../pages/admin/AdminAccount').then((m) => ({ default: m.AdminAccountPage })));
 const AdminSupportPage = lazy(() => adminPages().then((m) => ({ default: m.AdminSupportPage })));
 const AdminAuditPage = lazy(() => adminPages().then((m) => ({ default: m.AdminAuditPage })));
 const adminSupport = () => import('../pages/admin/AdminSupportPages');
@@ -120,6 +124,7 @@ function Providers() {
     <SessionProvider>
       <ToastProvider>
         <ScrollRestoration />
+        <EnvironmentBanner />
         <Suspense fallback={<Splash />}>
           <Outlet />
         </Suspense>
@@ -145,6 +150,7 @@ const router = createBrowserRouter([
       { path: '/onboarding/workspace', element: <RequireSession><WorkspacePage /></RequireSession> },
       { path: '/dev/mail', element: <DevMailPage /> },
       { path: '/auth/invite', element: <InviteAcceptPage /> },
+      { path: '/legal/:doc', element: <LegalPage /> },
       { path: '/admin/login', element: <AdminLoginPage /> },
       {
         path: '/admin',
@@ -159,6 +165,8 @@ const router = createBrowserRouter([
           { path: 'flags', element: <AdminFlagsPage /> },
           { path: 'changelog', element: <AdminChangelogPage /> },
           { path: 'assistant', element: <AdminAssistantPage /> },
+          { path: 'outbox', element: <AdminOutboxPage /> },
+          { path: 'account', element: <AdminAccountPage /> },
           { path: 'support', element: <AdminSupportPage /> },
           { path: 'audit', element: <AdminAuditPage /> },
           { path: 'reports', element: <AdminReportsPage /> },

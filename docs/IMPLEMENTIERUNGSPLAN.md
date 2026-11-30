@@ -21,6 +21,7 @@ Vollständiger Zielumfang laut Masterkonzept V0.25 – phasenweise Umsetzung als
 | 11 Onboarding | Geführter/selbstständiger Einstieg O01–O40 auf Basis der Module | 2–9 | teilweise |
 | 12 Superadmin | Getrennte Staff-Anmeldung mit MFA, Kunden (inkl. Anlage mit Inhaber-Einladung), Umsätze, Lead-Register/Reklamationen, KI-Kosten, Betrieb, Feature Flags, kontrollierter Support-Zugriff (befristet, protokolliert, Schreiben nur nach Freigabe durch zweite Person), Geschäftsentwicklung, Onboarding-Funnel, protokollierte Exporte | alle | ✅ (offen: Changelog/Schnellaktionen SA32, interner Assistent SA36, Kundenkonto-Export/-Löschung und Backups in SA39) |
 | 12b Datenschutz & Lebenszyklus | Datenauskunft je Kontakt, zulässige Löschung (Anonymisierung, Abrechnungsnachweis bleibt, Nacharbeit für externe Systeme), vom Kunden festgelegte Aufbewahrungsfristen mit Vorschau und täglichem Lauf, Register, Lead-Anhänge, Protokolle ohne Kontaktdaten | 4, 12 | ✅ Kern; Komplettexport/Kontoschließung und Backups offen |
+| 13 Betrieb & Hosting | Ein Docker-Image für API, Web-App und Worker; Railway-Testumgebung: Betriebsstufen, Vorbereitung vor dem Deployment (Rollen, Migrationen, Referenzdaten, erster Superadmin), Healthcheck, S3-Speicher, Client-IP hinter dem Proxy, CSP, Hinweisleiste und E-Mail-Postausgang im Superadmin; Anleitung `DEPLOY_RAILWAY.md` | 0–12 | ✅ Testumgebung vorbereitet und lokal geprüft; Railway-Projekt legt OKUN an; Livebetrieb nach Zugängen (Supabase Auth, Resend, Stripe, Domain) |
 
 ## Querschnitt je Etappe
 

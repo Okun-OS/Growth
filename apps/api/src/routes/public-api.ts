@@ -27,7 +27,7 @@ export async function registerPublicApiRoutes(app: FastifyInstance, deps: CoreDe
     api.addHook('onRequest', async (req) => {
       req.apiPrincipal = await authenticateApiKey(deps, req.headers.authorization);
     });
-    const limit = { config: { rateLimit: { max: 300, timeWindow: '1 minute', keyGenerator: (req: FastifyRequest) => `api:${req.apiPrincipal?.keyId ?? req.ip}` } } };
+    const limit = { config: { rateLimit: { max: 300, timeWindow: '1 minute', keyGenerator: (req: FastifyRequest) => `api:${req.apiPrincipal?.keyId ?? req.clientIp}` } } };
     const actor = (p: ApiPrincipal) => ({ type: 'integration' as const, userId: null, role: null, apiPermissions: p.permissions, apiKeyId: p.keyId, apiTest: p.test });
 
     api.get('/api/v1/ping', limit, async (req) => {

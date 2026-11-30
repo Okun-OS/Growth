@@ -33,6 +33,8 @@ import {
   setFeatureFlag,
   setFlagAssignment,
   internalStatusReport,
+  adminOutbox,
+  outboxAvailable,
   flagAssignmentInput,
   listReleases,
   saveRelease,
@@ -47,6 +49,7 @@ import {
   staffLogout,
   staffStartMfa,
   staffVerifyMfa,
+  staffChangePassword,
   tenantFilter,
   tenantStatusInput,
   ticketInput,
@@ -116,8 +119,14 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: CoreDeps) 
   });
   app.get('/api/admin/auth/me', async (req) => {
     if (!req.staff) throw new AppError('unauthenticated', 'Bitte melde dich im Superadmin an.');
-    return { staff: publicView(req.staff) };
+    return { staff: publicView(req.staff), environment: { stage: deps.config.stage, outbox: outboxAvailable(deps) } };
   });
+  app.post('/api/admin/auth/password', { config: { rateLimit: { max: 10, timeWindow: '5 minutes' } } }, async (req) => {
+    const body = z.object({ currentPassword: z.string().min(1).max(200), newPassword: z.string().max(200) }).parse(req.body);
+    return staffChangePassword(deps, req.staff, body);
+  });
+  // Testumgebung ohne E-Mail-Versand: Postausgang nur für Mitarbeitende (protokolliert)
+  app.get('/api/admin/outbox', async (req) => adminOutbox(deps, req.staff));
   app.post('/api/admin/auth/mfa/start', async (req) => {
     if (!req.staff) throw new AppError('unauthenticated', 'Bitte melde dich an.');
     return staffStartMfa(deps, req.staff);

@@ -51,7 +51,7 @@ export async function registerAuthRoutes(app: FastifyInstance, deps: CoreDeps) {
 
   app.post('/api/auth/login', strictAuthLimit, async (req, reply) => {
     const body = z.object({ email: z.string().max(254), password: z.string().max(200) }).parse(req.body);
-    const { token, session } = await login(deps, { ...body, userAgent: req.headers['user-agent'], ip: req.ip });
+    const { token, session } = await login(deps, { ...body, userAgent: req.headers['user-agent'], ip: req.clientIp });
     setSessionCookie(reply, deps, token);
     return { session: publicSession(session) };
   });

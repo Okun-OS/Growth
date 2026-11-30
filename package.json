@@ -13,6 +13,8 @@
     "dev:api": "pnpm --filter @okun/api dev",
     "dev:web": "pnpm --filter @okun/web dev",
     "dev:worker": "pnpm --filter @okun/worker dev",
+    "start": "node scripts/start.mjs",
+    "deploy:prepare": "node --import tsx packages/core/src/cli/deploy.ts",
     "db:setup": "bash scripts/db-setup.sh",
     "db:generate": "pnpm --filter @okun/db generate",
     "db:migrate": "node --env-file=.env --import tsx packages/db/src/migrate.ts",

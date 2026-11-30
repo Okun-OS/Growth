@@ -76,3 +76,5 @@ export async function withTenant<T>(db: Db, scope: TenantScope, fn: (tx: Tx) => 
 }
 
 export { sql };
+export { runMigrations } from './migrate.js';
+export { seedReferenceData } from './seed.js';
