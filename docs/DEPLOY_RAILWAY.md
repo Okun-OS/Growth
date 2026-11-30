@@ -277,7 +277,7 @@ Schein-Zahlungen, keine verschluckten E-Mails, keine Testmodus-Antworten der KI)
 
 | Dienst | Einrichten | Variablen |
 |---|---|---|
-| **Supabase** (Anmeldung) | Projekt in der Region Frankfurt (EU). *Authentication → URL Configuration*: Site URL `https://deinedomain.de`, Redirect URLs `https://deinedomain.de/auth/confirm` und `https://deinedomain.de/auth/reset`. *Authentication → Emails → SMTP Settings*: eigener SMTP über Resend (Host `smtp.resend.com`, Port `465`, Benutzer `resend`, Passwort = eigener Resend-API-Schlüssel, Absender `no-reply@deinedomain.de`, Name „OKUN Growth“). E-Mail-Vorlagen siehe unten | `SUPABASE_URL`, `SUPABASE_ANON_KEY` |
+| **Supabase** (Anmeldung) | Projekt in der Region Frankfurt (EU). *Authentication → URL Configuration*: Site URL `https://deinedomain.de`, Redirect URLs `https://deinedomain.de/auth/confirm` und `https://deinedomain.de/auth/reset`. *Authentication → Emails → SMTP Settings*: eigener SMTP über Resend (Host `smtp.resend.com`, Port `465`, Benutzer `resend`, Passwort = eigener Resend-API-Schlüssel, Absender `no-reply@deinedomain.de`, Name „OKUN Growth“). E-Mail-Vorlagen siehe unten | `SUPABASE_URL`, `SUPABASE_ANON_KEY` (Wert des *publishable key*; der Name `SUPABASE_PUBLISHABLE_KEY` wird ebenfalls akzeptiert). Den *secret key* nicht eintragen – er wird nicht gebraucht |
 | **Resend** (E-Mail) | Domain hinzufügen (Region EU). Die angezeigten DNS-Einträge bei Squarespace anlegen, bis Resend „Verified“ zeigt. API-Schlüssel mit Sendezugriff. Webhook auf `https://deinedomain.de/api/webhooks/resend` mit `email.bounced` und `email.complained` | `RESEND_API_KEY`, `EMAIL_FROM`, `RESEND_WEBHOOK_SECRET` |
 | **Stripe** (Zahlungen) | Konto aktivieren (Unternehmensdaten, Bankkonto). Im Live-Modus: Produkt „Growth Subscription“ mit Preis 199 € netto monatlich; Zähler (*Billing → Meters*) mit Ereignisname `okun_billable_lead` (Aggregation: Summe) und Produkt „Growth Performance“ mit nutzungsbasiertem Preis 50 € netto je Einheit auf diesem Zähler. Webhook auf `https://deinedomain.de/api/webhooks/stripe` mit den Ereignissen unten | `STRIPE_SECRET_KEY` (`sk_live_…` oder eingeschränkt `rk_live_…`), `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_SUBSCRIPTION`, `STRIPE_PRICE_PERFORMANCE` |
 | **OpenAI** und **Anthropic** (KI) | Je ein API-Schlüssel mit Zahlungsmethode; beim Anbieter zusätzlich ein Ausgabenlimit setzen | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` |
@@ -316,7 +316,7 @@ URL_SIGNING_SECRET=<zufallswert-base64>
 HASH_PEPPER=<zufallswert-base64>
 AUTH_PROVIDER=supabase
 SUPABASE_URL=https://<projekt>.supabase.co
-SUPABASE_ANON_KEY=<supabase-anon-key>
+SUPABASE_ANON_KEY=<supabase-publishable-key>
 EMAIL_TRANSPORT=resend
 RESEND_API_KEY=<resend-api-key>
 RESEND_WEBHOOK_SECRET=<resend-webhook-secret>

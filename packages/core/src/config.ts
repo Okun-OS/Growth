@@ -169,7 +169,9 @@ export function deriveDatabaseUrls(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 
 export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): AppConfig {
-  const env = deriveDatabaseUrls(rawEnv);
+  // Supabase nennt den öffentlichen Schlüssel inzwischen „publishable key“ – beide Namen werden akzeptiert
+  const env = { ...deriveDatabaseUrls(rawEnv) };
+  if (!env.SUPABASE_ANON_KEY && env.SUPABASE_PUBLISHABLE_KEY) env.SUPABASE_ANON_KEY = env.SUPABASE_PUBLISHABLE_KEY;
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');

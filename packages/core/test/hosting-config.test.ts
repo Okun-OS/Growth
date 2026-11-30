@@ -119,6 +119,8 @@ describe('Betriebsstufen und Startprüfungen', () => {
       }
     };
     expect(refused({ SUPABASE_ANON_KEY: '' })).toContain('SUPABASE_URL und SUPABASE_ANON_KEY');
+    // Neuer Supabase-Name des öffentlichen Schlüssels wird ebenfalls akzeptiert
+    expect(loadConfig({ ...LIVE, SUPABASE_ANON_KEY: '', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_platzhalter' }).SUPABASE_ANON_KEY).toBe('sb_publishable_platzhalter');
     expect(refused({ RESEND_API_KEY: '' })).toContain('RESEND_API_KEY');
     expect(refused({ EMAIL_FROM: 'OKUN Growth <no-reply@localhost>' })).toContain('EMAIL_FROM');
     expect(refused({ STRIPE_WEBHOOK_SECRET: '', STRIPE_PRICE_PERFORMANCE: '' })).toContain('Stripe erfordert STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_PERFORMANCE');
