@@ -86,8 +86,73 @@ export function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-export function creativeChecks(input: { copy: CreativeCopy; layers: CreativeLayer[]; format: CreativeFormat; width: number | null; mime: string | null; brandConfirmed: boolean; hasLogoLayer: boolean; sandboxImage: boolean }): CreativeCheck[] {
+// ---------------------------------------------------------------- Abweichungen vom Markenprofil (S27)
+
+interface BrandRef {
+  colors: { hex: string; name: string }[];
+  fonts: { family: string }[];
+  logoAssetIds: string[];
+}
+
+function rgbOf(hex: string): [number, number, number] | null {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(hex.trim());
+  if (!m) return null;
+  const h = m[1]!.length === 3 ? m[1]!.split('').map((c) => c + c).join('') : m[1]!.slice(0, 6);
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+/** Weiß, Schwarz und neutrale Grautöne gelten nicht als Markenabweichung. */
+const isNeutral = ([r, g, b]: [number, number, number]) => Math.max(Math.abs(r - g), Math.abs(g - b), Math.abs(r - b)) <= 8;
+const near = (a: [number, number, number], b: [number, number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 12;
+const LAYER_LABEL: Record<string, string> = { headline: 'Überschrift', subline: 'Unterzeile', body: 'Text', cta: 'Button', price: 'Preis', badge: 'Hinweis' };
+const layerName = (l: CreativeLayer) => (l.role ? LAYER_LABEL[l.role] : null) ?? (l.kind === 'shape' ? 'Form' : l.kind === 'icon' ? 'Symbol' : l.kind === 'logo' ? 'Logo' : 'Ebene');
+
+/**
+ * Farben, Schriften und Logo, die vom Markenprofil abweichen. Ohne Markenprofil keine Abweichung. Das Logo wird stets
+ * proportional gezeichnet (Renderer: „contain“) – geprüft werden daher Herkunft, Drehung und Transparenz.
+ */
+export function brandDeviations(layers: CreativeLayer[], brand: BrandRef | null | undefined): string[] {
+  if (!brand) return [];
+  const out: string[] = [];
+  const palette = brand.colors.map((c) => rgbOf(c.hex)).filter((c): c is [number, number, number] => Boolean(c));
+  const families = brand.fonts.map((f) => f.family.trim().toLowerCase()).filter(Boolean);
+  const seenColors = new Set<string>();
+  const seenFonts = new Set<string>();
+  for (const l of layers.filter((x) => !x.hidden)) {
+    if (palette.length && l.kind !== 'logo' && l.kind !== 'image') {
+      for (const value of [l.style?.color, l.style?.background, l.style?.fill, l.style?.stroke]) {
+        if (!value || value === 'transparent') continue;
+        const rgb = rgbOf(value);
+        if (!rgb || isNeutral(rgb) || palette.some((p) => near(p, rgb))) continue;
+        const hex = `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+        if (seenColors.has(hex)) continue;
+        seenColors.add(hex);
+        out.push(`Farbe ${hex} (${layerName(l)}) gehört nicht zur Markenpalette.`);
+      }
+    }
+    const font = l.style?.fontFamily?.trim();
+    if (families.length && l.text && font && !families.includes(font.toLowerCase()) && !seenFonts.has(font.toLowerCase())) {
+      seenFonts.add(font.toLowerCase());
+      out.push(`Schrift „${font}“ (${layerName(l)}) ist nicht im Markenprofil hinterlegt.`);
+    }
+    if (l.kind === 'logo') {
+      if (brand.logoAssetIds.length && l.assetId && !brand.logoAssetIds.includes(l.assetId)) out.push('Das Logo stammt nicht aus dem Markenprofil.');
+      if (Math.abs(l.rotation ?? 0) > 0.5) out.push('Das Logo ist gedreht – das Original-Logo bleibt unverändert.');
+      if (l.style?.opacity !== undefined && l.style.opacity < 1) out.push('Das Logo ist transparent dargestellt – das Original-Logo bleibt unverändert.');
+    }
+  }
+  return out;
+}
+
+export function creativeChecks(input: { copy: CreativeCopy; layers: CreativeLayer[]; format: CreativeFormat; width: number | null; mime: string | null; brandConfirmed: boolean; hasLogoLayer: boolean; sandboxImage: boolean; brand?: BrandRef | null }): CreativeCheck[] {
   const checks: CreativeCheck[] = [];
+  const deviations = brandDeviations(input.layers, input.brand);
+  if (input.brand) {
+    checks.push(
+      deviations.length
+        ? { key: 'brand_deviation', status: 'warn', message: `${deviations.length} Abweichung(en) vom Markenprofil – vor der Freigabe bewusst bestätigen.`, details: deviations }
+        : { key: 'brand_deviation', status: 'pass', message: 'Farben, Schriften und Logo entsprechen dem Markenprofil.' },
+    );
+  }
   const allText = [input.copy.headline, input.copy.primaryText, input.copy.description, ...input.layers.filter((l) => l.text).map((l) => l.text ?? '')].join(' ');
   checks.push({ key: 'spelling', status: 'not_checked', message: 'Rechtschreibung bitte selbst prüfen – keine automatische Prüfung angebunden.' });
   checks.push(
@@ -329,14 +394,14 @@ export async function runCreativeGeneration(deps: CoreDeps, tenantId: string, ge
     }
     const asset = await storeGenerated(deps, scope, { buffer: image.data, mimeType: image.mimeType, campaignId: job.campaignId, width: image.width, height: image.height, source: 'ai', altText: concept.headline });
     const creativeId = await withTenant(deps.db.app, scope, async (tx) => {
-      const { primary, logo, confirmed } = await brandFor(tx);
+      const { primary, logo, confirmed, brand } = await brandFor(tx);
       const copy: CreativeCopy = { headline: concept.headline, primaryText: concept.primaryText, description: concept.description, cta: concept.cta, hooks: concept.hooks, keywords: concept.keywords };
       const layers = defaultLayers(copy, logo, primary);
       const [cr] = await tx
         .insert(creatives)
         .values({ tenantId, campaignId: job.campaignId, name: `Konzept ${String.fromCharCode(65 + k)} – ${APPROACH_LABEL[concept.concept]}`, type: 'image', format: brief.format, status: 'ready', concept: concept.concept, conceptRationale: concept.rationale, platforms: ['meta'], origin: 'ai', createdBy: job.createdBy })
         .returning({ id: creatives.id });
-      const checks = creativeChecks({ copy, layers, format: brief.format, width: image.width, mime: image.mimeType, brandConfirmed: confirmed, hasLogoLayer: Boolean(logo), sandboxImage: sandbox });
+      const checks = creativeChecks({ copy, layers, format: brief.format, width: image.width, mime: image.mimeType, brandConfirmed: confirmed, hasLogoLayer: Boolean(logo), sandboxImage: sandbox, brand });
       const [v] = await tx.insert(creativeVersions).values({ tenantId, creativeId: cr!.id, versionNo: 1, baseAssetId: asset.id, layers, copy, checks, note: textSandbox || sandbox ? 'Testmodus-Entwurf' : 'KI-Entwurf', createdByType: 'ai' }).returning({ id: creativeVersions.id });
       await tx.update(creatives).set({ currentVersionId: v!.id }).where(eq(creatives.id, cr!.id));
       const ids = [...created, cr!.id];
@@ -369,14 +434,14 @@ export const createCreativeFromUpload = defineAction({
     if (!a || a.kind === 'document' || a.kind === 'audio') throw precondition('Bitte ein Bild auswählen.');
     if (!a.mimeType.startsWith('image/')) throw precondition('Für Bild-Creatives werden PNG, JPG oder WebP benötigt.');
     await ctx.tx.update(assets).set({ rightsStatus: 'owned', campaignId: a.campaignId ?? c.id }).where(eq(assets.id, a.id));
-    const { primary, logo, confirmed } = await brandFor(ctx.tx);
+    const { primary, logo, confirmed, brand } = await brandFor(ctx.tx);
     const copy: CreativeCopy = { headline: '', primaryText: '', description: '', cta: '', hooks: [], keywords: [] };
     const layers = defaultLayers(copy, logo, primary);
     const [cr] = await ctx.tx
       .insert(creatives)
       .values({ tenantId: ctx.tenantId, campaignId: c.id, name: input.name ?? (a.originalFilename || 'Eigenes Motiv').slice(0, 120), type: 'image', format: input.format, status: 'ready', concept: 'custom', platforms: ['meta'], origin: 'upload', createdBy: ctx.actor.userId })
       .returning();
-    const checks = creativeChecks({ copy, layers, format: input.format, width: a.width, mime: a.mimeType, brandConfirmed: confirmed, hasLogoLayer: Boolean(logo), sandboxImage: false });
+    const checks = creativeChecks({ copy, layers, format: input.format, width: a.width, mime: a.mimeType, brandConfirmed: confirmed, hasLogoLayer: Boolean(logo), sandboxImage: false, brand });
     const [v] = await ctx.tx.insert(creativeVersions).values({ tenantId: ctx.tenantId, creativeId: cr!.id, versionNo: 1, baseAssetId: a.id, layers, copy, checks, note: 'Upload', createdBy: ctx.actor.userId }).returning({ id: creativeVersions.id });
     await ctx.tx.update(creatives).set({ currentVersionId: v!.id }).where(eq(creatives.id, cr!.id));
     return { data: { creativeId: cr!.id }, summary: `Creative „${cr!.name}“ aus Upload angelegt`, object: { type: 'creative', id: cr!.id, linkPath: `/campaigns/${c.id}/creatives?creative=${cr!.id}` } };
@@ -472,8 +537,8 @@ export const saveCreativeVersion = defineAction({
     const baseAssetId = input.baseAssetId ?? cur.baseAssetId;
     const baseAdjust = input.baseAdjust === undefined ? cur.baseAdjust : input.baseAdjust;
     const base = await assetMeta(ctx.tx, baseAssetId);
-    const { confirmed } = await brandFor(ctx.tx);
-    const checks = creativeChecks({ copy, layers, format: c.format, width: base?.width ?? null, mime: base?.mime ?? null, brandConfirmed: confirmed, hasLogoLayer: layers.some((l) => l.kind === 'logo' && !l.hidden), sandboxImage: base?.mime === 'image/svg+xml' });
+    const { confirmed, brand } = await brandFor(ctx.tx);
+    const checks = creativeChecks({ copy, layers, format: c.format, width: base?.width ?? null, mime: base?.mime ?? null, brandConfirmed: confirmed, hasLogoLayer: layers.some((l) => l.kind === 'logo' && !l.hidden), sandboxImage: base?.mime === 'image/svg+xml', brand });
     let versionId: string;
     let versionNo: number;
     if (input.autosave && cur.isAutosave) {
@@ -499,7 +564,7 @@ export const approveCreative = defineAction({
   name: 'creative.approve',
   title: 'Creative freigeben',
   description: 'Gibt die aktuelle Version nach Prüfung der Hinweise für Anzeigenentwürfe frei. Keine Veröffentlichung.',
-  input: z.object({ creativeId: z.uuid(), acknowledgeChecks: z.literal(true) }),
+  input: z.object({ creativeId: z.uuid(), acknowledgeChecks: z.literal(true), acknowledgeBrandDeviations: z.boolean().default(false) }),
   permission: 'creative:write',
   effect: 'internal',
   aiExposed: false,
@@ -509,9 +574,23 @@ export const approveCreative = defineAction({
     if (!cur) throw precondition('Das Creative hat keine Version.');
     const failed = cur.checks.filter((x) => x.status === 'fail');
     if (failed.length) throw precondition(`Freigabe nicht möglich: ${failed.map((f) => f.message).join(' · ')}`);
-    if (cur.isAutosave) await ctx.tx.update(creativeVersions).set({ isAutosave: false, note: cur.note || 'Freigegeben' }).where(eq(creativeVersions.id, cur.id));
+    // S27: Abweichungen vom (aktuellen) Markenprofil nur nach bewusster Bestätigung
+    const { brand } = await brandFor(ctx.tx);
+    const deviations = brandDeviations(cur.layers, brand);
+    if (deviations.length && !input.acknowledgeBrandDeviations) {
+      throw precondition(`Dieses Creative weicht vom Markenprofil ab: ${deviations.join(' ')} Bitte bestätige die Abweichungen bewusst.`, { brandDeviations: deviations });
+    }
+    const brandAck = deviations.length ? { at: new Date().toISOString(), by: ctx.actor.userId ?? null, items: deviations } : null;
+    await ctx.tx
+      .update(creativeVersions)
+      .set({ ...(cur.isAutosave ? { isAutosave: false, note: cur.note || 'Freigegeben' } : {}), brandAck })
+      .where(eq(creativeVersions.id, cur.id));
     await ctx.tx.update(creatives).set({ status: c.status === 'active' ? 'active' : 'approved', updatedAt: new Date() }).where(eq(creatives.id, c.id));
-    return { data: { creativeId: c.id, versionId: cur.id }, summary: `„${c.name}“ (Version ${cur.versionNo}) freigegeben`, object: { type: 'creative', id: c.id, linkPath: `/campaigns/${c.campaignId}/creatives?creative=${c.id}` } };
+    return {
+      data: { creativeId: c.id, versionId: cur.id, brandDeviations: deviations },
+      summary: `„${c.name}“ (Version ${cur.versionNo}) freigegeben${deviations.length ? ` – ${deviations.length} Abweichung(en) vom Markenprofil bewusst bestätigt` : ''}`,
+      object: { type: 'creative', id: c.id, linkPath: `/campaigns/${c.campaignId}/creatives?creative=${c.id}` },
+    };
   },
 });
 
@@ -548,8 +627,8 @@ export const duplicateCreative = defineAction({
       .values({ tenantId: ctx.tenantId, campaignId: c.campaignId, name: `${c.name} ${format !== c.format ? `(${format})` : '(Kopie)'}`.slice(0, 120), type: c.type, format, status: 'ready', concept: c.concept, conceptRationale: c.conceptRationale, platforms: c.platforms, masterCreativeId: c.masterCreativeId ?? c.id, origin: c.origin, createdBy: ctx.actor.userId })
       .returning();
     const base = await assetMeta(ctx.tx, cur.baseAssetId);
-    const { confirmed } = await brandFor(ctx.tx);
-    const checks = creativeChecks({ copy: cur.copy, layers: cur.layers, format, width: base?.width ?? null, mime: base?.mime ?? null, brandConfirmed: confirmed, hasLogoLayer: cur.layers.some((l) => l.kind === 'logo' && !l.hidden), sandboxImage: base?.mime === 'image/svg+xml' });
+    const { confirmed, brand } = await brandFor(ctx.tx);
+    const checks = creativeChecks({ copy: cur.copy, layers: cur.layers, format, width: base?.width ?? null, mime: base?.mime ?? null, brandConfirmed: confirmed, hasLogoLayer: cur.layers.some((l) => l.kind === 'logo' && !l.hidden), sandboxImage: base?.mime === 'image/svg+xml', brand });
     if (format !== c.format) checks.push({ key: 'safe_area', status: 'warn', message: `Aus ${c.format} abgeleitet – Bildausschnitt und Textpositionen im neuen Format prüfen.` });
     const [v] = await ctx.tx.insert(creativeVersions).values({ tenantId: ctx.tenantId, creativeId: copyRow!.id, versionNo: 1, baseAssetId: cur.baseAssetId, baseAdjust: cur.baseAdjust, layers: cur.layers, copy: cur.copy, checks, note: `Abgeleitet von „${c.name}“ Version ${cur.versionNo}`, createdBy: ctx.actor.userId }).returning({ id: creativeVersions.id });
     await ctx.tx.update(creatives).set({ currentVersionId: v!.id }).where(eq(creatives.id, copyRow!.id));

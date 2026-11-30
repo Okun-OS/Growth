@@ -67,7 +67,7 @@ export interface CreativeItem {
     renderAssetId: string | null;
     layers: Layer[];
     copy: { headline: string; primaryText: string; description: string; cta: string; hooks: string[]; keywords: string[] };
-    checks: { key: string; status: 'pass' | 'warn' | 'fail' | 'not_checked'; message: string }[];
+    checks: { key: string; status: 'pass' | 'warn' | 'fail' | 'not_checked'; message: string; details?: string[] }[];
     note: string;
     isAutosave: boolean;
     createdAt: string;
@@ -143,6 +143,8 @@ export function CreativeEditor({ creative, campaignId, brand, onClose }: { creat
   const [uploading, setUploading] = useState<null | 'image' | 'base'>(null);
   const [confirmClose, setConfirmClose] = useState(false);
   const [section, setSection] = useState<'text' | 'layers' | 'image' | 'checks' | 'versions'>('layers');
+  const [brandConfirm, setBrandConfirm] = useState(false);
+  const [brandAck, setBrandAck] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
   const [showSafe, setShowSafe] = useState(creative.format === '9:16');
   const [luma, setLuma] = useState<LumaMap | null>(null);
@@ -291,6 +293,8 @@ export function CreativeEditor({ creative, campaignId, brand, onClose }: { creat
 
   const close = () => (dirty ? setConfirmClose(true) : onClose());
   const blockers = v?.checks.filter((c) => c.status === 'fail') ?? [];
+  // S27: Abweichungen vom Markenprofil vor der Freigabe bewusst bestätigen
+  const brandDeviations = v?.checks.find((c) => c.key === 'brand_deviation' && c.status === 'warn')?.details ?? [];
   const isText = (l: Layer) => l.kind === 'text' || l.kind === 'cta' || l.kind === 'price';
   const SECTIONS = [
     ['layers', 'Ebenen'],
@@ -611,6 +615,13 @@ export function CreativeEditor({ creative, campaignId, brand, onClose }: { creat
                     {c.status === 'pass' ? <CheckCircle2 size={16} color="#4ade80" aria-hidden /> : null}
                     <span style={{ flex: 1 }}>
                       <Badge tone={c.status === 'pass' ? 'success' : c.status === 'fail' ? 'error' : c.status === 'warn' ? 'warning' : 'neutral'}>{c.status === 'pass' ? 'ok' : c.status === 'fail' ? 'Fehler' : c.status === 'warn' ? 'prüfen' : 'nicht geprüft'}</Badge> {c.message}
+                      {c.details?.length ? (
+                        <ul className="small" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                          {c.details.map((d) => (
+                            <li key={d}>{d}</li>
+                          ))}
+                        </ul>
+                      ) : null}
                     </span>
                   </li>
                 ))}
@@ -644,7 +655,13 @@ export function CreativeEditor({ creative, campaignId, brand, onClose }: { creat
               Version speichern
             </Button>
             {creative.status !== 'approved' && creative.status !== 'active' ? (
-              <Button icon={<CheckCircle2 size={16} />} loading={approve.isPending} disabled={dirty || blockers.length > 0} onClick={() => approve.mutate({ creativeId: creative.id, acknowledgeChecks: true })} title={dirty ? 'Bitte zuerst speichern' : undefined}>
+              <Button
+                icon={<CheckCircle2 size={16} />}
+                loading={approve.isPending}
+                disabled={dirty || blockers.length > 0}
+                onClick={() => (brandDeviations.length ? setBrandConfirm(true) : approve.mutate({ creativeId: creative.id, acknowledgeChecks: true }))}
+                title={dirty ? 'Bitte zuerst speichern' : undefined}
+              >
                 Prüfhinweise gelesen – freigeben
               </Button>
             ) : (
@@ -654,6 +671,49 @@ export function CreativeEditor({ creative, campaignId, brand, onClose }: { creat
           {dirty ? <Notice tone="info">Ungespeicherte Änderungen – zum Freigeben bitte zuerst speichern.</Notice> : null}
         </div>
       </div>
+      <Modal
+        open={brandConfirm}
+        onClose={() => setBrandConfirm(false)}
+        title="Abweichungen vom Markenprofil bestätigen"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setBrandConfirm(false)}>
+              Zurück zum Editor
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!brandAck}
+              loading={approve.isPending}
+              onClick={() =>
+                approve.mutate(
+                  { creativeId: creative.id, acknowledgeChecks: true, acknowledgeBrandDeviations: true },
+                  {
+                    onSuccess: () => {
+                      setBrandConfirm(false);
+                      setBrandAck(false);
+                    },
+                  },
+                )
+              }
+            >
+              Bestätigen und freigeben
+            </Button>
+          </>
+        }
+      >
+        <div className="stack" style={{ gap: 12 }}>
+          <p style={{ margin: 0 }}>Dieses Creative weicht vom bestätigten Markenprofil ab:</p>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {brandDeviations.map((d) => (
+              <li key={d}>{d}</li>
+            ))}
+          </ul>
+          <label className="check">
+            <input type="checkbox" checked={brandAck} onChange={(e) => setBrandAck(e.target.checked)} />
+            <span>Die Abweichungen sind für diese Kampagne gewollt. Die Bestätigung wird an dieser Version gespeichert.</span>
+          </label>
+        </div>
+      </Modal>
       <Modal
         open={confirmClose}
         onClose={() => setConfirmClose(false)}

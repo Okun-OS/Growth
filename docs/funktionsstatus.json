@@ -493,10 +493,10 @@
     },
     "S27": {
       "module": "Branding",
-      "status": "teilweise",
-      "impl": "Logo/Farben/Schriften aus dem Markenprofil, Logo unverändert proportional; Prüfung Logo-Mindestabstand und Textkontrast (Farbfläche exakt, Motiv geschätzt)",
-      "tests": "creatives.test.ts",
-      "note": "Bewusste Bestätigung von Kampagnenabweichungen vom Markenprofil folgt"
+      "status": "umgesetzt",
+      "impl": "Logo/Farben/Schriften aus dem Markenprofil, Logo unverändert proportional; Prüfung Logo-Mindestabstand und Textkontrast (Farbfläche exakt, Motiv geschätzt); Abweichungen vom Markenprofil (fremde Farben außer neutralen Grautönen, nicht hinterlegte Schriften, fremdes, gedrehtes oder transparentes Logo) als Prüfhinweis mit Einzelbefunden; Freigabe nur mit bewusster Bestätigung, gespeichert an der Version (creative_versions.brand_ack)",
+      "tests": "packages/core/test/creatives.test.ts (inkl. Abweichungen vom Markenprofil)",
+      "note": ""
     },
     "S28": {
       "module": "KI-Tools",

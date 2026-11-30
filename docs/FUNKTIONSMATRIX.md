@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 355 · 🟡 teilweise: 113 · 🧪 Testadapter: 21 · ⬜ offen: 41 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 356 · 🟡 teilweise: 112 · 🧪 Testadapter: 21 · ⬜ offen: 41 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -17,7 +17,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Kampagnen-Workspace (S. 23–27) | 30 | ✅ umgesetzt: 27 · 🟡 teilweise: 3 |
 | Kampagnenerstellung (S. 28–33) | 24 | ✅ umgesetzt: 18 · 🧪 Testadapter: 2 · 🟡 teilweise: 4 |
 | Kampagnenplattform, Anzeigenmanager & Publishing (S. 34–35, 64–70) | 40 | ✅ umgesetzt: 13 · 🧪 Testadapter: 6 · ⬜ offen: 10 · ⛔ blockiert: 2 · 📄 dokumentiert: 1 · 🟡 teilweise: 8 |
-| Creative Studio (S. 36, 41–47) | 40 | ✅ umgesetzt: 18 · 🧪 Testadapter: 1 · 🟡 teilweise: 17 · ⬜ offen: 4 |
+| Creative Studio (S. 36, 41–47) | 40 | ✅ umgesetzt: 19 · 🧪 Testadapter: 1 · 🟡 teilweise: 16 · ⬜ offen: 4 |
 | Leadformular- & Quiz-Builder (S. 37, 48–54) | 36 | ✅ umgesetzt: 24 · 🟡 teilweise: 12 |
 | KI-Landingpage-Builder (S. 38, 55–61) | 40 | 🟡 teilweise: 15 · ✅ umgesetzt: 22 · ⬜ offen: 3 |
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ✅ umgesetzt: 6 · 🟡 teilweise: 6 |
@@ -224,7 +224,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | S24 | Text | 45 | Text | ✅ umgesetzt | CreativeEditor | visuelle Prüfung per Browser-Skript (nicht automatisiert) |  |
 | S25 | Bild | 45 | Bild & Elemente | 🟡 teilweise | Bild- und Motivebene: eigenes Bild einfügen, Motiv ersetzen, Ausschnitt per Fokuspunkt, Zoom, Helligkeit, Kontrast, Sättigung (Original bleibt in früheren Versionen); Formen, Linien, Rahmen, Icons und Bilder als Ebenen – verschieben, skalieren, drehen, ausrichten, entfernen; Raster und Fanglinien optional | creatives.test.ts | Hintergrund freistellen erfordert KI-Bildbearbeitung (S28) |
 | S26 | Elemente | 45 | Bild & Elemente | 🟡 teilweise | Bild- und Motivebene: eigenes Bild einfügen, Motiv ersetzen, Ausschnitt per Fokuspunkt, Zoom, Helligkeit, Kontrast, Sättigung (Original bleibt in früheren Versionen); Formen, Linien, Rahmen, Icons und Bilder als Ebenen – verschieben, skalieren, drehen, ausrichten, entfernen; Raster und Fanglinien optional | creatives.test.ts | Hintergrund freistellen erfordert KI-Bildbearbeitung (S28) |
-| S27 | Branding | 45 | Branding | 🟡 teilweise | Logo/Farben/Schriften aus dem Markenprofil, Logo unverändert proportional; Prüfung Logo-Mindestabstand und Textkontrast (Farbfläche exakt, Motiv geschätzt) | creatives.test.ts | Bewusste Bestätigung von Kampagnenabweichungen vom Markenprofil folgt |
+| S27 | Branding | 45 | Branding | ✅ umgesetzt | Logo/Farben/Schriften aus dem Markenprofil, Logo unverändert proportional; Prüfung Logo-Mindestabstand und Textkontrast (Farbfläche exakt, Motiv geschätzt); Abweichungen vom Markenprofil (fremde Farben außer neutralen Grautönen, nicht hinterlegte Schriften, fremdes, gedrehtes oder transparentes Logo) als Prüfhinweis mit Einzelbefunden; Freigabe nur mit bewusster Bestätigung, gespeichert an der Version (creative_versions.brand_ack) | packages/core/test/creatives.test.ts (inkl. Abweichungen vom Markenprofil) |  |
 | S28 | KI-Tools | 45 | KI-Tools | ⬜ offen | — | — |  |
 | S29 | Typografie und Layout | 45 | Typografie & Ebenen | ✅ umgesetzt | Schriftart (Inter bzw. verfügbare Markenschriften), Stärke, Größe, Zeilenabstand, Laufweite, Ausrichtung, Farbe, Fläche; sichere Bereiche je Format; Ebenen sortieren, sperren, ausblenden, duplizieren, löschen; Undo/Redo und Tastaturkürzel | creatives.test.ts | Nicht verfügbare Markenschriften werden nicht angeboten (keine stille Ersatzschrift) |
 | S30 | Ebenen | 45 | Typografie & Ebenen | ✅ umgesetzt | Schriftart (Inter bzw. verfügbare Markenschriften), Stärke, Größe, Zeilenabstand, Laufweite, Ausrichtung, Farbe, Fläche; sichere Bereiche je Format; Ebenen sortieren, sperren, ausblenden, duplizieren, löschen; Undo/Redo und Tastaturkürzel | creatives.test.ts | Nicht verfügbare Markenschriften werden nicht angeboten (keine stille Ersatzschrift) |

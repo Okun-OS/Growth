@@ -67,9 +67,18 @@ export interface CreativeCopy {
 }
 
 export interface CreativeCheck {
-  key: 'spelling' | 'branding' | 'claims' | 'policy' | 'resolution' | 'rights' | 'safe_area' | 'text_density' | 'contrast' | 'layout';
+  key: 'spelling' | 'branding' | 'brand_deviation' | 'claims' | 'policy' | 'resolution' | 'rights' | 'safe_area' | 'text_density' | 'contrast' | 'layout';
   status: 'pass' | 'warn' | 'fail' | 'not_checked';
   message: string;
+  /** Einzelbefunde, z. B. Abweichungen vom Markenprofil (S27) */
+  details?: string[];
+}
+
+/** Bewusste Bestätigung von Abweichungen vom Markenprofil für diese Version (S27). */
+export interface CreativeBrandAck {
+  at: string;
+  by: string | null;
+  items: string[];
 }
 
 export const creatives = pgTable(
@@ -112,6 +121,7 @@ export const creativeVersions = pgTable(
     checks: jsonb('checks').$type<CreativeCheck[]>().notNull().default([]),
     note: text('note').notNull().default(''),
     isAutosave: boolean('is_autosave').notNull().default(false),
+    brandAck: jsonb('brand_ack').$type<CreativeBrandAck | null>(),
     createdBy: uuid('created_by'),
     createdByType: text('created_by_type').$type<'user' | 'ai'>().notNull().default('user'),
     createdAt: createdAt(),

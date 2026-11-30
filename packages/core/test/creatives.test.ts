@@ -168,3 +168,46 @@ describe('Creative-Editor: Elemente, Motiv und Prüfungen (S25–S27, S29–S30)
     expect(contrastRatio('rot', '#ffffff')).toBe(21);
   });
 });
+
+describe('Abweichungen vom Markenprofil (S27)', () => {
+  const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex');
+  const layer = (o: { id: string } & Record<string, unknown>) => ({ x: 0.1, y: 0.4, w: 0.3, h: 0.1, rotation: 0, locked: false, hidden: false, ...o });
+
+  it('erkennt fremde Farben, Schriften und veränderte Logos; Freigabe nur mit bewusster Bestätigung, die an der Version hängt', async () => {
+    const t = await setup();
+    const logo = await storeUpload(deps, { tenantId: t.tenantId, userId: t.userId }, { buffer: PNG, filename: 'logo.png', declaredMime: 'image/png', purpose: 'brand', rightsStatus: 'owned' });
+    const other = await storeUpload(deps, { tenantId: t.tenantId, userId: t.userId }, { buffer: PNG, filename: 'fremd.png', declaredMime: 'image/png', purpose: 'unchanged', rightsStatus: 'owned' });
+    await t.run('brand.update', { colors: [{ name: 'Blau', hex: '#1E40AF', role: 'primary' }, { name: 'Grün', hex: '#16A34A', role: 'accent' }], fonts: [{ family: 'Inter', role: 'heading', licensed: true }], logoAssetIds: [logo.id], confirm: true });
+    await t.run('creative.generate', { campaignId: t.campaignId, variants: 1 });
+    await drain(t.tenantId);
+    const [cr] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creatives).where(eq(creatives.campaignId, t.campaignId)));
+    const layers = [
+      layer({ id: 'cta', kind: 'cta', role: 'cta', text: 'Jetzt anfragen', style: { color: '#ffffff', background: '#FF7900' } }),
+      layer({ id: 'head', kind: 'text', role: 'headline', text: 'Neu im Programm', style: { fontFamily: 'Georgia', color: '#1E40AF' } }),
+      layer({ id: 'flaeche', kind: 'shape', shape: 'rect', style: { fill: '#333333' } }),
+      layer({ id: 'akzent', kind: 'shape', shape: 'line', style: { stroke: '#17a34b' } }),
+      layer({ id: 'logo', kind: 'logo', assetId: logo.id, x: 0.07, y: 0.06, w: 0.26, h: 0.08, rotation: 8 }),
+      layer({ id: 'logo2', kind: 'logo', assetId: other.id, x: 0.6, y: 0.06, w: 0.26, h: 0.08 }),
+    ];
+    const res = await t.run<{ versionId: string; checks: { key: string; status: string; details?: string[] }[] }>('creative.saveVersion', { creativeId: cr!.id, layers });
+    const dev = res.data.checks.find((c) => c.key === 'brand_deviation')!;
+    expect(dev.status).toBe('warn');
+    expect(dev.details).toEqual(
+      expect.arrayContaining([expect.stringMatching(/#FF7900 \(Button\)/), expect.stringMatching(/Schrift „Georgia“ \(Überschrift\)/), expect.stringMatching(/gedreht/), expect.stringMatching(/nicht aus dem Markenprofil/)]),
+    );
+    // Neutrale Grautöne und nahe Markenfarben gelten nicht als Abweichung
+    expect(dev.details!.some((d) => /#333333|#1E40AF|#17A34B/i.test(d))).toBe(false);
+
+    await expect(t.run('creative.approve', { creativeId: cr!.id, acknowledgeChecks: true })).rejects.toThrow(/weicht vom Markenprofil ab/);
+    const ok = await t.run<{ brandDeviations: string[] }>('creative.approve', { creativeId: cr!.id, acknowledgeChecks: true, acknowledgeBrandDeviations: true });
+    expect(ok.summary).toMatch(/4 Abweichung\(en\) vom Markenprofil bewusst bestätigt/);
+    const [v] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creativeVersions).where(eq(creativeVersions.id, res.data.versionId)));
+    expect(v!.brandAck).toMatchObject({ by: t.userId, items: expect.arrayContaining([expect.stringMatching(/Georgia/)]) });
+
+    // Markenkonform → keine Bestätigung nötig
+    const fixed = await t.run<{ versionId: string; checks: { key: string; status: string }[] }>('creative.saveVersion', { creativeId: cr!.id, layers: [layer({ id: 'cta', kind: 'cta', role: 'cta', text: 'Jetzt anfragen', style: { color: '#ffffff', background: '#1E40AF' } }), layer({ id: 'logo', kind: 'logo', assetId: logo.id })] });
+    expect(fixed.data.checks.find((c) => c.key === 'brand_deviation')!.status).toBe('pass');
+    const again = await t.run<{ brandDeviations: string[] }>('creative.approve', { creativeId: cr!.id, acknowledgeChecks: true });
+    expect(again.data.brandDeviations).toEqual([]);
+  });
+});
