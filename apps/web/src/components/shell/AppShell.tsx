@@ -7,6 +7,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { Home, Layers, Users } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 import { ProfileMenu } from './ProfileMenu';
+import { TourProvider } from '../tour/ProductTour';
 import { confirmLeaveIfDirty } from '../../app/unsaved';
 
 const NAV = [
@@ -46,6 +47,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
   };
 
   return (
+    <TourProvider>
     <div className="shell">
       <a className="skip-link" href="#main">
         Zum Inhalt springen
@@ -65,7 +67,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
         >
           <BrandLogo />
         </Link>
-        <nav className="mainnav" aria-label="Hauptnavigation">
+        <nav className="mainnav" aria-label="Hauptnavigation" data-tour="nav">
           {NAV.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} className="mainnav__item" onClick={(e) => onNav(e, to)}>
               <Icon size={20} aria-hidden />
@@ -74,14 +76,19 @@ export function AppShell({ children }: { children?: ReactNode }) {
           ))}
         </nav>
         <div className="topbar__actions">
-          <NotificationBell onNavigate={(path) => navigate(path)} />
-          <ProfileMenu />
+          <span className="tour-anchor" data-tour="notifications">
+            <NotificationBell onNavigate={(path) => navigate(path)} />
+          </span>
+          <span className="tour-anchor" data-tour="profile-menu">
+            <ProfileMenu />
+          </span>
         </div>
       </header>
       <main id="main" tabIndex={-1}>
         {children ?? <Outlet />}
       </main>
     </div>
+    </TourProvider>
   );
 }
 

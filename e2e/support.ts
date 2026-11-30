@@ -21,7 +21,7 @@ export async function mailToken(request: APIRequestContext, email: string, pathP
 }
 
 /** Verifiziertes Konto mit eigenem Unternehmen; der Browser-Kontext ist danach angemeldet. */
-export async function createAccount(context: BrowserContext, opts: { company?: string; name?: string } = {}) {
+export async function createAccount(context: BrowserContext, opts: { company?: string; name?: string; tour?: boolean } = {}) {
   const request = context.request;
   const email = uniqueEmail('e2e');
   let res = await request.post('/api/auth/register', { headers: H, data: { email, password: PASSWORD, displayName: opts.name ?? 'E2E Testperson', acceptTerms: true, acceptPrivacy: true } });
@@ -35,6 +35,11 @@ export async function createAccount(context: BrowserContext, opts: { company?: s
   const { tenantId, access } = (await res.json()) as { tenantId: string; access?: string };
   // Neue Unternehmen erhalten Zugang erst nach Tarif oder Demo – hier per Testtarif (Testmodus, keine Zahlung)
   if (access === 'pending') await bookSandboxTariff(context);
+  // Produkttour nur in Tests zeigen, die sie prüfen (sonst überdeckt sie die Seite beim ersten Aufruf)
+  if (!opts.tour) {
+    const t = await request.post('/api/me/tour', { headers: H, data: { completed: true } });
+    expect(t.ok(), await t.text()).toBeTruthy();
+  }
   return { email, tenantId };
 }
 

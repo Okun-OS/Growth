@@ -47,6 +47,8 @@ export const users = pgTable(
     displayName: text('display_name').notNull().default(''),
     locale: text('locale').notNull().default('de-DE'),
     themePreference: text('theme_preference').$type<'system' | 'dark' | 'light'>().notNull().default('dark'),
+    /** Produkttour beim ersten Login abgeschlossen bzw. übersprungen (null = noch nicht gesehen) */
+    tourCompletedAt: ts('tour_completed_at'),
     /** ID beim externen Auth-Provider (z. B. Supabase auth.users.id) */
     authProviderUserId: text('auth_provider_user_id'),
     status: text('status').$type<'active' | 'disabled'>().notNull().default('active'),

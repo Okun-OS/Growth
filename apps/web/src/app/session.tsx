@@ -9,6 +9,7 @@ export interface SessionData {
   displayName: string;
   emailVerified: boolean;
   themePreference: 'system' | 'dark' | 'light';
+  tourCompletedAt: string | null;
   mfaEnabled: boolean;
   mfaVerified: boolean;
   activeTenantId: string | null;

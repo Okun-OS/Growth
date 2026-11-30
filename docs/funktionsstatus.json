@@ -733,8 +733,8 @@
       "module": "Modus, Fortschritt, Dashboard",
       "status": "umgesetzt",
       "impl": "onboarding.ts, OnboardingPage",
-      "tests": "settings-api.test.ts",
-      "note": "Fortschritt aus echten Daten; Dashboard nach Vorgabe OKUN erst nach Freischaltung (Tarif oder Demo) statt sofort (O16)"
+      "tests": "settings-api.test.ts, e2e/tour.spec.ts, e2e/onboarding.spec.ts",
+      "note": "Fortschritt aus echten Daten; Dashboard nach Vorgabe OKUN erst nach Freischaltung (Tarif oder Demo) statt sofort (O16); Produkttour beim ersten Login (12 Schritte mit Hervorhebung der Knöpfe, erneut startbar im Profilmenü, components/tour/ProductTour.tsx)"
     },
     "O17-O18": {
       "module": "KI-Erstgespräch & Transkription",

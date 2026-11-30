@@ -13,6 +13,7 @@ import {
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
+  type Ref,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
@@ -36,7 +37,7 @@ export function Button({
   disabled,
   type = 'button',
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: 'sm' | 'lg'; loading?: boolean; block?: boolean; pill?: boolean; icon?: ReactNode }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: 'sm' | 'lg'; loading?: boolean; block?: boolean; pill?: boolean; icon?: ReactNode; ref?: Ref<HTMLButtonElement> }) {
   const cls = ['btn', variant !== 'secondary' ? `btn--${variant}` : '', size ? `btn--${size}` : '', block ? 'btn--block' : '', pill ? 'btn--pill' : '', className].filter(Boolean).join(' ');
   return (
     <button {...rest} type={type} className={cls} aria-busy={loading || undefined} disabled={Boolean(loading || disabled)}>

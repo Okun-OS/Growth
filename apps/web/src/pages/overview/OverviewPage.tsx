@@ -92,13 +92,13 @@ export default function OverviewPage() {
       </section>
 
       <div style={{ margin: '4px 0 22px' }}>
-        <GrowthAiInput draftKey="overview" busy={sending} onSend={(text, att, tr) => void askAi(text, undefined, att, tr)} />
+        <GrowthAiInput tourId="growth-ai" draftKey="overview" busy={sending} onSend={(text, att, tr) => void askAi(text, undefined, att, tr)} />
       </div>
 
       <OnboardingCard />
       <GuidanceCard />
 
-      <nav className="quick-actions" aria-label="Schnellaktionen" style={{ marginBottom: 32 }}>
+      <nav className="quick-actions" aria-label="Schnellaktionen" style={{ marginBottom: 32 }} data-tour="quick-actions">
         <button type="button" className="quick-action" onClick={() => navigate('/campaigns/new')}>
           <Megaphone size={20} aria-hidden /> Neue Kampagne starten
         </button>
@@ -120,7 +120,7 @@ export default function OverviewPage() {
         <PeriodSelect value={period} />
       </div>
 
-      <div className="grid grid--4" style={{ marginBottom: 16 }}>
+      <div className="grid grid--4" style={{ marginBottom: 16 }} data-tour="kpis">
         {!d ? (
           [0, 1, 2, 3].map((i) => <Skeleton key={i} height={118} />)
         ) : (

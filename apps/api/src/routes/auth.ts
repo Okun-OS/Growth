@@ -22,6 +22,7 @@ import {
   startMfaSetup,
   switchTenant,
   updateThemePreference,
+  updateTourState,
   verifyEmail,
   verifyMfa,
   type CoreDeps,
@@ -162,6 +163,14 @@ export async function registerAuthRoutes(app: FastifyInstance, deps: CoreDeps) {
     await updateThemePreference(deps, auth.session.userId, theme);
     return { ok: true };
   });
+
+  // Produkttour: erledigt bzw. erneut ansehen
+  app.post('/api/me/tour', async (req) => {
+    const auth = requireSession(req);
+    const { completed } = z.object({ completed: z.boolean() }).parse(req.body);
+    await updateTourState(deps, auth.session.userId, completed);
+    return { ok: true };
+  });
 }
 
 function publicSession(s: import('@okun/core').SessionInfo) {
@@ -171,6 +180,7 @@ function publicSession(s: import('@okun/core').SessionInfo) {
     displayName: s.displayName,
     emailVerified: s.emailVerified,
     themePreference: s.themePreference,
+    tourCompletedAt: s.tourCompletedAt,
     mfaEnabled: s.mfaEnabled,
     mfaVerified: s.mfaVerified,
     activeTenantId: s.activeTenantId,

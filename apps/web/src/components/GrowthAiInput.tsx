@@ -15,6 +15,8 @@ export interface Attachment {
 }
 
 interface Props {
+  /** Markierung für die Produkttour (data-tour) */
+  tourId?: string;
   draftKey: string;
   placeholder?: string;
   onSend: (text: string, attachments: Attachment[], transcribed: boolean) => void;
@@ -31,7 +33,7 @@ function readDraft(key: string): string {
   }
 }
 
-export function GrowthAiInput({ draftKey, placeholder = 'Sag einfach, was du erreichen möchtest …', onSend, busy, compact, autoFocus }: Props) {
+export function GrowthAiInput({ draftKey, placeholder = 'Sag einfach, was du erreichen möchtest …', onSend, busy, compact, autoFocus, tourId }: Props) {
   const [text, setText] = useState(() => readDraft(draftKey));
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [transcribed, setTranscribed] = useState(false);
@@ -147,7 +149,7 @@ export function GrowthAiInput({ draftKey, placeholder = 'Sag einfach, was du err
   return (
     <div className="stack" style={{ gap: 8 }}>
       {recording ? (
-        <div className="ai-input" role="group" aria-label="Aufnahme läuft">
+        <div className="ai-input" role="group" aria-label="Aufnahme läuft" data-tour={tourId}>
           <span className="recording-dot" aria-hidden />
           <span className="eyebrow" style={{ letterSpacing: '0.2em', fontSize: 12 }}>
             Growth AI / Aufnahme läuft
@@ -165,7 +167,7 @@ export function GrowthAiInput({ draftKey, placeholder = 'Sag einfach, was du err
           </button>
         </div>
       ) : (
-        <div className="ai-input" style={compact ? { width: '100%' } : undefined}>
+        <div className="ai-input" style={compact ? { width: '100%' } : undefined} data-tour={tourId}>
           <Sparkles className="ai-input__icon" size={26} aria-hidden />
           <label className="sr-only" htmlFor={`ai-${draftKey}`}>
             Nachricht an Growth AI

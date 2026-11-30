@@ -52,7 +52,11 @@ test('Registrierung, Bestätigung, Anmeldung und Unternehmen anlegen', async ({ 
   await page.getByRole('button', { name: 'Test-Zahlungsmethode bestätigen' }).click();
   await expect(page.getByText(/Tarif Growth Subscription .* aktiv/)).toBeVisible();
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page).toHaveURL(/\/onboarding$/);
+  // Erster Besuch im Kundenbereich: Produkttour startet; hier übersprungen (eigener Test in tour.spec.ts)
+  const tour = page.getByRole('dialog', { name: 'Willkommen bei OKUN Growth' });
+  await expect(tour).toBeVisible();
+  await tour.getByRole('button', { name: 'Tour überspringen' }).click();
+  await expect(tour).toHaveCount(0);
 
   await page.goto('/overview');
   const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });

@@ -5,12 +5,13 @@
  */
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, Building2, ChevronDown, CreditCard, LifeBuoy, LogOut, Monitor, Moon, Palette, PlugZap, Repeat, ShieldCheck, Sun, UserRound, UsersRound } from 'lucide-react';
+import { Bell, Building2, ChevronDown, Compass, CreditCard, LifeBuoy, LogOut, Monitor, Moon, Palette, PlugZap, Repeat, ShieldCheck, Sun, UserRound, UsersRound } from 'lucide-react';
 import { ROLE_LABEL } from '@okun/shared';
 import { apiPost } from '../../app/api';
 import { initials, useSession } from '../../app/session';
 import { usePopover } from '../ui';
 import { confirmLeaveIfDirty } from '../../app/unsaved';
+import { useTour } from '../tour/ProductTour';
 
 const ITEMS = [
   { to: '/settings/account', label: 'Mein Profil', icon: UserRound },
@@ -26,6 +27,7 @@ const ITEMS = [
 
 export function ProfileMenu() {
   const pop = usePopover();
+  const tour = useTour();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { session, role, tenantName, setTheme, refresh } = useSession();
@@ -108,6 +110,21 @@ export function ProfileMenu() {
             </div>
           </div>
           <div className="menu__section">
+            {tour ? (
+              <button
+                type="button"
+                role="menuitem"
+                className="menu__item"
+                onClick={() => {
+                  if (!confirmLeaveIfDirty()) return;
+                  pop.setOpen(false);
+                  tour.start();
+                }}
+              >
+                <Compass size={18} aria-hidden />
+                Produkttour starten
+              </button>
+            ) : null}
             <button
               type="button"
               role="menuitem"

@@ -79,7 +79,7 @@ export default function LeadsPage() {
             <p>Alle Anfragen aus Meta, Google, OKUN-Formularen, manuellen Einträgen und Importen – an einem Ort.</p>
           </div>
         </div>
-        <div className="row" style={{ flexWrap: 'wrap' }}>
+        <div className="row" style={{ flexWrap: 'wrap' }} data-tour="lead-actions">
           <PeriodSelect value={period} />
           <Link to="/leads/performance" className="btn btn--outline" aria-current={active === 'performance' ? 'page' : undefined}>
             <BarChart3 size={16} aria-hidden /> Performance <ChevronRight size={14} aria-hidden />
@@ -144,7 +144,7 @@ export default function LeadsPage() {
         )}
       </div>
 
-      <nav className="subnav" aria-label="Bereiche des Lead Centers">
+      <nav className="subnav" aria-label="Bereiche des Lead Centers" data-tour="lead-sections">
         {LOCAL_NAV.map((n) => (
           <Link key={n.key} to={'to' in n ? n.to : `/leads${n.key === 'pipeline' ? '' : `/${n.key}`}`} className="subnav__item" aria-current={active === n.key ? 'page' : undefined}>
             {n.icon} {n.label}

@@ -6924,3 +6924,119 @@ tr.is-changed td {
   text-align: center;
   padding: 18px 16px 24px;
 }
+
+/* Produkttour: Hervorhebung einzelner Knöpfe und Bereiche */
+.tour-anchor {
+  display: inline-flex;
+  align-items: center;
+}
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+.tour__dim {
+  position: fixed;
+  inset: 0;
+  background: rgba(3, 3, 6, 0.74);
+}
+.tour__spot {
+  position: fixed;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 9999px rgba(3, 3, 6, 0.74),
+    0 0 0 2px var(--brand, #ff7900),
+    0 0 28px 6px rgba(255, 121, 0, 0.45);
+  transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
+  pointer-events: none;
+}
+.tour__card {
+  position: fixed;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  background: var(--surface-2, #141418);
+  color: var(--text, #f4f4f5);
+  border: 1px solid rgba(255, 121, 0, 0.5);
+  border-radius: 18px;
+  padding: 16px 18px 18px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+}
+.tour__card--center {
+  top: 50%;
+  left: 50%;
+  width: min(460px, calc(100vw - 32px));
+  transform: translate(-50%, -50%);
+}
+.tour__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.tour__count {
+  font-size: 12px;
+  opacity: 0.7;
+}
+.tour__close {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 8px;
+}
+.tour__close:focus-visible {
+  outline: 2px solid var(--brand, #ff7900);
+}
+.tour__card h2 {
+  font-size: 20px;
+  margin: 6px 0;
+}
+.tour__card p {
+  margin: 0 0 14px;
+  line-height: 1.5;
+  opacity: 0.92;
+}
+.tour__progress {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+.tour__progress span {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.tour__progress span.is-done {
+  background: var(--brand, #ff7900);
+}
+.tour__actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 639px) {
+  .tour__card,
+  .tour__card--center {
+    top: auto;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    width: auto;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour__spot {
+    transition: none;
+  }
+}
+[data-tour] {
+  scroll-margin-top: 96px;
+}
+@media (max-width: 639px) {
+  body.tour-open #main {
+    padding-bottom: 70vh;
+  }
+}

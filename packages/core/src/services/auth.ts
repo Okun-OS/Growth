@@ -152,6 +152,8 @@ export interface SessionInfo {
   displayName: string;
   emailVerified: boolean;
   themePreference: 'system' | 'dark' | 'light';
+  /** Produkttour abgeschlossen bzw. übersprungen (ISO-Zeitpunkt) oder null */
+  tourCompletedAt: string | null;
   mfaEnabled: boolean;
   mfaVerified: boolean;
   activeTenantId: string | null;
@@ -226,6 +228,7 @@ export async function resolveSession(deps: CoreDeps, token: string): Promise<Ses
     displayName: row.u.displayName,
     emailVerified: Boolean(row.u.emailVerifiedAt),
     themePreference: row.u.themePreference,
+    tourCompletedAt: row.u.tourCompletedAt?.toISOString() ?? null,
     mfaEnabled: Boolean(mfa?.confirmedAt),
     mfaVerified: row.s.mfaVerified,
     activeTenantId,
@@ -338,6 +341,11 @@ export async function verifyMfa(deps: CoreDeps, session: SessionInfo, code: stri
 
 export async function updateThemePreference(deps: CoreDeps, userId: string, theme: 'system' | 'dark' | 'light'): Promise<void> {
   await deps.db.system.update(users).set({ themePreference: theme, updatedAt: new Date() }).where(eq(users.id, userId));
+}
+
+/** Produkttour als erledigt markieren bzw. zurücksetzen (persönliche Einstellung, keine Unternehmensdaten) */
+export async function updateTourState(deps: CoreDeps, userId: string, completed: boolean): Promise<void> {
+  await deps.db.system.update(users).set({ tourCompletedAt: completed ? new Date() : null, updatedAt: new Date() }).where(eq(users.id, userId));
 }
 
 /** Für Tests/Diagnose: Fingerprint der aktiven Sitzungen eines Nutzers. */

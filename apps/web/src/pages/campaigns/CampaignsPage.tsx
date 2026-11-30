@@ -109,6 +109,7 @@ export default function CampaignsPage() {
         </div>
         <button
           type="button"
+          data-tour="campaign-ai"
           className="card card--accent row"
           style={{ cursor: 'pointer', padding: '14px 20px', gap: 16, textAlign: 'left', color: 'inherit', font: 'inherit' }}
           onClick={async () => navigate(`/ai/${await startConversation({ contextType: 'global', message: '' })}`)}
@@ -211,7 +212,7 @@ export default function CampaignsPage() {
       <div className="grid grid--3">
         {!d ? [0, 1, 2].map((i) => <Skeleton key={i} height={210} />) : d.campaigns.map((c) => <CampaignCard key={c.id} c={c} days={days} />)}
         {d ? (
-          <Link to="/campaigns/new" className="card card--dashed campaign-card" style={{ alignItems: 'center', justifyContent: 'center', textAlign: 'center', textDecoration: 'none', color: 'inherit' }}>
+          <Link to="/campaigns/new" data-tour="new-campaign" className="card card--dashed campaign-card" style={{ alignItems: 'center', justifyContent: 'center', textAlign: 'center', textDecoration: 'none', color: 'inherit' }}>
             <span className="icon-tile" style={{ borderRadius: 99, width: 60, height: 60 }}>
               <Plus size={30} aria-hidden />
             </span>
