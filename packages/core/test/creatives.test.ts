@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
-import { ads, creativeGenerationJobs, creatives, creativeVersions, jobs, withTenant } from '@okun/db';
-import { buildJobHandlers, JobWorker, runAction, validateAd, type Actor } from '../src/index.js';
+import { ads, assets, creativeGenerationJobs, creatives, creativeVersions, jobs, withTenant } from '@okun/db';
+import { buildJobHandlers, contrastRatio, JobWorker, runAction, storeUpload, validateAd, type Actor } from '../src/index.js';
 import { createUserWithTenant, testCore } from './helpers.js';
 
 const deps = testCore();
@@ -103,5 +103,68 @@ describe('Creative Studio (S01–S40)', () => {
       return tx.select().from(creativeVersions).where(eq(creativeVersions.id, c2!.currentVersionId!));
     });
     expect(v!.checks.filter((c) => c.key === 'safe_area').length).toBeGreaterThan(0);
+  });
+});
+
+describe('Creative-Editor: Elemente, Motiv und Prüfungen (S25–S27, S29–S30)', () => {
+  const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex');
+  const layer = (o: { id: string } & Record<string, unknown>) => ({ x: 0.1, y: 0.4, w: 0.3, h: 0.1, rotation: 0, locked: false, hidden: false, ...o });
+
+  it('Formen, Icons, Typografie und Motivanpassung werden gespeichert; neues Motiv lässt frühere Versionen unverändert', async () => {
+    const t = await setup();
+    await t.run('creative.generate', { campaignId: t.campaignId, variants: 1, format: '9:16' });
+    await drain(t.tenantId);
+    const [cr] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creatives).where(eq(creatives.campaignId, t.campaignId)));
+    const [v1] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creativeVersions).where(eq(creativeVersions.id, cr!.currentVersionId!)));
+    const layers = [
+      layer({ id: 'form', kind: 'shape', shape: 'rect', style: { fill: '#080A0D', opacity: 0.6, radius: 0.02 } }),
+      layer({ id: 'linie', kind: 'shape', shape: 'line', style: { stroke: '#FF7900', strokeWidth: 0.004 } }),
+      layer({ id: 'icon', kind: 'icon', icon: 'check', style: { color: '#FF7900' } }),
+      layer({ id: 'text', kind: 'text', role: 'subline', text: 'Kostenloser Check', style: { fontFamily: 'Inter', fontSize: 0.03, fontWeight: 600, color: '#ffffff', lineHeight: 1.3, letterSpacing: 0.02 } }),
+      // Button mit schlechtem Kontrast, oben im unsicheren Story-Bereich
+      layer({ id: 'cta', kind: 'cta', role: 'cta', text: 'Jetzt anfragen', y: 0.05, style: { color: '#ffffff', background: '#ffd27f' } }),
+      // ragt über den Rand
+      layer({ id: 'rand', kind: 'shape', shape: 'ellipse', x: 0.9, w: 0.3, style: { fill: '#FF7900' } }),
+    ];
+    const baseAdjust = { zoom: 1.4, focusX: 0.3, focusY: 0.6, brightness: 1.1, contrast: 1.05, saturation: 0.9 };
+    const res = await t.run<{ versionId: string; checks: { key: string; status: string }[] }>('creative.saveVersion', { creativeId: cr!.id, expectedVersionId: v1!.id, layers, baseAdjust, note: 'Elemente' });
+    const by = (k: string) => res.data.checks.find((c) => c.key === k)!.status;
+    expect(by('contrast')).toBe('warn');
+    expect(by('layout')).toBe('warn');
+    expect(by('safe_area')).toBe('warn');
+    const [v2] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creativeVersions).where(eq(creativeVersions.id, res.data.versionId)));
+    expect(v2!.baseAdjust).toEqual(baseAdjust);
+    expect(v2!.layers.map((l) => l.kind)).toEqual(['shape', 'shape', 'icon', 'text', 'cta', 'shape']);
+    expect(v2!.layers[0]).toMatchObject({ shape: 'rect', style: { opacity: 0.6 } });
+
+    // Ungültige Form bzw. Werte werden abgewiesen
+    await expect(t.run('creative.saveVersion', { creativeId: cr!.id, layers: [layer({ id: 'x', kind: 'shape', shape: 'stern' })] })).rejects.toMatchObject({ code: 'validation' });
+    await expect(t.run('creative.saveVersion', { creativeId: cr!.id, baseAdjust: { ...baseAdjust, zoom: 5 } })).rejects.toMatchObject({ code: 'validation' });
+
+    // Motiv ersetzen: neue Version mit neuem Original, alte Versionen behalten ihr Motiv
+    const up = await storeUpload(deps, { tenantId: t.tenantId, userId: t.userId }, { buffer: PNG, filename: 'motiv.png', declaredMime: 'image/png', purpose: 'background', campaignId: t.campaignId });
+    const fixed = layers.map((l) => (l.id === 'cta' ? { ...l, y: 0.5, style: { color: '#080A0D', background: '#FF7900' } } : l)).filter((l) => l.id !== 'rand');
+    const res3 = await t.run<{ versionId: string; checks: { key: string; status: string }[] }>('creative.saveVersion', { creativeId: cr!.id, layers: fixed, baseAssetId: up.id });
+    const [v3] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creativeVersions).where(eq(creativeVersions.id, res3.data.versionId)));
+    expect(v3!.baseAssetId).toBe(up.id);
+    expect(v3!.baseAdjust).toEqual(baseAdjust);
+    const [old] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creativeVersions).where(eq(creativeVersions.id, v1!.id)));
+    expect(old!.baseAssetId).toBe(v1!.baseAssetId);
+    expect(res3.data.checks.find((c) => c.key === 'contrast')!.status).toBe('pass');
+    expect(res3.data.checks.find((c) => c.key === 'layout')!.status).toBe('pass');
+
+    // Fremde Motive sind nicht verwendbar
+    const other = await setup();
+    const foreign = await storeUpload(deps, { tenantId: other.tenantId, userId: other.userId }, { buffer: PNG, filename: 'fremd.png', declaredMime: 'image/png', purpose: 'background' });
+    await expect(t.run('creative.saveVersion', { creativeId: cr!.id, baseAssetId: foreign.id })).rejects.toThrow(/nicht gefunden/);
+    const [a] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(assets).where(eq(assets.id, foreign.id)));
+    expect(a).toBeUndefined();
+  });
+
+  it('Kontrastberechnung nach WCAG', () => {
+    expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 0);
+    expect(contrastRatio('#080A0D', '#FF7900')).toBeGreaterThan(4.5);
+    expect(contrastRatio('#ffffff', '#ffd27f')).toBeLessThan(4.5);
+    expect(contrastRatio('rot', '#ffffff')).toBe(21);
   });
 });

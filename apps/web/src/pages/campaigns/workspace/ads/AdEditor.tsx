@@ -86,7 +86,7 @@ export function AdEditor({ ad, campaignId, platform, onClose, companyName }: { a
                   <div className="row" style={{ flexWrap: 'wrap', gap: 10 }} role="radiogroup" aria-label="Motiv">
                     {approved.map((c) => (
                       <button key={c.id} type="button" role="radio" aria-checked={versionIds.includes(c.version!.id)} className="variant-thumb pick-thumb" onClick={() => setVersionIds([c.version!.id])}>
-                        <CreativePreview baseAssetId={c.version!.baseAssetId} renderAssetId={c.version!.renderAssetId} layers={c.version!.layers} format={c.format} preferRender />
+                        <CreativePreview baseAssetId={c.version!.baseAssetId} renderAssetId={c.version!.renderAssetId} layers={c.version!.layers} format={c.format} adjust={c.version!.baseAdjust} preferRender />
                         <span className="small">{c.name}</span>
                       </button>
                     ))}
@@ -219,7 +219,7 @@ export function AdPreview({ platform, content, url, companyName, creative = null
           </div>
           <p className="preview-meta__text">{content.primaryText || 'Primärtext …'}</p>
           {creative?.version ? (
-            <CreativePreview baseAssetId={creative.version.baseAssetId} renderAssetId={creative.version.renderAssetId} layers={creative.version.layers} format={creative.format} preferRender />
+            <CreativePreview baseAssetId={creative.version.baseAssetId} renderAssetId={creative.version.renderAssetId} layers={creative.version.layers} format={creative.format} adjust={creative.version.baseAdjust} preferRender />
           ) : (
             <div className="preview-meta__image">Motiv aus dem Creative Studio</div>
           )}

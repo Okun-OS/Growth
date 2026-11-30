@@ -323,7 +323,7 @@ function Gallery({ s, campaignId, onOpen, compact = false }: { s: StudioData; ca
         {list.map((c) => (
           <article key={c.id} className="creative-card" data-selected={selection.has(c.id)}>
             <button type="button" className="creative-card__preview" onClick={() => onOpen(c.id)} aria-label={`${c.name} bearbeiten`}>
-              <CreativePreview baseAssetId={c.version?.baseAssetId ?? null} renderAssetId={c.version?.renderAssetId} layers={c.version?.layers ?? []} format={c.format} />
+              <CreativePreview baseAssetId={c.version?.baseAssetId ?? null} renderAssetId={c.version?.renderAssetId} layers={c.version?.layers ?? []} format={c.format} adjust={c.version?.baseAdjust} />
             </button>
             <div className="creative-card__meta">
               <label className="check">
@@ -421,7 +421,7 @@ function VariantsView({ s, onOpen }: { s: StudioData; onOpen: (id: string) => vo
           <div className="row" style={{ flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
             {[m, ...variantsOf(m.id)].map((c) => (
               <button key={c.id} type="button" className="variant-thumb" onClick={() => onOpen(c.id)}>
-                <CreativePreview baseAssetId={c.version?.baseAssetId ?? null} renderAssetId={c.version?.renderAssetId} layers={c.version?.layers ?? []} format={c.format} />
+                <CreativePreview baseAssetId={c.version?.baseAssetId ?? null} renderAssetId={c.version?.renderAssetId} layers={c.version?.layers ?? []} format={c.format} adjust={c.version?.baseAdjust} />
                 <span className="small">
                   {c.format} · {STATUS[c.status].label}
                 </span>

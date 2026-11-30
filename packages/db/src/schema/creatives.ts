@@ -10,7 +10,10 @@ import { campaigns } from './campaigns.js';
 export type CreativeFormat = '1:1' | '4:5' | '9:16' | '16:9' | '1.91:1';
 export type CreativeType = 'image' | 'video' | 'carousel' | 'text';
 
-/** Strukturierte Ebene (Text, Logo, Preis, CTA, Form) – separat editierbar (S03, S24–S30). */
+export type CreativeShape = 'rect' | 'ellipse' | 'line' | 'frame';
+export type CreativeIcon = 'check' | 'star' | 'arrow' | 'calendar' | 'pin' | 'heart' | 'phone' | 'bolt';
+
+/** Strukturierte Ebene (Text, Logo, Preis, CTA, Form, Icon, Bild) – separat editierbar (S03, S24–S30). */
 export interface CreativeLayer {
   id: string;
   kind: 'text' | 'logo' | 'price' | 'cta' | 'shape' | 'image' | 'icon';
@@ -23,6 +26,8 @@ export interface CreativeLayer {
   locked: boolean;
   hidden: boolean;
   text?: string;
+  shape?: CreativeShape;
+  icon?: CreativeIcon;
   style?: {
     fontFamily?: string;
     fontSize?: number; // relativ zur Höhe (0..1)
@@ -31,8 +36,25 @@ export interface CreativeLayer {
     background?: string;
     align?: 'left' | 'center' | 'right';
     radius?: number;
+    /** Formen: Füllung/Kontur, Konturstärke relativ zur Höhe */
+    fill?: string;
+    stroke?: string;
+    strokeWidth?: number;
+    opacity?: number;
+    lineHeight?: number;
+    letterSpacing?: number; // in em
   };
   assetId?: string;
+}
+
+/** Anpassung des Motivs (S25): Ausschnitt/Zoom und Bildwerte – das Original bleibt unverändert gespeichert. */
+export interface CreativeBaseAdjust {
+  zoom: number; // 1..3
+  focusX: number; // 0..1
+  focusY: number;
+  brightness: number; // 0.5..1.5
+  contrast: number;
+  saturation: number; // 0..2
 }
 
 export interface CreativeCopy {
@@ -45,7 +67,7 @@ export interface CreativeCopy {
 }
 
 export interface CreativeCheck {
-  key: 'spelling' | 'branding' | 'claims' | 'policy' | 'resolution' | 'rights' | 'safe_area' | 'text_density';
+  key: 'spelling' | 'branding' | 'claims' | 'policy' | 'resolution' | 'rights' | 'safe_area' | 'text_density' | 'contrast' | 'layout';
   status: 'pass' | 'warn' | 'fail' | 'not_checked';
   message: string;
 }
@@ -85,6 +107,7 @@ export const creativeVersions = pgTable(
     baseAssetId: uuid('base_asset_id'),
     renderAssetId: uuid('render_asset_id'),
     layers: jsonb('layers').$type<CreativeLayer[]>().notNull().default([]),
+    baseAdjust: jsonb('base_adjust').$type<CreativeBaseAdjust | null>(),
     copy: jsonb('copy').$type<CreativeCopy>().notNull(),
     checks: jsonb('checks').$type<CreativeCheck[]>().notNull().default([]),
     note: text('note').notNull().default(''),

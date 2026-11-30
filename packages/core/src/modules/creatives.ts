@@ -27,7 +27,7 @@ import {
 } from '@okun/db';
 import type { ImageRequest } from '@okun/integrations';
 import { defineAction } from '../actions/framework.js';
-import { AppError, conflict, notFound, precondition } from '../errors.js';
+import { AppError, conflict, invalid, notFound, precondition } from '../errors.js';
 import { enqueueJob } from '../jobs.js';
 import type { CoreDeps } from '../deps.js';
 import { registerJobHandlers } from '../worker/handlers.js';
@@ -69,6 +69,23 @@ Sprache: Deutsch, Du-Ansprache.`;
 
 // ---------------------------------------------------------------- Qualitätsprüfung (S04, S27)
 
+function luminance(hex: string): number | null {
+  const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hex.trim());
+  if (!m) return null;
+  const h = m[1]!.length === 3 ? m[1]!.split('').map((c) => c + c).join('') : m[1]!;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+/** WCAG-Kontrastverhältnis zweier Hex-Farben; unbekannte Farben gelten als ausreichend (keine Fehlwarnung). */
+export function contrastRatio(a: string, b: string): number {
+  const la = luminance(a);
+  const lb = luminance(b);
+  if (la === null || lb === null) return 21;
+  const [hi, lo] = la > lb ? [la, lb] : [lb, la];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 export function creativeChecks(input: { copy: CreativeCopy; layers: CreativeLayer[]; format: CreativeFormat; width: number | null; mime: string | null; brandConfirmed: boolean; hasLogoLayer: boolean; sandboxImage: boolean }): CreativeCheck[] {
   const checks: CreativeCheck[] = [];
   const allText = [input.copy.headline, input.copy.primaryText, input.copy.description, ...input.layers.filter((l) => l.text).map((l) => l.text ?? '')].join(' ');
@@ -92,7 +109,30 @@ export function creativeChecks(input: { copy: CreativeCopy; layers: CreativeLaye
       ? { key: 'resolution', status: 'pass', message: `Auflösung ${input.width} px.` }
       : { key: 'resolution', status: 'warn', message: `Auflösung ${input.width ?? 'unbekannt'} px – mindestens 1080 px empfohlen.` },
   );
-  if (input.format === '9:16') checks.push({ key: 'safe_area', status: 'warn', message: 'Story/Reel: oberen und unteren Bereich (je ca. 14 %) frei von Text halten.' });
+  const visible = input.layers.filter((l) => !l.hidden);
+  // Sichere Bereiche nach tatsächlicher Position (Story/Reel: oben ca. 14 %, unten ca. 20 % von Bedienelementen verdeckt)
+  if (input.format === '9:16') {
+    const unsafe = visible.filter((l) => (l.text || l.kind === 'logo' || l.kind === 'cta') && (l.y < 0.14 || l.y + l.h > 0.8));
+    checks.push(unsafe.length ? { key: 'safe_area', status: 'warn', message: `Story/Reel: ${unsafe.length} Ebene(n) im oberen (14 %) oder unteren (20 %) Bereich – dort verdecken Bedienelemente Inhalte.` } : { key: 'safe_area', status: 'pass', message: 'Texte, Logo und Button liegen im sicheren Bereich für Story/Reel.' });
+  }
+  // Layout: Elemente außerhalb der Fläche, Logo-Mindestabstand (S27)
+  const outside = visible.filter((l) => l.x < -0.001 || l.y < -0.001 || l.x + l.w > 1.001 || l.y + l.h > 1.001);
+  const logo = visible.find((l) => l.kind === 'logo');
+  const logoTight = logo && (logo.x < 0.03 || logo.y < 0.03 || logo.x + logo.w > 0.97 || logo.y + logo.h > 0.97);
+  checks.push(
+    outside.length
+      ? { key: 'layout', status: 'warn', message: `${outside.length} Ebene(n) ragen über den Rand hinaus und werden abgeschnitten.` }
+      : logoTight
+        ? { key: 'layout', status: 'warn', message: 'Logo liegt näher als 3 % am Rand – Mindestabstand des Markenprofils prüfen.' }
+        : { key: 'layout', status: 'pass', message: 'Alle Ebenen innerhalb der Fläche, Logo mit Abstand zum Rand.' },
+  );
+  // Kontrast nur dort, wo er sicher berechenbar ist: Text auf einfarbiger Fläche (Bildhintergründe prüft der Editor live)
+  const lowContrast = visible.filter((l) => l.text && (l.kind === 'cta' || l.style?.background) && contrastRatio(l.style?.color ?? '#ffffff', l.style?.background ?? '#ff7900') < 4.5);
+  checks.push(
+    lowContrast.length
+      ? { key: 'contrast', status: 'warn', message: `${lowContrast.length} Text(e) auf Farbfläche mit Kontrast unter 4,5 : 1 – schwer lesbar.` }
+      : { key: 'contrast', status: 'pass', message: 'Texte auf Farbflächen ausreichend kontrastreich (Text auf Bild prüft der Editor).' },
+  );
   checks.push(
     input.sandboxImage
       ? { key: 'rights', status: 'warn', message: 'Testbild aus dem Testmodus – vor einer echten Veröffentlichung durch ein echtes Motiv ersetzen.' }
@@ -355,10 +395,35 @@ const layerInput = z.object({
   locked: z.boolean(),
   hidden: z.boolean(),
   text: z.string().max(300).optional(),
+  shape: z.enum(['rect', 'ellipse', 'line', 'frame']).optional(),
+  icon: z.enum(['check', 'star', 'arrow', 'calendar', 'pin', 'heart', 'phone', 'bolt']).optional(),
   style: z
-    .object({ fontFamily: z.string().max(80).optional(), fontSize: z.number().min(0).max(1).optional(), fontWeight: z.number().int().min(100).max(900).optional(), color: z.string().max(30).optional(), background: z.string().max(30).optional(), align: z.enum(['left', 'center', 'right']).optional(), radius: z.number().min(0).max(1).optional() })
+    .object({
+      fontFamily: z.string().max(80).optional(),
+      fontSize: z.number().min(0).max(1).optional(),
+      fontWeight: z.number().int().min(100).max(900).optional(),
+      color: z.string().max(30).optional(),
+      background: z.string().max(30).optional(),
+      align: z.enum(['left', 'center', 'right']).optional(),
+      radius: z.number().min(0).max(1).optional(),
+      fill: z.string().max(30).optional(),
+      stroke: z.string().max(30).optional(),
+      strokeWidth: z.number().min(0).max(0.2).optional(),
+      opacity: z.number().min(0).max(1).optional(),
+      lineHeight: z.number().min(0.7).max(2.5).optional(),
+      letterSpacing: z.number().min(-0.2).max(1).optional(),
+    })
     .optional(),
   assetId: z.uuid().optional(),
+});
+
+const baseAdjustInput = z.object({
+  zoom: z.number().min(1).max(3),
+  focusX: z.number().min(0).max(1),
+  focusY: z.number().min(0).max(1),
+  brightness: z.number().min(0.5).max(1.5),
+  contrast: z.number().min(0.5).max(1.5),
+  saturation: z.number().min(0).max(2),
 });
 
 export const saveCreativeVersion = defineAction({
@@ -369,7 +434,11 @@ export const saveCreativeVersion = defineAction({
     creativeId: z.uuid(),
     expectedVersionId: z.uuid().optional(),
     copy: z.object({ headline: z.string().max(200), primaryText: z.string().max(2200), description: z.string().max(300), cta: z.string().max(40), hooks: z.array(z.string().max(160)).max(5).default([]), keywords: z.array(z.string().max(80)).max(20).default([]) }).optional(),
-    layers: z.array(layerInput).max(30).optional(),
+    layers: z.array(layerInput).max(40).optional(),
+    /** Ausschnitt und Bildwerte des Motivs (S25); null = unverändert */
+    baseAdjust: baseAdjustInput.nullable().optional(),
+    /** Neues Motiv für diese und folgende Versionen – frühere Versionen behalten ihr Original (S25) */
+    baseAssetId: z.uuid().optional(),
     renderAssetId: z.uuid().nullable().optional(),
     note: z.string().trim().max(200).default(''),
     autosave: z.boolean().default(false),
@@ -393,21 +462,28 @@ export const saveCreativeVersion = defineAction({
         if (!a) throw notFound('Ebenen-Datei');
       }
     }
+    if (input.baseAssetId) {
+      const [b] = await ctx.tx.select({ id: assets.id, mime: assets.mimeType, archivedAt: assets.archivedAt }).from(assets).where(eq(assets.id, input.baseAssetId));
+      if (!b || b.archivedAt) throw notFound('Motiv');
+      if (!b.mime.startsWith('image/')) throw invalid('Als Motiv sind nur Bilder möglich.');
+    }
     const copy = input.copy ? { ...input.copy } : cur.copy;
     const layers = (input.layers as CreativeLayer[] | undefined) ?? cur.layers;
-    const base = await assetMeta(ctx.tx, cur.baseAssetId);
+    const baseAssetId = input.baseAssetId ?? cur.baseAssetId;
+    const baseAdjust = input.baseAdjust === undefined ? cur.baseAdjust : input.baseAdjust;
+    const base = await assetMeta(ctx.tx, baseAssetId);
     const { confirmed } = await brandFor(ctx.tx);
     const checks = creativeChecks({ copy, layers, format: c.format, width: base?.width ?? null, mime: base?.mime ?? null, brandConfirmed: confirmed, hasLogoLayer: layers.some((l) => l.kind === 'logo' && !l.hidden), sandboxImage: base?.mime === 'image/svg+xml' });
     let versionId: string;
     let versionNo: number;
     if (input.autosave && cur.isAutosave) {
-      await ctx.tx.update(creativeVersions).set({ copy, layers, checks, renderAssetId: input.renderAssetId ?? cur.renderAssetId }).where(eq(creativeVersions.id, cur.id));
+      await ctx.tx.update(creativeVersions).set({ copy, layers, checks, baseAssetId, baseAdjust, renderAssetId: input.renderAssetId ?? cur.renderAssetId }).where(eq(creativeVersions.id, cur.id));
       versionId = cur.id;
       versionNo = cur.versionNo;
     } else {
       const [v] = await ctx.tx
         .insert(creativeVersions)
-        .values({ tenantId: ctx.tenantId, creativeId: c.id, versionNo: cur.versionNo + 1, baseAssetId: cur.baseAssetId, renderAssetId: input.renderAssetId ?? null, layers, copy, checks, note: input.note, isAutosave: input.autosave, createdBy: ctx.actor.userId, createdByType: ctx.actor.type === 'ai' ? 'ai' : 'user' })
+        .values({ tenantId: ctx.tenantId, creativeId: c.id, versionNo: cur.versionNo + 1, baseAssetId, baseAdjust, renderAssetId: input.renderAssetId ?? null, layers, copy, checks, note: input.note, isAutosave: input.autosave, createdBy: ctx.actor.userId, createdByType: ctx.actor.type === 'ai' ? 'ai' : 'user' })
         .returning({ id: creativeVersions.id, versionNo: creativeVersions.versionNo });
       versionId = v!.id;
       versionNo = v!.versionNo;
@@ -475,7 +551,7 @@ export const duplicateCreative = defineAction({
     const { confirmed } = await brandFor(ctx.tx);
     const checks = creativeChecks({ copy: cur.copy, layers: cur.layers, format, width: base?.width ?? null, mime: base?.mime ?? null, brandConfirmed: confirmed, hasLogoLayer: cur.layers.some((l) => l.kind === 'logo' && !l.hidden), sandboxImage: base?.mime === 'image/svg+xml' });
     if (format !== c.format) checks.push({ key: 'safe_area', status: 'warn', message: `Aus ${c.format} abgeleitet – Bildausschnitt und Textpositionen im neuen Format prüfen.` });
-    const [v] = await ctx.tx.insert(creativeVersions).values({ tenantId: ctx.tenantId, creativeId: copyRow!.id, versionNo: 1, baseAssetId: cur.baseAssetId, layers: cur.layers, copy: cur.copy, checks, note: `Abgeleitet von „${c.name}“ Version ${cur.versionNo}`, createdBy: ctx.actor.userId }).returning({ id: creativeVersions.id });
+    const [v] = await ctx.tx.insert(creativeVersions).values({ tenantId: ctx.tenantId, creativeId: copyRow!.id, versionNo: 1, baseAssetId: cur.baseAssetId, baseAdjust: cur.baseAdjust, layers: cur.layers, copy: cur.copy, checks, note: `Abgeleitet von „${c.name}“ Version ${cur.versionNo}`, createdBy: ctx.actor.userId }).returning({ id: creativeVersions.id });
     await ctx.tx.update(creatives).set({ currentVersionId: v!.id }).where(eq(creatives.id, copyRow!.id));
     return { data: { creativeId: copyRow!.id }, summary: format !== c.format ? `Formatvariante ${format} von „${c.name}“ erstellt` : `Kopie von „${c.name}“ erstellt`, object: { type: 'creative', id: copyRow!.id, linkPath: `/campaigns/${c.campaignId}/creatives?creative=${copyRow!.id}` } };
   },

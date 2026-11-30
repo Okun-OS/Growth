@@ -389,9 +389,9 @@
     "S03-S04": {
       "module": "Editor & Qualität",
       "status": "teilweise",
-      "impl": "CreativeEditor, creativeChecks",
+      "impl": "CreativeEditor: Ebenen, Versionen, Ausschnitt/Zoom (Cropping) des Motivs, sichere Bereiche, Formatvarianten; Prüfhinweise (Aussagen, Branding, Auflösung, Rechte, Kontrast, Layout, sichere Bereiche)",
       "tests": "creatives.test.ts",
-      "note": "Ebenen, Versionen, Prüfhinweise; Rechtschreibprüfung, Freistellen/Zuschnitt offen"
+      "note": "Automatische Rechtschreibprüfung offen (kein Dienst angebunden)"
     },
     "S05-S08": {
       "module": "Navigation & Bibliothek",
@@ -486,17 +486,17 @@
     },
     "S25-S26": {
       "module": "Bild & Elemente",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": "Freistellen, Formen"
+      "status": "teilweise",
+      "impl": "Bild- und Motivebene: eigenes Bild einfügen, Motiv ersetzen, Ausschnitt per Fokuspunkt, Zoom, Helligkeit, Kontrast, Sättigung (Original bleibt in früheren Versionen); Formen, Linien, Rahmen, Icons und Bilder als Ebenen – verschieben, skalieren, drehen, ausrichten, entfernen; Raster und Fanglinien optional",
+      "tests": "creatives.test.ts",
+      "note": "Hintergrund freistellen erfordert KI-Bildbearbeitung (S28)"
     },
     "S27": {
       "module": "Branding",
       "status": "teilweise",
-      "impl": "Logo/Farben aus Markenprofil",
-      "tests": "—",
-      "note": "Kontrastprüfung offen"
+      "impl": "Logo/Farben/Schriften aus dem Markenprofil, Logo unverändert proportional; Prüfung Logo-Mindestabstand und Textkontrast (Farbfläche exakt, Motiv geschätzt)",
+      "tests": "creatives.test.ts",
+      "note": "Bewusste Bestätigung von Kampagnenabweichungen vom Markenprofil folgt"
     },
     "S28": {
       "module": "KI-Tools",
@@ -507,10 +507,10 @@
     },
     "S29-S30": {
       "module": "Typografie & Ebenen",
-      "status": "teilweise",
-      "impl": "CreativeEditor",
-      "tests": "—",
-      "note": "Sperren/Undo offen"
+      "status": "umgesetzt",
+      "impl": "Schriftart (Inter bzw. verfügbare Markenschriften), Stärke, Größe, Zeilenabstand, Laufweite, Ausrichtung, Farbe, Fläche; sichere Bereiche je Format; Ebenen sortieren, sperren, ausblenden, duplizieren, löschen; Undo/Redo und Tastaturkürzel",
+      "tests": "creatives.test.ts",
+      "note": "Nicht verfügbare Markenschriften werden nicht angeboten (keine stille Ersatzschrift)"
     },
     "S31-S32": {
       "module": "Speichern & Schließen",

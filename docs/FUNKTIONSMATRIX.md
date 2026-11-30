@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 347 · 🟡 teilweise: 116 · 🧪 Testadapter: 21 · ⬜ offen: 46 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 349 · 🟡 teilweise: 116 · 🧪 Testadapter: 21 · ⬜ offen: 44 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -17,7 +17,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Kampagnen-Workspace (S. 23–27) | 30 | ✅ umgesetzt: 26 · 🟡 teilweise: 4 |
 | Kampagnenerstellung (S. 28–33) | 24 | ✅ umgesetzt: 18 · 🧪 Testadapter: 2 · 🟡 teilweise: 4 |
 | Kampagnenplattform, Anzeigenmanager & Publishing (S. 34–35, 64–70) | 40 | ✅ umgesetzt: 13 · 🧪 Testadapter: 6 · ⬜ offen: 10 · ⛔ blockiert: 2 · 📄 dokumentiert: 1 · 🟡 teilweise: 8 |
-| Creative Studio (S. 36, 41–47) | 40 | ✅ umgesetzt: 16 · 🧪 Testadapter: 1 · 🟡 teilweise: 17 · ⬜ offen: 6 |
+| Creative Studio (S. 36, 41–47) | 40 | ✅ umgesetzt: 18 · 🧪 Testadapter: 1 · 🟡 teilweise: 17 · ⬜ offen: 4 |
 | Leadformular- & Quiz-Builder (S. 37, 48–54) | 36 | ✅ umgesetzt: 24 · 🟡 teilweise: 12 |
 | KI-Landingpage-Builder (S. 38, 55–61) | 40 | 🟡 teilweise: 15 · ✅ umgesetzt: 22 · ⬜ offen: 3 |
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ✅ umgesetzt: 6 · 🟡 teilweise: 6 |
@@ -200,8 +200,8 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 |---|---|---|---|---|---|---|---|
 | S01 | Creative Brief | 36 | Creative Brief | ✅ umgesetzt | creatives.ts generateCreatives | creatives.test.ts | Aus Strategie/Angebot/Marke vorbelegt |
 | S02 | Generierung | 36 | Generierung | 🧪 Testadapter | creatives.ts + ai/openai.ts Images | creatives.test.ts | Ohne OpenAI-Zugang gekennzeichnete Testbilder |
-| S03 | Editor und Varianten | 36 | Editor & Qualität | 🟡 teilweise | CreativeEditor, creativeChecks | creatives.test.ts | Ebenen, Versionen, Prüfhinweise; Rechtschreibprüfung, Freistellen/Zuschnitt offen |
-| S04 | Qualität und Freigabe | 36 | Editor & Qualität | 🟡 teilweise | CreativeEditor, creativeChecks | creatives.test.ts | Ebenen, Versionen, Prüfhinweise; Rechtschreibprüfung, Freistellen/Zuschnitt offen |
+| S03 | Editor und Varianten | 36 | Editor & Qualität | 🟡 teilweise | CreativeEditor: Ebenen, Versionen, Ausschnitt/Zoom (Cropping) des Motivs, sichere Bereiche, Formatvarianten; Prüfhinweise (Aussagen, Branding, Auflösung, Rechte, Kontrast, Layout, sichere Bereiche) | creatives.test.ts | Automatische Rechtschreibprüfung offen (kein Dienst angebunden) |
+| S04 | Qualität und Freigabe | 36 | Editor & Qualität | 🟡 teilweise | CreativeEditor: Ebenen, Versionen, Ausschnitt/Zoom (Cropping) des Motivs, sichere Bereiche, Formatvarianten; Prüfhinweise (Aussagen, Branding, Auflösung, Rechte, Kontrast, Layout, sichere Bereiche) | creatives.test.ts | Automatische Rechtschreibprüfung offen (kein Dienst angebunden) |
 | S05 | Zurück-Navigation | 42 | Navigation & Bibliothek | ✅ umgesetzt | CreativesTab | visuelle Prüfung per Browser-Skript (nicht automatisiert) |  |
 | S06 | Creative-Kennzahlen | 42 | Navigation & Bibliothek | ✅ umgesetzt | CreativesTab | visuelle Prüfung per Browser-Skript (nicht automatisiert) |  |
 | S07 | Generieren | 42 | Navigation & Bibliothek | ✅ umgesetzt | CreativesTab | visuelle Prüfung per Browser-Skript (nicht automatisiert) |  |
@@ -222,12 +222,12 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | S22 | Drei-Punkte-Menü | 44 | Galerie | 🟡 teilweise | Gallery, CardMenu | visuelle Prüfung per Browser-Skript (nicht automatisiert) | Sortierung nach Messwerten und Export offen |
 | S23 | Creative-Karte | 44 | Galerie | 🟡 teilweise | Gallery, CardMenu | visuelle Prüfung per Browser-Skript (nicht automatisiert) | Sortierung nach Messwerten und Export offen |
 | S24 | Text | 45 | Text | ✅ umgesetzt | CreativeEditor | visuelle Prüfung per Browser-Skript (nicht automatisiert) |  |
-| S25 | Bild | 45 | Bild & Elemente | ⬜ offen | — | — | Freistellen, Formen |
-| S26 | Elemente | 45 | Bild & Elemente | ⬜ offen | — | — | Freistellen, Formen |
-| S27 | Branding | 45 | Branding | 🟡 teilweise | Logo/Farben aus Markenprofil | — | Kontrastprüfung offen |
+| S25 | Bild | 45 | Bild & Elemente | 🟡 teilweise | Bild- und Motivebene: eigenes Bild einfügen, Motiv ersetzen, Ausschnitt per Fokuspunkt, Zoom, Helligkeit, Kontrast, Sättigung (Original bleibt in früheren Versionen); Formen, Linien, Rahmen, Icons und Bilder als Ebenen – verschieben, skalieren, drehen, ausrichten, entfernen; Raster und Fanglinien optional | creatives.test.ts | Hintergrund freistellen erfordert KI-Bildbearbeitung (S28) |
+| S26 | Elemente | 45 | Bild & Elemente | 🟡 teilweise | Bild- und Motivebene: eigenes Bild einfügen, Motiv ersetzen, Ausschnitt per Fokuspunkt, Zoom, Helligkeit, Kontrast, Sättigung (Original bleibt in früheren Versionen); Formen, Linien, Rahmen, Icons und Bilder als Ebenen – verschieben, skalieren, drehen, ausrichten, entfernen; Raster und Fanglinien optional | creatives.test.ts | Hintergrund freistellen erfordert KI-Bildbearbeitung (S28) |
+| S27 | Branding | 45 | Branding | 🟡 teilweise | Logo/Farben/Schriften aus dem Markenprofil, Logo unverändert proportional; Prüfung Logo-Mindestabstand und Textkontrast (Farbfläche exakt, Motiv geschätzt) | creatives.test.ts | Bewusste Bestätigung von Kampagnenabweichungen vom Markenprofil folgt |
 | S28 | KI-Tools | 45 | KI-Tools | ⬜ offen | — | — |  |
-| S29 | Typografie und Layout | 45 | Typografie & Ebenen | 🟡 teilweise | CreativeEditor | — | Sperren/Undo offen |
-| S30 | Ebenen | 45 | Typografie & Ebenen | 🟡 teilweise | CreativeEditor | — | Sperren/Undo offen |
+| S29 | Typografie und Layout | 45 | Typografie & Ebenen | ✅ umgesetzt | Schriftart (Inter bzw. verfügbare Markenschriften), Stärke, Größe, Zeilenabstand, Laufweite, Ausrichtung, Farbe, Fläche; sichere Bereiche je Format; Ebenen sortieren, sperren, ausblenden, duplizieren, löschen; Undo/Redo und Tastaturkürzel | creatives.test.ts | Nicht verfügbare Markenschriften werden nicht angeboten (keine stille Ersatzschrift) |
+| S30 | Ebenen | 45 | Typografie & Ebenen | ✅ umgesetzt | Schriftart (Inter bzw. verfügbare Markenschriften), Stärke, Größe, Zeilenabstand, Laufweite, Ausrichtung, Farbe, Fläche; sichere Bereiche je Format; Ebenen sortieren, sperren, ausblenden, duplizieren, löschen; Undo/Redo und Tastaturkürzel | creatives.test.ts | Nicht verfügbare Markenschriften werden nicht angeboten (keine stille Ersatzschrift) |
 | S31 | Änderungen speichern | 45 | Speichern & Schließen | ✅ umgesetzt | creative.saveVersion, PNG-Rendering | creatives.test.ts | Live-Anzeigen bleiben unverändert |
 | S32 | Editor schließen | 45 | Speichern & Schließen | ✅ umgesetzt | creative.saveVersion, PNG-Rendering | creatives.test.ts | Live-Anzeigen bleiben unverändert |
 | S33 | Formate und Export | 46 | Formate & Export | 🟡 teilweise | creative.duplicate (Formatvariante), Download | creatives.test.ts |  |
