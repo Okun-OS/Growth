@@ -97,8 +97,27 @@ export async function adminOverview(deps: CoreDeps, staff: StaffSession | null) 
     .from(aiUsageEvents)
     .where(gte(aiUsageEvents.createdAt, start))
     .groupBy(aiUsageEvents.task);
+  // Umsatzentwicklung (Netto, Software): Rechnungen der letzten 12 Monate nach Leistungsmonat; Gutschriften mindernd
+  const since12 = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() - 11, 1));
+  const monthly = await db
+    .select({
+      month: sql<string>`to_char(${invoices.periodStart} at time zone 'UTC', 'YYYY-MM')`,
+      subscription: sql<number>`coalesce(sum(${invoices.netCents}) filter (where ${invoices.kind} = 'subscription'), 0)::int`,
+      performance: sql<number>`coalesce(sum(${invoices.netCents}) filter (where ${invoices.kind} = 'performance'), 0)::int`,
+      credits: sql<number>`coalesce(sum(${invoices.netCents}) filter (where ${invoices.kind} = 'credit_note'), 0)::int`,
+    })
+    .from(invoices)
+    .where(and(gte(invoices.periodStart, since12), inArray(invoices.status, ['open', 'paid'])))
+    .groupBy(sql`1`);
+  const revenueByMonth = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(Date.UTC(since12.getUTCFullYear(), since12.getUTCMonth() + i, 1));
+    const key = d.toISOString().slice(0, 7);
+    const m = monthly.find((x) => x.month === key);
+    return { month: key, subscriptionCents: m?.subscription ?? 0, performanceCents: m?.performance ?? 0, creditsCents: m?.credits ?? 0 };
+  });
   return {
     generatedAt: new Date().toISOString(),
+    revenueByMonth,
     tenants: t!,
     users: u!,
     campaigns: { live: Number(c?.live ?? 0), sandbox: Number(c?.sandbox ?? 0) },
@@ -207,7 +226,8 @@ async function recentActivity(deps: CoreDeps, limit: number) {
     .select({ id: auditLog.id, action: auditLog.action, actorType: auditLog.actorType, createdAt: auditLog.createdAt, tenantName: tenants.name, targetType: auditLog.targetType })
     .from(auditLog)
     .leftJoin(tenants, eq(tenants.id, auditLog.tenantId))
-    .where(sql`${auditLog.action} not in ('auth.login','staff.login')`)
+    // Wesentliche Ereignisse – Anmeldungen und reine Zwischenspeicherungen ausblenden
+    .where(sql`${auditLog.action} not in ('auth.login','staff.login') and ${auditLog.action} not like '%.save' and ${auditLog.action} not like '%.updateDraft'`)
     .orderBy(desc(auditLog.id))
     .limit(limit);
   return rows;

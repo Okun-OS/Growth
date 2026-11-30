@@ -1435,6 +1435,188 @@
       "impl": "Validierte Komponenten, maskierter Renderer, sandboxed Leinwand, Nonce-CSP, RLS, Referenzen nur bestätigt",
       "tests": "pages.test.ts, public-pages-api.test.ts",
       "note": "Kein Ausführen von KI-Code"
+    },
+    "SA01-SA02": {
+      "module": "Superadmin",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/admin/AdminApp.tsx (eigene Anmeldung, Shell), core/modules/admin.ts",
+      "tests": "admin.test.ts, admin-api.test.ts",
+      "note": "Getrennter Bereich, serverseitige Rollenprüfung, Pflicht-MFA"
+    },
+    "SA03-SA04": {
+      "module": "Superadmin",
+      "status": "teilweise",
+      "impl": "Abrechnung/System-Bereiche",
+      "tests": "admin.test.ts",
+      "note": "Umsätze aus Rechnungen (Sandbox-Belege bis Stripe live), Systemstatus mit echten Prüfungen"
+    },
+    "SA05": {
+      "module": "KI & Kosten",
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/admin/AdminPages.tsx (AdminAiPage), adminAiCosts",
+      "tests": "admin.test.ts",
+      "note": "Kosten aus tatsächlichem Verbrauch; unbekannte Kosten gekennzeichnet"
+    },
+    "SA06": {
+      "module": "Reports",
+      "status": "offen",
+      "impl": "",
+      "tests": "",
+      "note": "Exporte folgen (SA35)"
+    },
+    "SA07-SA08": {
+      "module": "Übersicht",
+      "status": "umgesetzt",
+      "impl": "adminOverview (Kennzahlen, Hinweise, Aktivitäten)",
+      "tests": "admin.test.ts",
+      "note": "Definitionen sichtbar, keine erfundenen Daten; Hinweise verlinken auf den Vorgang"
+    },
+    "SA09-SA11": {
+      "module": "Kunden",
+      "status": "umgesetzt",
+      "impl": "adminTenants/adminTenantDetail",
+      "tests": "admin.test.ts",
+      "note": "Suche, Filter, Paginierung, Detail mit Vertrag, Nutzern, Abrechnung, Integrationen, Supportfällen"
+    },
+    "SA10": {
+      "module": "Kunden anlegen",
+      "status": "offen",
+      "impl": "",
+      "tests": "",
+      "note": "Kunden registrieren sich selbst; Anlage durch OKUN mit Einladung folgt"
+    },
+    "SA12": {
+      "module": "Tarife und Verträge",
+      "status": "teilweise",
+      "impl": "Vertragshistorie im Kundendetail",
+      "tests": "core-chain.test.ts",
+      "note": "Änderungen nur mit Zustimmung des Kunden (Kundenseite); DB verhindert Überlappung"
+    },
+    "SA13": {
+      "module": "Onboarding-Status",
+      "status": "teilweise",
+      "impl": "Onboarding-Funnel der Kohorte",
+      "tests": "admin.test.ts",
+      "note": "Je-Kunde-Abbruchstellen folgen"
+    },
+    "SA14": {
+      "module": "Kundenstatus und Sperren",
+      "status": "umgesetzt",
+      "impl": "setTenantStatus; Sperrwirkung in requireTenant, öffentlichen Formularen/Seiten, Worker",
+      "tests": "admin.test.ts",
+      "note": "Anzeigen laufen bewusst weiter (Hinweis)"
+    },
+    "SA15": {
+      "module": "Supportfälle",
+      "status": "umgesetzt",
+      "impl": "createTicket/updateTicket/adminTickets",
+      "tests": "admin-api.test.ts",
+      "note": "Notizen, Status, Priorität, Verlauf"
+    },
+    "SA16": {
+      "module": "Support-Zugriff",
+      "status": "offen",
+      "impl": "Tabelle support_access_sessions vorbereitet",
+      "tests": "",
+      "note": "Befristete, begründete Lesesitzung folgt"
+    },
+    "SA17": {
+      "module": "Umsatzübersicht",
+      "status": "teilweise",
+      "impl": "revenueMtd/revenueByMonth",
+      "tests": "admin.test.ts",
+      "note": "Netto aus Rechnungen; Steuer/Brutto mit Stripe Tax"
+    },
+    "SA18-SA19": {
+      "module": "Abrechnungsregister & Reklamationen",
+      "status": "umgesetzt",
+      "impl": "adminBillingRecords, adminDisputes, adminDecideDispute",
+      "tests": "admin.test.ts",
+      "note": "Entscheidung als neue Buchung, Benachrichtigung des Kunden"
+    },
+    "SA20": {
+      "module": "Rechnungen und Zahlungen",
+      "status": "teilweise",
+      "impl": "Gutschrift über Zahlungsanbieter (wenn berechnet)",
+      "tests": "admin.test.ts",
+      "note": "Abgleich mit Stripe nach Live-Anbindung"
+    },
+    "SA21": {
+      "module": "Werbebudget-Übersicht",
+      "status": "offen",
+      "impl": "",
+      "tests": "",
+      "note": "Folgt mit Metrik-Synchronisierung"
+    },
+    "SA22-SA24": {
+      "module": "KI-Kosten & Limits",
+      "status": "umgesetzt",
+      "impl": "adminAiCosts, setAiLimit, reserveCost",
+      "tests": "admin.test.ts",
+      "note": "Limit je Kunde, Warnhinweis ab 80 %; Deckungsbeitrag (SA23) folgt"
+    },
+    "SA25-SA28": {
+      "module": "Systembetrieb",
+      "status": "umgesetzt",
+      "impl": "platformStatus, adminIntegrations, adminJobs, retryJob",
+      "tests": "admin.test.ts",
+      "note": "Echte Prüfungen; Retry idempotent; strukturierte Logs ohne Geheimnisse"
+    },
+    "SA29": {
+      "module": "Feature-Management",
+      "status": "umgesetzt",
+      "impl": "adminFlags/setFeatureFlag",
+      "tests": "admin-api.test.ts",
+      "note": "Historie im Audit-Log"
+    },
+    "SA30": {
+      "module": "System-Updates",
+      "status": "offen",
+      "impl": "",
+      "tests": "",
+      "note": "Deployment-Prozess hängt an der Hosting-Entscheidung"
+    },
+    "SA31": {
+      "module": "Testumgebungen",
+      "status": "umgesetzt",
+      "impl": "Testverbindungen/Sandbox-Adapter, SANDBOX_CONNECTIONS",
+      "tests": "publishing.test.ts",
+      "note": "Keine echten Ausgaben/Nachrichten durch Simulation"
+    },
+    "SA32-SA35": {
+      "module": "Changelog, Geschäftsentwicklung, Reports",
+      "status": "offen",
+      "impl": "",
+      "tests": "",
+      "note": "Onboarding-Funnel vorhanden; Kohorten/Exporte folgen"
+    },
+    "SA36": {
+      "module": "Interner Growth AI Assistant",
+      "status": "offen",
+      "impl": "",
+      "tests": "",
+      "note": ""
+    },
+    "SA37-SA38": {
+      "module": "Rollen & Audit",
+      "status": "umgesetzt",
+      "impl": "requireStaffRole, Audit-Log mit Hash-Kette, Audit-Ansicht",
+      "tests": "admin.test.ts, admin-api.test.ts",
+      "note": "Rollenmatrix in ROLLENMATRIX.md"
+    },
+    "SA39": {
+      "module": "Datenschutz & Lebenszyklus",
+      "status": "offen",
+      "impl": "",
+      "tests": "",
+      "note": "Aufbewahrungsfristen offen (OFFENE_PUNKTE)"
+    },
+    "SA40": {
+      "module": "Notfallmechanismen",
+      "status": "teilweise",
+      "impl": "Globaler Stopp im Worker (setGlobalStop)",
+      "tests": "admin.test.ts",
+      "note": "Externe Kampagnen separat steuern"
     }
   }
 }

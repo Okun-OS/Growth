@@ -32,3 +32,9 @@ Grundlage: API19–API22, AI04 (S. 120, 125). Keine Schlüssel im Repository; Hi
 - Öffentliche Formulare und Seiten: `PAGES_BASE_URL` (z. B. eigene Subdomain, die `/p/…` an die API weiterleitet); Formulare unter `/p/f/<formular-id>`, einbettbar per iframe.
 - OAuth-Redirects: `${API_BASE_URL}/api/integrations/{provider}/callback`.
 - Schlüsselrotation: `ENCRYPTION_KEYS` mit Schlüssel-IDs; neue Schlüssel vorn eintragen, Altdaten werden beim nächsten Schreiben neu verschlüsselt.
+
+## Superadmin-Zugänge
+
+- Mitarbeiterkonten ausschließlich per CLI: `pnpm staff:create --email <adresse> --name "<Name>" --roles management,finance,support,tech,audit` (Passwort aus `STAFF_PASSWORD` oder einmalig zufällig erzeugt und ausgegeben).
+- Anmeldung unter `/admin`; die Zwei-Faktor-Anmeldung (TOTP) wird bei der ersten Anmeldung verpflichtend eingerichtet.
+- In Produktion muss `/api/admin` nur über die interne Domain erreichbar sein (Empfehlung: zusätzlich IP-Beschränkung am Hosting).

@@ -22,3 +22,18 @@ Growth AI handelt immer mit den Rechten des chattenden Nutzers; externe Aktionen
 ## Superadmin (getrennte Identitäten, MFA Pflicht)
 
 Rollen: Geschäftsführung, Finance, Support, Technik, Audit. Supportzugriff nur befristet, begründet, standardmäßig lesend und protokolliert (SA16).
+
+| Superadmin-Funktion | Geschäftsführung | Finance | Support | Technik | Audit |
+|---|---|---|---|---|---|
+| Übersicht, Kundenliste, Kundendetail (Metadaten) | ✓ | ✓ | ✓ | ✓ | ✓ (lesend) |
+| Kunde sperren/reaktivieren | ✓ | – | – | – | – |
+| Abrechnungsregeln je Kunde, KI-Kostenlimit | ✓ | ✓ | – | – | – |
+| Lead-Abrechnungsregister | ✓ | ✓ | – | – | ✓ (lesend) |
+| Reklamationen entscheiden (inkl. Kontaktdaten des reklamierten Leads) | ✓ | ✓ | – | – | lesend ohne Kontaktdaten |
+| KI-Kosten | ✓ | ✓ | – | ✓ | ✓ |
+| Jobs wiederholen, globaler Stopp, Feature Flags | ✓ | – | – | ✓ | lesend |
+| Integrationsmonitor | ✓ | – | ✓ | ✓ | ✓ |
+| Supportfälle | ✓ | – | ✓ | – | lesend |
+| Audit-Log | ✓ | – | – | ✓ | ✓ |
+
+Umsetzung: Rollenprüfung in jeder Core-Funktion (`requireStaffRole`), MFA vor jedem Zugriff, eigenes Sitzungscookie nur für `/api/admin` (SameSite=Strict), jede Änderung im Audit-Log. Mitarbeiterkonten werden ausschließlich per CLI angelegt (`pnpm staff:create`).

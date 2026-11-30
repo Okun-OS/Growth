@@ -28,6 +28,19 @@ const CampaignCreatePage = lazy(() => import('../pages/campaigns/CampaignCreateP
 const CampaignSetupPage = lazy(() => import('../pages/campaigns/CampaignSetupPage'));
 const FormBuilderPage = lazy(() => import('../pages/campaigns/forms/FormBuilderPage'));
 const PageBuilderPage = lazy(() => import('../pages/campaigns/pages/PageBuilderPage'));
+const adminApp = () => import('../pages/admin/AdminApp');
+const adminPages = () => import('../pages/admin/AdminPages');
+const RequireStaff = lazy(() => adminApp().then((m) => ({ default: m.RequireStaff })));
+const AdminLoginPage = lazy(() => adminApp().then((m) => ({ default: m.AdminLoginPage })));
+const AdminOverviewPage = lazy(() => adminPages().then((m) => ({ default: m.AdminOverviewPage })));
+const AdminTenantsPage = lazy(() => adminPages().then((m) => ({ default: m.AdminTenantsPage })));
+const AdminTenantDetailPage = lazy(() => adminPages().then((m) => ({ default: m.AdminTenantDetailPage })));
+const AdminBillingPage = lazy(() => adminPages().then((m) => ({ default: m.AdminBillingPage })));
+const AdminAiPage = lazy(() => adminPages().then((m) => ({ default: m.AdminAiPage })));
+const AdminSystemPage = lazy(() => adminPages().then((m) => ({ default: m.AdminSystemPage })));
+const AdminFlagsPage = lazy(() => adminPages().then((m) => ({ default: m.AdminFlagsPage })));
+const AdminSupportPage = lazy(() => adminPages().then((m) => ({ default: m.AdminSupportPage })));
+const AdminAuditPage = lazy(() => adminPages().then((m) => ({ default: m.AdminAuditPage })));
 const CampaignWorkspacePage = lazy(() => import('../pages/campaigns/CampaignWorkspacePage'));
 const LeadsPage = lazy(() => import('../pages/leads/LeadsPage'));
 const OnboardingPage = lazy(() => import('../pages/onboarding/OnboardingPage'));
@@ -120,6 +133,22 @@ const router = createBrowserRouter([
       { path: '/onboarding/workspace', element: <RequireSession><WorkspacePage /></RequireSession> },
       { path: '/dev/mail', element: <DevMailPage /> },
       { path: '/auth/invite', element: <InviteAcceptPage /> },
+      { path: '/admin/login', element: <AdminLoginPage /> },
+      {
+        path: '/admin',
+        element: <RequireStaff />,
+        children: [
+          { index: true, element: <AdminOverviewPage /> },
+          { path: 'tenants', element: <AdminTenantsPage /> },
+          { path: 'tenants/:id', element: <AdminTenantDetailPage /> },
+          { path: 'billing', element: <AdminBillingPage /> },
+          { path: 'ai', element: <AdminAiPage /> },
+          { path: 'system', element: <AdminSystemPage /> },
+          { path: 'flags', element: <AdminFlagsPage /> },
+          { path: 'support', element: <AdminSupportPage /> },
+          { path: 'audit', element: <AdminAuditPage /> },
+        ],
+      },
       {
         element: <RequireApp />,
         children: [
