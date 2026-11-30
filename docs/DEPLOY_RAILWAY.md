@@ -191,8 +191,7 @@ verfügbar, und Zugriffe auf das Projekt klein halten.
 ## Eigene Domain (z. B. bei Squarespace registriert)
 
 1. **Subdomain wählen**, z. B. `app.deinedomain.de`. Die Hauptdomain bleibt für die bestehende Website frei.
-   Hinweis: Für die Hauptdomain selbst (ohne Subdomain) verlangt Railway einen DNS-Anbieter mit CNAME-Flattening bzw.
-   ALIAS-Einträgen. Squarespace-DNS bietet das nicht (dann DNS z. B. zu Cloudflare umziehen).
+   Für die Hauptdomain selbst (ohne Subdomain) siehe den Abschnitt darunter.
 2. **Railway**: App-Service → *Settings* → *Networking* → *Custom Domain* → Subdomain eintragen, Port **8080**. Railway
    zeigt die nötigen DNS-Einträge an (CNAME, ggf. zusätzlich einen TXT-Eintrag zur Bestätigung).
 3. **Squarespace**: *Domains* → Domain wählen → *DNS* → *DNS Settings* → *Add record*: genau die Einträge von Railway
@@ -207,6 +206,27 @@ verfügbar, und Zugriffe auf das Projekt klein halten.
    (CSRF-Schutz). Ab der Umstellung also nur noch die eigene Domain nutzen; Links in E-Mails zeigen dann ebenfalls dorthin.
 6. **Prüfen**: `https://app.deinedomain.de/api/health` liefert `{"ok":true,…,"stage":"staging"}`. Die Testumgebung
    bleibt auch unter eigener Domain für Suchmaschinen gesperrt (`noindex`).
+
+### Hauptdomain ohne Subdomain (`deinedomain.de`) bei Squarespace
+
+Railway vergibt kein festes IP-Ziel, sondern nur ein CNAME-Ziel (`….up.railway.app`). Auf der Hauptdomain ist ein
+CNAME im DNS nicht erlaubt; Anbieter wie Cloudflare lösen das mit „CNAME-Flattening“. Squarespace-DNS bietet das nicht.
+Lösung: Die Domain bleibt bei Squarespace registriert, nur die DNS-Verwaltung zieht (kostenlos) zu Cloudflare – passend
+zum Konzept, das Cloudflare ohnehin für Domains und spätere Kundendomains vorsieht.
+
+1. Cloudflare-Konto (Free) → *Add a domain* → Domain eintragen. Cloudflare übernimmt die bestehenden Einträge –
+   prüfen, dass E-Mail-Einträge (MX, SPF/DKIM als TXT) vollständig da sind.
+2. Squarespace → Domain → *DNS*: **DNSSEC ausschalten**, falls aktiv (sonst ist die Domain nach dem Wechsel stundenlang
+   nicht auflösbar). Später kann DNSSEC über Cloudflare wieder eingeschaltet werden.
+3. Squarespace → Domain → *Nameservers* → *Use custom nameservers* → die zwei Nameserver von Cloudflare eintragen.
+4. Railway → App-Service → *Custom Domain* → `deinedomain.de`, Port 8080 → CNAME-Ziel (und ggf. TXT) notieren.
+5. Cloudflare → *DNS* → bestehende `A`/`AAAA`-Einträge für `@` entfernen und einen Eintrag anlegen: Typ `CNAME`, Name
+   `@`, Ziel = Railway-Ziel, Proxy-Status **DNS only** (graue Wolke); TXT-Eintrag von Railway ebenfalls anlegen.
+6. Warten, bis Cloudflare die Domain als *Active* und Railway sie als verifiziert zeigt; danach die Variablen wie oben
+   auf `https://deinedomain.de` umstellen.
+
+Achtung: Läuft auf der Hauptdomain bisher eine Squarespace-Website, ist sie dort danach nicht mehr erreichbar – die
+Hauptdomain kann nur auf ein Ziel zeigen.
 
 ## Lokal nachstellen (optional)
 
