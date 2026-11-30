@@ -81,6 +81,18 @@ export const EXCLUSION_REASON_LABEL: Record<ExclusionReason, string> = {
   not_managed_ad: 'Nicht über OKUN Growth verwaltete Anzeige',
 };
 
+/** Prüfschritte des Abrechnungsnachweises (B01–B06) in der Reihenfolge der Prüfung. */
+export const BILLING_CHECK_LABEL: Record<string, string> = {
+  testlead: 'Testkontakt',
+  herkunft: 'Herkunft',
+  zuordnung: 'Zuordnung zur Anzeige',
+  pflichtfelder: 'Pflichtkontaktdaten',
+  gueltigkeit: 'Gültigkeit der Daten',
+  dublette: 'Dublette',
+  spam: 'Spam-/Bot-Prüfung',
+  vertrieb: 'Vertriebserfolg',
+};
+
 export const ROLE_LABEL: Record<TenantRole, string> = {
   owner: 'Inhaber:in',
   admin: 'Administration',

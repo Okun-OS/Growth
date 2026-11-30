@@ -56,7 +56,7 @@ export async function registerAiRoutes(app: FastifyInstance, deps: CoreDeps) {
         text: z.string().min(1).max(20000),
         attachments: z.array(z.object({ assetId: z.string().uuid(), name: z.string().max(200), mimeType: z.string().max(100) })).max(5).default([]),
         transcribed: z.boolean().default(false),
-        focus: z.enum(['performance', 'appointments', 'analysis', 'setter', 'profile', 'integrations']).optional(),
+        focus: z.enum(['performance', 'appointments', 'analysis', 'setter', 'profile', 'integrations', 'billing']).optional(),
       })
       .parse(req.body);
     return sendMessage(deps, scope, id, body);

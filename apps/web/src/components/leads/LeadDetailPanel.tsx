@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, CalendarClock, Download, FileText, MessageCircle, Paperclip, ReceiptText, ShieldCheck, Star, Trash2, UserRound } from 'lucide-react';
 import {
   BILLABLE_STATUS_LABEL,
+  BILLING_CHECK_LABEL,
   CONVERSION_PATH_LABEL,
   EXCLUSION_REASON_LABEL,
   LEAD_SOURCE_LABEL,
@@ -608,7 +609,7 @@ function BillingSection({ d }: { d: LeadDetail }) {
           <tbody>
             {b.validation.map((v) => (
               <tr key={v.check}>
-                <td>{v.check}</td>
+                <td>{BILLING_CHECK_LABEL[v.check] ?? v.check}</td>
                 <td>
                   <Badge tone={v.result === 'pass' ? 'success' : v.result === 'fail' ? 'error' : 'warning'}>{v.result === 'pass' ? 'erfüllt' : v.result === 'fail' ? 'nicht erfüllt' : 'Prüfung'}</Badge>
                 </td>

@@ -76,7 +76,7 @@ function hasTool(req: AiChatRequest, name: string): boolean {
 }
 
 /** Werkzeuge, die nur lesen – dafür kündigt der Testmodus kein „Anlegen“ an. */
-const READ_ONLY_TOOLS = new Set(['insights__performanceAnalysis', 'insights__appointmentFunnel', 'lead__search', 'campaign__list', 'setter__weakPoints']);
+const READ_ONLY_TOOLS = new Set(['insights__performanceAnalysis', 'insights__appointmentFunnel', 'lead__search', 'campaign__list', 'setter__weakPoints', 'billing__explain']);
 
 let callCounter = 0;
 function call(name: string, input: Record<string, unknown>) {
@@ -140,6 +140,12 @@ export class SandboxChatProvider implements ChatProvider {
       if (/strategie/.test(t) && hasTool(req, 'campaign__generateStrategy')) calls.push(call('campaign__generateStrategy', { campaignId: activeCampaignId }));
     }
 
+    // B12: Kosten und Abrechnungsnachweise erklären (nur lesend; „Kosten pro Lead“ meint Werbekosten)
+    const wantsBilling = /(abrechn|rechnung|gebühr|abgerechnet|reklam|tarif)/.test(t) || (/kosten/.test(t) && !/(pro lead|je lead|cpl|werbe|klick)/.test(t));
+    if (!calls.length && wantsBilling && hasTool(req, 'billing__explain')) {
+      const leadId = userText.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0];
+      calls.push(call('billing__explain', leadId ? { leadId: leadId.toLowerCase() } : {}));
+    }
     // WA36: Schwachstellen des Setters (nur lesend, aus echten Gesprächen)
     if (!calls.length && /setter/.test(t) && /(schwach|analys|verbesser|abbr|antwortquote)/.test(t) && hasTool(req, 'setter__weakPoints')) {
       calls.push(call('setter__weakPoints', {}));

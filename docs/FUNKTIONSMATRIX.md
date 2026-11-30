@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 360 · 🟡 teilweise: 109 · 🧪 Testadapter: 21 · ⬜ offen: 40 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 361 · 🟡 teilweise: 109 · 🧪 Testadapter: 21 · ⬜ offen: 39 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -26,7 +26,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 34 · 🟡 teilweise: 2 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
 | Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 36 · 🟡 teilweise: 3 · ⛔ blockiert: 1 |
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · ⛔ blockiert: 4 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
-| Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 9 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
+| Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 10 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 |
 | Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 25 · ⛔ blockiert: 3 · 🟡 teilweise: 8 · 🧪 Testadapter: 4 |
 | Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 29 · 🟡 teilweise: 7 · ⬜ offen: 4 |
 | KI-Modelle & API (S. 117–120) | 5 | 🟡 teilweise: 3 · ⛔ blockiert: 1 · ⬜ offen: 1 |
@@ -545,7 +545,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | B09 | Reklamation und Korrektur | 101 | Übersicht, Liste, Reklamation | ✅ umgesetzt | apps/web/src/pages/settings/BillingSettings.tsx, lead.dispute | core-chain.test.ts | Entscheidung über Reklamation durch OKUN (Superadmin-Oberfläche offen) |
 | B10 | Tarifwechsel & Rechnungen | 101 | Tarifwechsel & Rechnungen | 🟡 teilweise | Rechnungsübersicht | — | Tarifwechselbedingungen offen (kommerziell) |
 | B11 | Zahlungsmethoden & Limits | 101 | Zahlungsmethoden | 🧪 Testadapter | payments/sandbox, stripe | core-chain.test.ts |  |
-| B12 | Growth AI & Optimierung | 101 | Growth AI & Optimierung | ⬜ offen | — | — |  |
+| B12 | Growth AI & Optimierung | 101 | Growth AI & Optimierung | ✅ umgesetzt | billing.explain (lesend, KI-freigegeben): Monatserklärung aus Verträgen, Leadnachweisen und Reklamationen (Tarif, Leadgebühren bzw. Softwaregebühr, nicht berechnete Eintragungen mit Gründen, Prüfung, Gutschriften, offene/abgelehnte Reklamationen, Grundregeln) und Einzelnachweis je Lead mit lesbaren Prüfschritten; Karte „So setzen sich deine Kosten zusammen“ in der Abrechnung; Growth-AI-Fokus „billing“ (nur mit billing:read) | billing-explain.test.ts | Keine KI-Aktion mit Abrechnungsbezug ist schreibend (Registry-Test); Reklamationen reicht nur der Nutzer ein; Tarifwechsel innerhalb eines Monats wird als offener Punkt benannt statt berechnet |
 
 ## Kunden-Onboarding (S. 102–107)
 

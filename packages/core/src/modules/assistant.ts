@@ -21,7 +21,7 @@ import {
   waTemplates,
 } from '@okun/db';
 import type { AiChatMessage, AiToolCall } from '@okun/integrations';
-import { CAMPAIGN_GOAL_LABEL, CAMPAIGN_STATUS_LABEL, type TenantRole } from '@okun/shared';
+import { CAMPAIGN_GOAL_LABEL, CAMPAIGN_STATUS_LABEL, roleHas, type TenantRole } from '@okun/shared';
 import type { CoreDeps } from '../deps.js';
 import { runAction, toToolName } from '../actions/framework.js';
 import { AppError, isAppError, notFound } from '../errors.js';
@@ -33,6 +33,7 @@ import { profileStatus } from './company.js';
 import { knowledgeCategoriesOverview, listConflicts } from './knowledge.js';
 import { integrationCenterOverview } from './integration-center.js';
 import { setterWeakPoints } from './setter-insights.js';
+import { explainBilling } from './billing-explain.js';
 
 export type ContextType = (typeof aiConversations.$inferSelect)['contextType'];
 
@@ -61,6 +62,8 @@ const FOCUS_NOTE: Record<string, string> = {
     'Fokus dieses Gesprächs: KI-WhatsApp-Setter einrichten und verbessern (WA06, WA36, WA37). Frage gezielt nach Identität, Ansprache, Qualifizierungsfragen, Einwänden, Follow-ups und Buchungsregeln und speichere Ergebnisse als Entwurf (setter.saveDraft mit vollständiger Definition aus KONTEXT_JSON.setter.draft, Vorlagen über setter.createTemplate, Wissen über knowledge.createEntry). Biete danach eine Simulation an (setter.simulationStart) und erläutere das Ergebnis. Schwachstellen aus echten Gesprächen stehen in KONTEXT_JSON.setter.schwachstellen30Tage (aktuell über setter.weakPoints): Nenne Datengrundlage, Nutzen und Risiken, erfinde keine Prognosen. Neue Vorlagenversionen bereitest du nur als Entwurf vor (Vorschlag über setter.proposeTemplateRevision, Speichern über setter.updateTemplate) – genehmigte Vorlagen werden nie direkt geändert. Freigabe einer Version, Aktivierung, Einreichen von Vorlagen und Versand von Nachrichten erledigt ausschließlich der Nutzer.',
   profile:
     'Fokus dieses Gesprächs: Unternehmensprofil und Wissensbasis vervollständigen (U09). Erstelle während des Gesprächs echte Entwürfe: Stammdaten und Beschreibung über company.updateProfile, Angebote über offer.create bzw. offer.update (Preise nur, wenn der Nutzer sie nennt), Zielgruppen über persona.create, Wissen über knowledge.createEntry, Tonalität und Regeln je KI-Rolle über aiProfile.saveDraft. Nennt der Nutzer eine Website, biete knowledge.importWebsite an. Frage nur bei Lücken (KONTEXT_JSON.profil.fehlend) und Widersprüchen (KONTEXT_JSON.profil.widersprueche) nach. Bestätigen, Freigeben und Aktivieren erledigt ausschließlich der Nutzer.',
+  billing:
+    'Fokus dieses Gesprächs: Kosten und Abrechnungsnachweise erklären (B12). Stütze dich ausschließlich auf KONTEXT_JSON.abrechnung bzw. billing.explain (mit leadId für einen einzelnen Lead) und erfinde keine Beträge, Fristen oder Regeln. Grundsätze: genau ein Tarif je Zeitraum (Growth Subscription 199 € pro Monat ODER Growth Performance 50 € je abrechenbarem Lead), Beträge netto, Werbebudget zahlt der Kunde direkt an die Plattformen, Vertriebserfolg ist nie Voraussetzung. Du änderst keinen Abrechnungsstatus und klassifizierst keine Leads um; eine Reklamation reicht nur der Nutzer im Lead ein (nur bei Dublette, unvollständigen Pflichtkontaktdaten, nachweislich falschen Daten, Spam/Bot oder Testeintrag). Optimierung zielt weiter auf hochwertige Leads, Termine und Abschlüsse.',
   integrations:
     'Fokus dieses Gesprächs: Integrationen einrichten und verbessern (I15, I36). Erkläre anhand von KONTEXT_JSON.integrationen, welche Verbindungen fehlen (Werbekonten sind Pflicht, CRM/Kalender/WhatsApp optional), welche gestört sind und was die Lösung ist. Führe durch die offizielle Autorisierung – Zustimmungen beim Anbieter erteilt ausschließlich der Nutzer; frage nie nach Passwörtern oder Zugangsdaten. Du darfst Verbindungen testen (integration.test) und eine Synchronisierung vorschlagen (integration.syncNow erfordert die Freigabe des Nutzers). Schlage Feldzuordnungen vor, speichere sie aber nicht selbst. Erweitere niemals Berechtigungen.'
 };
@@ -174,7 +177,14 @@ async function buildContext(deps: CoreDeps, scope: AssistantScope, conv: typeof 
         ? { configId: base.id, status: base.status, publishedVersionNo: base.publishedVersionNo, revision: base.revision, draft: base.draft, kampagnenSetter: cfgs.filter((c) => c.campaignId).map((c) => ({ configId: c.id, campaignId: c.campaignId, status: c.status })), vorlagen: tpls, schwachstellen30Tage }
         : null;
     }
+    // B12: Abrechnung nur mit Leserecht (Rollenmatrix) und nur im Abrechnungsfokus – aggregiert, ohne Personenbezug
+    let abrechnung: Record<string, unknown> | null = null;
+    if ((focus === 'billing' || (!focus && conv.contextType === 'billing')) && roleHas(scope.role, 'billing:read')) {
+      const b = await explainBilling(tx, scope.tenantId, new Date().toISOString().slice(0, 7));
+      abrechnung = { monat: b.monthLabel, laufenderMonat: b.current, testmodus: b.sandbox, summen: b.totals, ausschluesse: b.exclusions, reklamationen: b.disputes, erklaerung: b.statements.map((x) => x.text) };
+    }
     const ctx = {
+      abrechnung,
       setter,
       profil,
       integrationen,
@@ -187,7 +197,7 @@ async function buildContext(deps: CoreDeps, scope: AssistantScope, conv: typeof 
       heute: new Date().toISOString().slice(0, 10),
       zeitzone: tenant?.timezone,
     };
-    const focusKey = focus ?? (conv.contextType === 'setter' || conv.contextType === 'profile' || conv.contextType === 'integrations' ? conv.contextType : undefined);
+    const focusKey = focus ?? (conv.contextType === 'setter' || conv.contextType === 'profile' || conv.contextType === 'integrations' || conv.contextType === 'billing' ? conv.contextType : undefined);
     const focusNote = focusKey && FOCUS_NOTE[focusKey] ? `${FOCUS_NOTE[focusKey]}\n` : '';
     return `${focusNote}Aktueller Datenkontext aus OKUN Growth (automatisch, nur Daten dieses Unternehmens):\nKONTEXT_JSON: ${JSON.stringify(ctx)}`;
   });

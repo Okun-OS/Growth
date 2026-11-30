@@ -19,6 +19,7 @@ import { apiGet } from '../../app/api';
 import { useActionMutation } from '../../app/hooks';
 import { useSession } from '../../app/session';
 import { Badge, Button, Card, Modal, Notice, SandboxBadge, Skeleton } from '../../components/ui';
+import { CostExplanation } from './CostExplanation';
 
 interface BillingData {
   contract: { id: string; tariff: 'subscription' | 'performance'; status: string; priceCents: number; effectiveFrom: string; paymentProvider: 'stripe' | 'sandbox'; termsVersion: string } | null;
@@ -137,16 +138,7 @@ export default function BillingSettings() {
           <Stat label="In Prüfung" value={d.leads.inReview} />
           <Stat label="Gutgeschrieben" value={d.leads.credited} />
         </div>
-        <p className="small">
-          {d.software.tariff === 'performance'
-            ? `Leadgebühren im Monat: ${formatCurrencyCents(d.software.leadFeesCents)} (vorläufig, bis zum Monatsabschluss)`
-            : d.software.tariff === 'subscription'
-              ? `Softwaregebühr: ${formatCurrencyCents(d.software.softwareFeeCents)} pro Monat – Leads werden nachgewiesen, aber nicht einzeln berechnet.`
-              : 'Ohne aktiven Tarif werden Leads nachgewiesen, aber nicht berechnet.'}
-        </p>
-        {d.leads.exclusions.length ? (
-          <p className="muted small">Ausschlussgründe: {d.leads.exclusions.map((e) => `${e.reason ? EXCLUSION_REASON_LABEL[e.reason] : 'unbekannt'} (${e.n})`).join(' · ')}</p>
-        ) : null}
+        <CostExplanation periodKey={periodKey} />
         <div className="row" style={{ margin: '12px 0' }}>
           <label className="sr-only" htmlFor="record-status">
             Status

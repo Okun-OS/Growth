@@ -21,6 +21,7 @@ import {
 import {
   AppError,
   billingOverview,
+  explainBilling,
   campaignOptions,
   campaignOptimization,
   apiAccessOverview,
@@ -106,6 +107,7 @@ const READ_PERMISSIONS: Record<string, Permission> = {
   '/api/integrations/logs': 'integration:read',
   '/api/integrations/api-access': 'integration:manage',
   '/api/billing/records': 'billing:read',
+  '/api/billing/explanation': 'billing:read',
 };
 
 function scoped<T>(deps: CoreDeps, req: FastifyRequest, fn: (tx: Tx, auth: TenantAuth) => Promise<T>): Promise<T> {
@@ -468,6 +470,11 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
   app.get('/api/billing', async (req) => {
     const q = z.object({ periodKey: z.string().regex(/^\d{4}-\d{2}$/).optional() }).parse(req.query);
     return scoped(deps, req, async (tx, auth) => billingOverview(tx, auth.tenantId, q.periodKey ?? new Date().toISOString().slice(0, 7)));
+  });
+  // B12: Kosten und Nachweise erklärt (deterministisch, lesend)
+  app.get('/api/billing/explanation', async (req) => {
+    const q = z.object({ periodKey: z.string().regex(/^\d{4}-\d{2}$/).optional() }).parse(req.query);
+    return scoped(deps, req, async (tx, auth) => explainBilling(tx, auth.tenantId, q.periodKey ?? new Date().toISOString().slice(0, 7)));
   });
   app.get('/api/billing/records', async (req) => {
     const q = z.object({ periodKey: z.string().regex(/^\d{4}-\d{2}$/).optional(), status: z.enum(['billable', 'excluded', 'in_review', 'credited']).optional(), page: z.coerce.number().int().min(1).default(1) }).parse(req.query);

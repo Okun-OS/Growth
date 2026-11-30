@@ -675,10 +675,10 @@
     },
     "B12": {
       "module": "Growth AI & Optimierung",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
+      "status": "umgesetzt",
+      "impl": "billing.explain (lesend, KI-freigegeben): Monatserklärung aus Verträgen, Leadnachweisen und Reklamationen (Tarif, Leadgebühren bzw. Softwaregebühr, nicht berechnete Eintragungen mit Gründen, Prüfung, Gutschriften, offene/abgelehnte Reklamationen, Grundregeln) und Einzelnachweis je Lead mit lesbaren Prüfschritten; Karte „So setzen sich deine Kosten zusammen“ in der Abrechnung; Growth-AI-Fokus „billing“ (nur mit billing:read)",
+      "tests": "billing-explain.test.ts",
+      "note": "Keine KI-Aktion mit Abrechnungsbezug ist schreibend (Registry-Test); Reklamationen reicht nur der Nutzer ein; Tarifwechsel innerhalb eines Monats wird als offener Punkt benannt statt berechnet"
     },
     "O01": {
       "module": "Registrierung",
