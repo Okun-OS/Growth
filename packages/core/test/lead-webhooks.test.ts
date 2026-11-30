@@ -28,6 +28,7 @@ async function setup() {
   const u = await createUserWithTenant(deps);
   const actor: Actor = { type: 'user', userId: u.userId, role: 'owner' };
   const run = <T = any>(name: string, input: unknown) => runAction<T>(deps, deps.registry, { tenantId: u.tenantId, actor, name, input });
+  await run('billing.saveDetails', { companyName: 'Testfirma GmbH', street: 'Teststraße 1', postalCode: '10115', city: 'Berlin', country: 'DE' });
   const start = await run<{ sessionId: string }>('billing.startTariffSelection', { tariff: 'performance', acceptTerms: true });
   (deps.external.payments as SandboxPayments).completeSandboxSession(start.data.sessionId);
   await run('billing.confirmTariff', { tariff: 'performance', sessionId: start.data.sessionId });

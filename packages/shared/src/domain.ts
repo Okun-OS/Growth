@@ -164,3 +164,39 @@ export const NOTIFICATION_TYPES = [
   'integration_error', 'billing', 'publish_status', 'system',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+// ---------------------------------------------------------------- Rechnungsdaten (Stripe Tax)
+
+/** Länder für Rechnungsadressen: EU (Reverse Charge mit USt-IdNr.) und Schweiz. */
+export const BILLING_COUNTRIES = {
+  DE: 'Deutschland', AT: 'Österreich', CH: 'Schweiz', BE: 'Belgien', BG: 'Bulgarien', CY: 'Zypern', CZ: 'Tschechien', DK: 'Dänemark', EE: 'Estland', ES: 'Spanien',
+  FI: 'Finnland', FR: 'Frankreich', GR: 'Griechenland', HR: 'Kroatien', HU: 'Ungarn', IE: 'Irland', IT: 'Italien', LT: 'Litauen', LU: 'Luxemburg', LV: 'Lettland',
+  MT: 'Malta', NL: 'Niederlande', PL: 'Polen', PT: 'Portugal', RO: 'Rumänien', SE: 'Schweden', SI: 'Slowenien', SK: 'Slowakei',
+} as const;
+export type BillingCountry = keyof typeof BILLING_COUNTRIES;
+
+/** USt-IdNr. normalisieren (Großbuchstaben, ohne Leer-, Punkt- und Bindestriche). */
+export function normalizeVatId(raw: string): string {
+  return raw.toUpperCase().replace(/[\s.\-]/g, '');
+}
+
+/**
+ * Formatprüfung der USt-IdNr. passend zum Land (keine amtliche Gültigkeitsprüfung – die übernimmt Stripe).
+ * Griechenland nutzt das Präfix „EL“, die Schweiz „CHE…MWST/TVA/IVA“.
+ */
+export function vatIdFormatProblem(country: BillingCountry, raw: string): string | null {
+  const v = normalizeVatId(raw);
+  if (!v) return null;
+  const prefix = country === 'GR' ? 'EL' : country === 'CH' ? 'CHE' : country;
+  if (!v.startsWith(prefix)) return `Die USt-IdNr. muss mit ${prefix} beginnen.`;
+  const patterns: Partial<Record<BillingCountry, RegExp>> = { DE: /^DE\d{9}$/, AT: /^ATU\d{8}$/, CH: /^CHE\d{9}(MWST|TVA|IVA)?$/ };
+  const re = patterns[country] ?? /^[A-Z]{2}[0-9A-Z]{2,12}$/;
+  return re.test(v) ? null : 'Die USt-IdNr. hat nicht das erwartete Format.';
+}
+
+/** Postleitzahl je Land (Format, nicht Existenz). */
+export function postalCodeProblem(country: BillingCountry, raw: string): string | null {
+  const v = raw.trim();
+  const re: Partial<Record<BillingCountry, RegExp>> = { DE: /^\d{5}$/, AT: /^\d{4}$/, CH: /^\d{4}$/, NL: /^\d{4}\s?[A-Z]{2}$/i };
+  return (re[country] ?? /^[0-9A-Z][0-9A-Z \-]{1,9}$/i).test(v) ? null : 'Bitte gib eine gültige Postleitzahl an.';
+}

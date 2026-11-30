@@ -169,6 +169,25 @@ export const invoices = pgTable(
 );
 
 /** Nur tokenisierte Referenzen – keine Rohkartendaten (P07, O12, B11). */
+/**
+ * Rechnungsdaten je Unternehmen (B07, Stripe Tax): Steuerort (Adresse) und USt-IdNr. für die automatische
+ * Umsatzsteuer – 19 % in Deutschland, Reverse Charge für Unternehmen in anderen EU-Ländern mit USt-IdNr.
+ */
+export const billingDetails = pgTable('billing_details', {
+  tenantId: uuid('tenant_id').primaryKey().references(() => tenants.id),
+  companyName: text('company_name').notNull(),
+  street: text('street').notNull(),
+  postalCode: text('postal_code').notNull(),
+  city: text('city').notNull(),
+  country: text('country').notNull().default('DE'),
+  vatId: text('vat_id'),
+  invoiceEmail: text('invoice_email'),
+  /** Zuletzt an den Zahlungsanbieter übertragen (null = noch nicht übertragen) */
+  syncedAt: ts('synced_at'),
+  updatedBy: uuid('updated_by').references(() => users.id),
+  updatedAt: updatedAt(),
+});
+
 export const paymentMethods = pgTable('payment_methods', {
   id: pk(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id),

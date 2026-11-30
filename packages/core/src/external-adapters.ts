@@ -58,6 +58,7 @@ export function createExternalAdapters(config: AppConfig): ExternalAdapters {
           priceSubscription: config.STRIPE_PRICE_SUBSCRIPTION,
           pricePerformance: config.STRIPE_PRICE_PERFORMANCE,
           meterEventName: config.STRIPE_METER_EVENT_NAME,
+          automaticTax: config.STRIPE_AUTOMATIC_TAX === 'enabled',
         })
       : new SandboxPayments(config.STRIPE_WEBHOOK_SECRET ?? 'sandbox-webhook-secret');
   return {

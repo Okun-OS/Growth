@@ -128,6 +128,7 @@ describe('Kunden anlegen und Berichte (SA10, SA33–SA35)', () => {
     const mgmt = await staff(['management']);
     const sup = await staff(['support']);
     const c = await customer();
+    await c.run('billing.saveDetails', { companyName: 'Testfirma GmbH', street: 'Teststraße 1', postalCode: '10115', city: 'Berlin', country: 'DE' });
     const start = await c.run<{ sessionId: string }>('billing.startTariffSelection', { tariff: 'subscription', acceptTerms: true });
     (deps.external.payments as SandboxPayments).completeSandboxSession(start.data.sessionId);
     await c.run('billing.confirmTariff', { tariff: 'subscription', sessionId: start.data.sessionId });

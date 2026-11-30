@@ -18,4 +18,18 @@ export interface PaymentsProvider {
   /** Gutschrift für einen bereits gemeldeten Lead (negative Korrektur bzw. Credit Note) */
   creditBillableLead(input: { customerId: string; recordId: string; reason: string; idempotencyKey: string }): Promise<{ creditId: string }>;
   verifyWebhook(rawBody: string, signatureHeader: string): { id: string; type: string; data: Record<string, unknown> };
+  /**
+   * Rechnungsdaten am Kunden hinterlegen (Stripe Tax): Name, Adresse als Steuerort (sofort geprüft) und USt-IdNr.
+   * Ersetzt abweichende, früher hinterlegte Steuernummern.
+   */
+  updateCustomerBilling(input: CustomerBillingInput): Promise<void>;
+}
+
+export interface CustomerBillingInput {
+  customerId: string;
+  name: string;
+  email: string | null;
+  address: { line1: string; postalCode: string; city: string; country: string };
+  /** Normalisierte USt-IdNr. oder null */
+  vatId: string | null;
 }

@@ -6,20 +6,35 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, CreditCard, FileText, ReceiptText } from 'lucide-react';
+import { Building2, CheckCircle2, CreditCard, FileText, ReceiptText } from 'lucide-react';
 import {
   BILLABLE_STATUS_LABEL,
+  BILLING_COUNTRIES,
   EXCLUSION_REASON_LABEL,
   formatCurrencyCents,
   formatDateDe,
   formatDateTimeDe,
+  postalCodeProblem,
+  vatIdFormatProblem,
+  type BillingCountry,
   type ExclusionReason,
 } from '@okun/shared';
 import { apiGet } from '../../app/api';
 import { useActionMutation } from '../../app/hooks';
 import { useSession } from '../../app/session';
-import { Badge, Button, Card, Modal, Notice, SandboxBadge, Skeleton } from '../../components/ui';
+import { Badge, Button, Card, Field, Input, Modal, Notice, SandboxBadge, Select, Skeleton } from '../../components/ui';
 import { CostExplanation } from './CostExplanation';
+
+interface BillingDetails {
+  companyName: string;
+  street: string;
+  postalCode: string;
+  city: string;
+  country: string;
+  vatId: string | null;
+  invoiceEmail: string | null;
+  syncedAt: string | null;
+}
 
 interface BillingData {
   contract: { id: string; tariff: 'subscription' | 'performance'; status: string; priceCents: number; effectiveFrom: string; paymentProvider: 'stripe' | 'sandbox'; termsVersion: string } | null;
@@ -28,6 +43,7 @@ interface BillingData {
   leads: { billable: number; excluded: number; inReview: number; credited: number; exclusions: { reason: ExclusionReason | null; n: number }[] };
   software: { tariff: string | null; softwareFeeCents: number; leadFeesCents: number; totalCents: number; taxNote: string };
   nextBillingDate: string | null;
+  billingDetails: BillingDetails | null;
   paymentMethods: { id: string; provider: string; type: string; brand: string | null; last4: string | null; isDefault: boolean }[];
   invoices: { id: string; number: string | null; kind: string; periodStart: string; periodEnd: string; netCents: number; grossCents: number | null; status: string; provider: string; pdfUrl: string | null }[];
   settings: { requiredContactFields: string[][]; requireName: boolean; duplicateWindowDays: number | null; disputeWindowDays: number | null; rulesVersion: string } | null;
@@ -186,6 +202,16 @@ export default function BillingSettings() {
         {records.data && records.data.total === 0 ? <p className="muted">Keine Nachweise in diesem Monat.</p> : null}
       </Card>
 
+      <Card>
+        <h2 className="card__title">
+          <Building2 size={20} aria-hidden /> Rechnungsdaten
+        </h2>
+        <p className="muted small" style={{ marginTop: 0 }}>
+          Firma und Adresse stehen auf deinen Rechnungen und bestimmen die Umsatzsteuer: Sie wird automatisch berechnet – mit USt-IdNr. aus einem anderen EU-Land ohne deutsche Umsatzsteuer (Reverse Charge).
+        </p>
+        {canManage ? <BillingDetailsForm initial={d.billingDetails} /> : d.billingDetails ? <BillingDetailsSummary details={d.billingDetails} /> : <p className="muted">Noch keine Rechnungsdaten hinterlegt.</p>}
+      </Card>
+
       <div className="grid grid--2">
         <Card>
           <h2 className="card__title">
@@ -218,7 +244,7 @@ export default function BillingSettings() {
                 <span style={{ flex: 1 }}>
                   {i.number ?? 'Entwurf'} · {formatDateDe(i.periodStart.slice(0, 10))} – {formatDateDe(i.periodEnd.slice(0, 10))}
                 </span>
-                <span className="num" title={i.grossCents === null ? 'Netto – Steuerdarstellung noch festzulegen' : 'Brutto'}>
+                <span className="num" title={i.grossCents === null ? 'Netto (Testmodus ohne Umsatzsteuer)' : 'Brutto inkl. Umsatzsteuer'}>
                   {formatCurrencyCents(i.grossCents ?? i.netCents)}
                   {i.grossCents === null ? ' netto' : ''}
                 </span>
@@ -234,7 +260,7 @@ export default function BillingSettings() {
         </Card>
       </div>
 
-      <TariffModal tariff={choose} onClose={() => setChoose(null)} />
+      <TariffModal tariff={choose} details={d.billingDetails} onClose={() => setChoose(null)} />
     </div>
   );
 }
@@ -295,7 +321,7 @@ function LeadDefinition({ settings }: { settings: BillingData['settings'] }) {
 }
 
 /** O11–O13: Vertragsübersicht und verbindliche Bestätigung; Zahlungsmethode beim Zahlungsdienstleister. */
-function TariffModal({ tariff, onClose }: { tariff: 'subscription' | 'performance' | null; onClose: () => void }) {
+function TariffModal({ tariff, details, onClose }: { tariff: 'subscription' | 'performance' | null; details: BillingDetails | null; onClose: () => void }) {
   const navigate = useNavigate();
   const [accepted, setAccepted] = useState(false);
   const start = useActionMutation<{ tariff: string; acceptTerms: true; returnPath: string }, { url: string; sessionId: string; provider: string }>('billing.startTariffSelection', {
@@ -317,7 +343,7 @@ function TariffModal({ tariff, onClose }: { tariff: 'subscription' | 'performanc
       footer={
         <>
           <Button onClick={onClose}>Abbrechen</Button>
-          <Button variant="primary" loading={start.isPending} disabled={!accepted} onClick={() => start.mutate({ tariff, acceptTerms: true, returnPath: '/settings/billing' })}>
+          <Button variant="primary" loading={start.isPending} disabled={!accepted || !details} onClick={() => start.mutate({ tariff, acceptTerms: true, returnPath: '/settings/billing' })}>
             Weiter zur Zahlungsmethode
           </Button>
         </>
@@ -331,12 +357,26 @@ function TariffModal({ tariff, onClose }: { tariff: 'subscription' | 'performanc
         <dt>Werbebudget</dt>
         <dd>separat, direkt bei Meta bzw. Google</dd>
         <dt>Steuer</dt>
-        <dd>Darstellung noch festzulegen (offener Punkt)</dd>
+        <dd>zzgl. Umsatzsteuer, automatisch nach deinen Rechnungsdaten berechnet</dd>
         <dt>Laufzeit & Kündigung</dt>
         <dd>gemäß Tarifbedingungen (Entwurf, noch freizugeben)</dd>
         <dt>Abrechnungsbeginn</dt>
         <dd>{tariff === 'subscription' ? 'mit Aktivierung, monatlich' : 'ab dem ersten abrechenbaren Lead, monatliche Abrechnung'}</dd>
       </dl>
+      <div style={{ marginTop: 14 }}>
+        {details ? (
+          <BillingDetailsSummary details={details} />
+        ) : (
+          <>
+            <Notice tone="info" title="Zuerst die Rechnungsdaten">
+              Sie bestimmen die Umsatzsteuer auf deinen Rechnungen.
+            </Notice>
+            <div style={{ marginTop: 10 }}>
+              <BillingDetailsForm initial={null} />
+            </div>
+          </>
+        )}
+      </div>
       <label className="check" style={{ marginTop: 14 }}>
         <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
         <span>Ich habe die Tarifbedingungen und Datenschutzinformationen gelesen und buche {t.name} verbindlich. Beide Tarife können nicht kombiniert werden.</span>
@@ -345,5 +385,75 @@ function TariffModal({ tariff, onClose }: { tariff: 'subscription' | 'performanc
         Der Tarif wird erst aktiv, wenn der Zahlungsdienstleister die Zahlungsmethode bestätigt hat.
       </p>
     </Modal>
+  );
+}
+
+function BillingDetailsSummary({ details }: { details: BillingDetails }) {
+  return (
+    <dl className="dl">
+      <dt>Rechnung an</dt>
+      <dd>
+        {details.companyName}, {details.street}, {details.postalCode} {details.city}, {BILLING_COUNTRIES[details.country as BillingCountry] ?? details.country}
+      </dd>
+      <dt>USt-IdNr.</dt>
+      <dd>{details.vatId ?? '–'}</dd>
+    </dl>
+  );
+}
+
+/** Rechnungsdaten erfassen bzw. ändern (Stripe Tax: Steuerort und USt-IdNr.). */
+function BillingDetailsForm({ initial }: { initial: BillingDetails | null }) {
+  const [f, setF] = useState({
+    companyName: initial?.companyName ?? '',
+    street: initial?.street ?? '',
+    postalCode: initial?.postalCode ?? '',
+    city: initial?.city ?? '',
+    country: (initial?.country ?? 'DE') as BillingCountry,
+    vatId: initial?.vatId ?? '',
+    invoiceEmail: initial?.invoiceEmail ?? '',
+  });
+  const save = useActionMutation<typeof f, { saved: boolean; synced: boolean }>('billing.saveDetails', { invalidate: [['billing']], successToast: () => 'Rechnungsdaten gespeichert' });
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const pc = f.postalCode ? postalCodeProblem(f.country, f.postalCode) : null;
+  const vat = vatIdFormatProblem(f.country, f.vatId);
+  const valid = f.companyName.trim().length >= 2 && f.street.trim().length >= 3 && f.city.trim().length >= 2 && Boolean(f.postalCode) && !pc && !vat;
+  return (
+    <form
+      className="stack"
+      style={{ gap: 10 }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) save.mutate(f);
+      }}
+    >
+      <Field label="Firmenname">{(p) => <Input {...p} autoComplete="organization" value={f.companyName} onChange={set('companyName')} />}</Field>
+      <Field label="Straße und Hausnummer">{(p) => <Input {...p} autoComplete="address-line1" value={f.street} onChange={set('street')} />}</Field>
+      <div className="grid grid--2">
+        <Field label="Postleitzahl" error={pc}>
+          {(p) => <Input {...p} autoComplete="postal-code" value={f.postalCode} onChange={set('postalCode')} />}
+        </Field>
+        <Field label="Ort">{(p) => <Input {...p} autoComplete="address-level2" value={f.city} onChange={set('city')} />}</Field>
+      </div>
+      <Field label="Land">
+        {(p) => (
+          <Select {...p} value={f.country} onChange={set('country')}>
+            {Object.entries(BILLING_COUNTRIES).map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <Field label="USt-IdNr. (optional)" hint="Mit USt-IdNr. aus einem anderen EU-Land wird ohne deutsche Umsatzsteuer abgerechnet (Reverse Charge)." error={vat}>
+        {(p) => <Input {...p} value={f.vatId} onChange={set('vatId')} placeholder={f.country === 'DE' ? 'DE123456789' : ''} />}
+      </Field>
+      <Field label="E-Mail für Rechnungen (optional)">{(p) => <Input {...p} type="email" autoComplete="email" value={f.invoiceEmail} onChange={set('invoiceEmail')} />}</Field>
+      <div>
+        <Button type="submit" variant="primary" loading={save.isPending} disabled={!valid}>
+          Rechnungsdaten speichern
+        </Button>
+      </div>
+    </form>
   );
 }

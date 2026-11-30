@@ -18,6 +18,7 @@ async function setup() {
 type T = Awaited<ReturnType<typeof setup>>;
 
 async function activatePerformance(t: T) {
+  await t.run('billing.saveDetails', { companyName: 'Testfirma GmbH', street: 'Teststraße 1', postalCode: '10115', city: 'Berlin', country: 'DE' });
   const start = await t.run<{ sessionId: string }>('billing.startTariffSelection', { tariff: 'performance', acceptTerms: true });
   (deps.external.payments as SandboxPayments).completeSandboxSession(start.data.sessionId);
   await t.run('billing.confirmTariff', { tariff: 'performance', sessionId: start.data.sessionId });

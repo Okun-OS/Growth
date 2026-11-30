@@ -284,7 +284,13 @@ Schein-Zahlungen, keine verschluckten E-Mails, keine Testmodus-Antworten der KI)
 | **Rechtstexte** | Impressum, Datenschutzerklärung, AGB, AVV (OKUN bzw. Anwalt) – vor Öffnung der Registrierung | werden als Seiten eingebaut |
 
 Stripe-Webhook-Ereignisse: `invoice.finalized`, `invoice.paid`, `invoice.payment_failed`, `invoice.voided`,
-`invoice.marked_uncollectible`, `customer.subscription.updated`, `customer.subscription.deleted`.
+`invoice.marked_uncollectible`, `customer.subscription.updated`, `customer.subscription.deleted` (Nutzlast-Stil
+„Snapshot“/„Momentaufnahme“).
+
+Umsatzsteuer (Stripe Tax, `STRIPE_AUTOMATIC_TAX=enabled` ist Standard): In Stripe unter *Einstellungen → Steuern*
+Stripe Tax aktivieren, Firmensitz und Steuerregistrierung Deutschland hinterlegen und das **Standard-Steuerverhalten auf
+„Exklusiv“** stellen (die Preise 199 € und 50 € sind netto). Kunden hinterlegen vor der Tarifbuchung ihre Rechnungsdaten
+(Firma, Adresse, ggf. USt-IdNr.); OKUN Growth überträgt sie an Stripe und legt das Abo mit automatischer Steuer an.
 
 Supabase-E-Mail-Vorlagen (*Authentication → Emails → Templates*), damit die Links auf OKUN Growth zeigen:
 

@@ -74,6 +74,8 @@ const envSchema = z.object({
   STRIPE_PRICE_SUBSCRIPTION: optional,
   STRIPE_PRICE_PERFORMANCE: optional,
   STRIPE_METER_EVENT_NAME: z.string().default('okun_billable_lead'),
+  /** Umsatzsteuer automatisch über Stripe Tax (Stripe-Dashboard: Stripe Tax aktiv, Standard-Steuerverhalten „exklusiv“) */
+  STRIPE_AUTOMATIC_TAX: z.enum(['enabled', 'disabled']).default('enabled'),
 
   META_APP_ID: optional,
   META_APP_SECRET: optional,

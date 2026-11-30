@@ -11,7 +11,7 @@ Diese Punkte sind im Masterkonzept ausdrücklich offen. Sie werden nicht erfunde
 | Reklamationsfrist | B09 | `billing_settings.dispute_window_days` (leer = keine Frist erzwungen) |
 | Ausbleibende Zahlungen (Mahnwesen, Sperre) | B10, B11 | Nicht erfunden: Bei fehlgeschlagener Zahlung bzw. offenem Abo (Stripe-Webhook) werden Kunde (Benachrichtigung) und OKUN (Audit-Log) informiert; Mahnstufen, Fristen und eine mögliche Sperre sind kommerziell festzulegen. Beendet Stripe ein Abo, endet der Tarifvertrag, und der Kunde wird zur erneuten Tarifwahl aufgefordert |
 | Tarifwechsel, Laufzeit, Wechselzeitpunkt | B10 | Tarifverträge mit Wirksamkeitszeitraum; DB verhindert Überlappung |
-| Steuerdarstellung | B07, O11 | Netto-Beträge; Steuer folgt (Stripe Tax o. ä.) |
+| Steuerdarstellung | B07, O11 | Entschieden: Umsatzsteuer automatisch über Stripe Tax (`STRIPE_AUTOMATIC_TAX=enabled`). Rechnungsdaten (Firma, Adresse als Steuerort, USt-IdNr.) sind Pflicht vor der Tarifbuchung und werden an Stripe übertragen; 19 % in Deutschland, Reverse Charge für EU-Unternehmen mit USt-IdNr. Preise netto, Standard-Steuerverhalten in Stripe „exklusiv“ |
 | KI-Credits / Zusatzgebühren / Videonutzung | B11, MASTER_PROMPT | Keine Credits für Kunden; internes Kostenlimit je Mandant (Betriebsparameter, Standard 100 USD/Monat, Superadmin änderbar) |
 | „Kostenlos starten“ / Testphase | O-Korrekturen S. 102 | Registrierung ist kostenlos und schließt keinen Vertrag ab; kein Testtarif |
 | AGB, Datenschutzinformationen, Impressum, AVV | O06 | Versionen werden protokolliert; Texte muss OKUN liefern. Bis dahin zeigen `/legal/agb` und `/legal/datenschutz` eine gekennzeichnete Entwurfsseite mit der protokollierten Fassung (keine erfundenen Rechtstexte). Vor dem Livebetrieb Pflicht |

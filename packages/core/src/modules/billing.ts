@@ -7,6 +7,7 @@
 import { and, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
+  billingDetails,
   billingLeadAdjustments,
   billingLeadRecords,
   billingSettings,
@@ -22,7 +23,7 @@ import {
   withTenant,
   type Tx,
 } from '@okun/db';
-import { TARIFF_PRICES_CENTS, TARIFFS, type Tariff } from '@okun/shared';
+import { BILLING_COUNTRIES, normalizeVatId, postalCodeProblem, TARIFF_PRICES_CENTS, TARIFFS, vatIdFormatProblem, type BillingCountry, type Tariff } from '@okun/shared';
 import { defineAction } from '../actions/framework.js';
 import { AppError, isExclusionViolation, notFound, precondition } from '../errors.js';
 import type { CoreDeps } from '../deps.js';
@@ -50,6 +51,70 @@ async function customerIdFor(ctx: { tx: Tx; tenantId: string; deps: CoreDeps; ac
   return customerId;
 }
 
+// ---------------------------------------------------------------- Rechnungsdaten (Stripe Tax)
+
+const billingDetailsInput = z
+  .object({
+    companyName: z.string().trim().min(2, 'Bitte gib den Firmennamen an.').max(120),
+    street: z.string().trim().min(3, 'Bitte gib Straße und Hausnummer an.').max(120),
+    postalCode: z.string().trim().min(3).max(10),
+    city: z.string().trim().min(2, 'Bitte gib den Ort an.').max(80),
+    country: z.enum(Object.keys(BILLING_COUNTRIES) as [BillingCountry, ...BillingCountry[]]),
+    vatId: z.string().trim().max(20).optional().default(''),
+    invoiceEmail: z.union([z.literal(''), z.email()]).optional().default(''),
+  })
+  .superRefine((v, ctx) => {
+    const pc = postalCodeProblem(v.country, v.postalCode);
+    if (pc) ctx.addIssue({ code: 'custom', path: ['postalCode'], message: pc });
+    const vat = vatIdFormatProblem(v.country, v.vatId);
+    if (vat) ctx.addIssue({ code: 'custom', path: ['vatId'], message: vat });
+  });
+
+type BillingDetailsRow = typeof billingDetails.$inferSelect;
+
+/** Rechnungsdaten an den Zahlungsanbieter übertragen (Steuerort und USt-IdNr. für Stripe Tax). */
+async function syncBillingDetails(ctx: { tx: Tx; deps: CoreDeps }, customerId: string, d: BillingDetailsRow) {
+  try {
+    await ctx.deps.external.payments.updateCustomerBilling({
+      customerId,
+      name: d.companyName,
+      email: d.invoiceEmail || null,
+      address: { line1: d.street, postalCode: d.postalCode, city: d.city, country: d.country },
+      vatId: d.vatId,
+    });
+  } catch (err) {
+    const code = (err as { code?: string }).code ?? '';
+    if (/tax_location|address/i.test(code)) throw new AppError('validation', 'Der Zahlungsanbieter konnte die Rechnungsadresse nicht als Steuerort bestätigen. Bitte prüfe Straße, Postleitzahl, Ort und Land.', { field: 'address' });
+    if (/tax_id/i.test(code)) throw new AppError('validation', 'Der Zahlungsanbieter hat die USt-IdNr. abgelehnt. Bitte prüfe die Angabe.', { field: 'vatId' });
+    throw err;
+  }
+  await ctx.tx.update(billingDetails).set({ syncedAt: new Date() }).where(eq(billingDetails.tenantId, d.tenantId));
+}
+
+export const saveBillingDetails = defineAction({
+  name: 'billing.saveDetails',
+  title: 'Rechnungsdaten speichern',
+  description: 'Speichert Firmenname, Rechnungsadresse und USt-IdNr. für Rechnungen und die automatische Umsatzsteuer.',
+  input: billingDetailsInput,
+  permission: 'billing:manage',
+  effect: 'external',
+  aiExposed: false,
+  async handler(ctx, input) {
+    const vatId = normalizeVatId(input.vatId) || null;
+    const values = { companyName: input.companyName, street: input.street, postalCode: input.postalCode.toUpperCase(), city: input.city, country: input.country, vatId, invoiceEmail: input.invoiceEmail || null, updatedBy: ctx.actor.userId, updatedAt: new Date(), syncedAt: null };
+    const [row] = await ctx.tx
+      .insert(billingDetails)
+      .values({ tenantId: ctx.tenantId, ...values })
+      .onConflictDoUpdate({ target: billingDetails.tenantId, set: values })
+      .returning();
+    // Besteht schon ein Kunde beim Zahlungsanbieter, gelten die neuen Daten sofort für künftige Rechnungen
+    const [existing] = await ctx.tx.select({ id: tariffContracts.providerCustomerId }).from(tariffContracts).where(sql`${tariffContracts.providerCustomerId} is not null`).limit(1);
+    if (existing?.id) await syncBillingDetails(ctx, existing.id, row!);
+    await writeAudit(ctx.tx, { tenantId: ctx.tenantId, actorType: 'user', actorId: ctx.actor.userId, action: 'billing.details_saved', targetType: 'billing_details', targetId: null, changes: { country: input.country, vatId: Boolean(vatId), synced: Boolean(existing?.id) } });
+    return { data: { saved: true, synced: Boolean(existing?.id) }, summary: 'Rechnungsdaten gespeichert' };
+  },
+});
+
 /** O09–O12: Tarif wählen, Bedingungen bestätigen, Zahlungsmethode beim Zahlungsdienstleister erfassen. */
 export const startTariffSelection = defineAction({
   name: 'billing.startTariffSelection',
@@ -62,7 +127,11 @@ export const startTariffSelection = defineAction({
   async handler(ctx, input) {
     const cur = await currentContract(ctx.tx);
     if (cur && cur.status === 'active') throw precondition('Es ist bereits ein Tarif aktiv. Ein Tarifwechsel wird gesondert geplant.');
+    // Rechnungsdaten zuerst: Steuerort und USt-IdNr. bestimmen die Umsatzsteuer auf jeder Rechnung
+    const [details] = await ctx.tx.select().from(billingDetails).limit(1);
+    if (!details) throw new AppError('precondition_failed', 'Bitte hinterlege zuerst deine Rechnungsdaten (Firma, Adresse, ggf. USt-IdNr.).', { reason: 'billing_details_missing' });
     const customerId = await customerIdFor(ctx);
+    await syncBillingDetails(ctx, customerId, details);
     const base = ctx.deps.config.APP_BASE_URL;
     const session = await ctx.deps.external.payments.createSetupSession({
       customerId,
@@ -181,6 +250,7 @@ export async function billingOverview(tx: Tx, tenantId: string, periodKey: strin
   const softwareFeeCents = contract?.tariff === 'subscription' ? TARIFF_PRICES_CENTS.subscription.amountCents : 0;
   const methods = await tx.select().from(paymentMethods).where(sql`${paymentMethods.removedAt} is null`).orderBy(desc(paymentMethods.isDefault));
   const invs = await tx.select().from(invoices).orderBy(desc(invoices.periodStart)).limit(24);
+  const [details] = await tx.select().from(billingDetails).where(eq(billingDetails.tenantId, tenantId));
   const [settings] = await tx.select().from(billingSettings).where(eq(billingSettings.tenantId, tenantId));
   const nextBilling = contract?.tariff === 'subscription' ? nextMonthlyDate(contract.effectiveFrom) : contract ? firstOfNextMonth() : null;
   return {
@@ -195,8 +265,9 @@ export async function billingOverview(tx: Tx, tenantId: string, periodKey: strin
       exclusions: exclusions.map((e) => ({ reason: e.reason, n: e.n })),
     },
     // Softwarekosten nie addieren: genau EIN Tarif je Zeitraum (B07)
-    software: { tariff: contract?.tariff ?? null, softwareFeeCents, leadFeesCents, totalCents: softwareFeeCents + leadFeesCents, taxNote: 'Steuerdarstellung noch festzulegen (offener Punkt)' },
+    software: { tariff: contract?.tariff ?? null, softwareFeeCents, leadFeesCents, totalCents: softwareFeeCents + leadFeesCents, taxNote: contract?.paymentProvider === 'stripe' ? 'zzgl. Umsatzsteuer – automatisch nach den Rechnungsdaten berechnet (Stripe Tax)' : 'Netto – im Testmodus wird keine Umsatzsteuer berechnet' },
     nextBillingDate: nextBilling,
+    billingDetails: details ? { companyName: details.companyName, street: details.street, postalCode: details.postalCode, city: details.city, country: details.country, vatId: details.vatId, invoiceEmail: details.invoiceEmail, syncedAt: details.syncedAt } : null,
     paymentMethods: methods,
     invoices: invs,
     settings: settings ?? null,
@@ -327,5 +398,5 @@ export async function sandboxMonthlyInvoices(deps: CoreDeps, tenantId: string, p
   });
 }
 
-export const billingActions = [startTariffSelection, confirmTariff];
+export const billingActions = [saveBillingDetails, startTariffSelection, confirmTariff];
 export type { Tariff };

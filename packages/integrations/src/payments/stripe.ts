@@ -6,7 +6,7 @@
  * Nicht live getestet: Es liegt kein Stripe-Zugang vor.
  */
 import Stripe from 'stripe';
-import type { PaymentsProvider } from './types.js';
+import type { CustomerBillingInput, PaymentsProvider } from './types.js';
 import { ExternalServiceError } from '../types.js';
 
 export interface StripeConfig {
@@ -15,6 +15,16 @@ export interface StripeConfig {
   priceSubscription: string;
   pricePerformance: string;
   meterEventName: string;
+  /** Umsatzsteuer automatisch über Stripe Tax berechnen (Abos) */
+  automaticTax: boolean;
+  /** Nur Tests: abweichender API-Host (z. B. lokaler Nachbau) */
+  apiHost?: { host: string; port: number; protocol: 'http' | 'https' };
+}
+
+/** Steuernummern-Typ bei Stripe: EU-USt-IdNr. bzw. Schweizer MWST-Nummer */
+export function stripeTaxIdType(country: string): 'eu_vat' | 'ch_vat' | null {
+  if (country === 'CH') return 'ch_vat';
+  return ['AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK'].includes(country) ? 'eu_vat' : null;
 }
 
 function wrap(err: unknown): never {
@@ -31,7 +41,7 @@ export class StripePayments implements PaymentsProvider {
   private readonly stripe: Stripe;
 
   constructor(private readonly cfg: StripeConfig) {
-    this.stripe = new Stripe(cfg.secretKey, { maxNetworkRetries: 2 });
+    this.stripe = new Stripe(cfg.secretKey, { maxNetworkRetries: 2, ...(cfg.apiHost ?? {}) });
   }
 
   async createCustomer(input: { tenantId: string; name: string; email: string; idempotencyKey: string }) {
@@ -94,6 +104,8 @@ export class StripePayments implements PaymentsProvider {
           default_payment_method: input.paymentMethodId,
           items: [{ price: input.tariff === 'subscription' ? this.cfg.priceSubscription : this.cfg.pricePerformance }],
           metadata: { okun_tariff: input.tariff },
+          // Umsatzsteuer über Stripe Tax: Steuerort und USt-IdNr. stehen am Kunden (updateCustomerBilling)
+          ...(this.cfg.automaticTax ? { automatic_tax: { enabled: true } } : {}),
         },
         { idempotencyKey: input.idempotencyKey },
       );
@@ -135,6 +147,27 @@ export class StripePayments implements PaymentsProvider {
         { idempotencyKey: input.idempotencyKey },
       );
       return { creditId: tx.id };
+    } catch (e) {
+      wrap(e);
+    }
+  }
+
+  async updateCustomerBilling(input: CustomerBillingInput) {
+    try {
+      await this.stripe.customers.update(input.customerId, {
+        name: input.name,
+        ...(input.email ? { email: input.email } : {}),
+        address: { line1: input.address.line1, postal_code: input.address.postalCode, city: input.address.city, country: input.address.country },
+        // Steuerort sofort prüfen – ungültige Adressen fallen hier auf, nicht erst bei der ersten Rechnung
+        ...(this.cfg.automaticTax ? { tax: { validate_location: 'immediately' as const } } : {}),
+      });
+      const type = stripeTaxIdType(input.address.country);
+      const existing = await this.stripe.customers.listTaxIds(input.customerId, { limit: 20 });
+      for (const t of existing.data) {
+        if (!input.vatId || t.value.replace(/[\s.\-]/g, '').toUpperCase() !== input.vatId) await this.stripe.customers.deleteTaxId(input.customerId, t.id);
+      }
+      const already = existing.data.some((t) => input.vatId && t.value.replace(/[\s.\-]/g, '').toUpperCase() === input.vatId);
+      if (input.vatId && type && !already) await this.stripe.customers.createTaxId(input.customerId, { type, value: input.vatId });
     } catch (e) {
       wrap(e);
     }

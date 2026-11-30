@@ -3,7 +3,7 @@
  * Abos und Meter-Events mit Idempotenz, damit Abrechnungslogik ohne Stripe testbar ist.
  */
 import { createHmac, randomUUID } from 'node:crypto';
-import type { PaymentsProvider } from './types.js';
+import type { CustomerBillingInput, PaymentsProvider } from './types.js';
 import { ExternalServiceError } from '../types.js';
 
 export class SandboxPayments implements PaymentsProvider {
@@ -76,6 +76,14 @@ export class SandboxPayments implements PaymentsProvider {
   sign(rawBody: string, timestamp = Math.floor(Date.now() / 1000)): string {
     const v1 = createHmac('sha256', this.webhookSecret).update(`${timestamp}.${rawBody}`).digest('hex');
     return `t=${timestamp},v1=${v1}`;
+  }
+
+  /** Testmodus: hinterlegte Rechnungsdaten je Kunde (keine Steuerberechnung) */
+  readonly billing = new Map<string, CustomerBillingInput>();
+
+  async updateCustomerBilling(input: CustomerBillingInput) {
+    if (!/^[A-Z]{2}$/.test(input.address.country)) throw new ExternalServiceError('sandbox_payments', 'customer_tax_location_invalid', 'Ungültiges Land.', false);
+    this.billing.set(input.customerId, input);
   }
 
   verifyWebhook(rawBody: string, signatureHeader: string) {
