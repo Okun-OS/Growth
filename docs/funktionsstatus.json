@@ -1228,10 +1228,10 @@
     },
     "L36": {
       "module": "Performance",
-      "status": "teilweise",
-      "impl": "apps/web/src/pages/campaigns/pages/PagePerformance.tsx, pageStats",
-      "tests": "pages.test.ts",
-      "note": "Aufrufe, Klicks, Leads, qualifiziert, Conversion-Rate; Vergleich nach Quelle/Gerät folgt"
+      "status": "umgesetzt",
+      "impl": "apps/web/src/pages/campaigns/pages/PagePerformance.tsx, pageStats, components/FunnelSegments.tsx: Aufrufe (Sitzungen), Button-Klicks, Leads, qualifiziert, Conversion-Rate; Vergleich nach Quelle, Gerät und Version; Termine nur mit Kalender, CPL/Kosten je Termin auf Kampagnenebene",
+      "tests": "pages.test.ts, segments.test.ts",
+      "note": ""
     },
     "L37": {
       "module": "Proaktive Optimierung",
@@ -1740,9 +1740,9 @@
     "A05-A07": {
       "module": "Funnel-Ereignisse & Datenqualität",
       "status": "teilweise",
-      "impl": "funnel_events (eigene Formulare/Seiten), Übergangsquote im Monitoring",
-      "tests": "forms.test.ts, packages/core/test/optimization.test.ts",
-      "note": "Auswertung je Gerät/Quelle in der Oberfläche folgt"
+      "impl": "funnel_events (eigene Formulare/Seiten, eindeutige Event-IDs, pseudonyme Sitzungen ohne Cookies), Übergangsquote im Monitoring; modules/funnel-segments.ts: Auswertung je Gerät, Quelle (Klick-ID-Kennzeichen vor UTM, ohne Wert) und veröffentlichter Version mit Sitzungszuordnung zum Einstieg und Kennzeichnung geringer Datenbasis",
+      "tests": "forms.test.ts, segments.test.ts, packages/core/test/optimization.test.ts",
+      "note": "Auswertung je Anzeige, frei wählbarer Zeitraum und Beobachtungsfenster für Abbrüche folgen"
     },
     "A08": {
       "module": "End-to-End-Monitoring",
@@ -2012,10 +2012,10 @@
     },
     "U35": {
       "module": "Marketingerfahrungen",
-      "status": "teilweise",
-      "impl": "marketing_learnings aus der Wirkungskontrolle der Optimization Engine (Stichprobe, Zeitraum, Datenqualität)",
-      "tests": "optimization.test.ts",
-      "note": "Anzeige im Unternehmensprofil folgt"
+      "status": "umgesetzt",
+      "impl": "marketing_learnings aus der Wirkungskontrolle der Optimization Engine (Stichprobe, Zeitraum, Datenqualität); Anzeige „Marketingerfahrungen“ im Unternehmensprofil mit Bereich, Datenqualität, Stichprobe, Zeitraum und Kampagne",
+      "tests": "optimization.test.ts, segments.test.ts",
+      "note": ""
     },
     "U36": {
       "module": "Proaktive Wissenspflege",

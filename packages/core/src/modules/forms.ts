@@ -46,6 +46,7 @@ import type { CoreDeps } from '../deps.js';
 import { aiJson } from '../ai/gateway.js';
 import { ingestLead } from './leads.js';
 import { roleSystemPrompt } from './ai-profiles.js';
+import { funnelSegments } from './funnel-segments.js';
 
 export { validateFormDefinition };
 
@@ -464,6 +465,7 @@ export async function webFormDetail(deps: CoreDeps, tx: Tx, formId: string) {
     templates,
     brandLogos,
     stats: { periodDays: 30, ...stats, stepViews: stepViews.filter((s) => s.stepKey).map((s) => ({ stepKey: s.stepKey!, sessions: s.n })) },
+    segments: await funnelSegments(tx, { formId: f.id }, since),
     testToken: previewToken(deps, f.id),
   };
 }
@@ -662,6 +664,9 @@ export const formEventSchema = z.object({
   device: z.enum(['mobile', 'tablet', 'desktop', 'unknown']).default('unknown'),
   testToken: z.string().max(200).optional(),
   utmSource: z.string().max(200).optional(),
+  /** Nur Kennzeichen, ob eine Klick-ID der Plattform vorlag – der Wert wird nicht übertragen */
+  fbclid: z.boolean().optional(),
+  gclid: z.boolean().optional(),
   pageRef: z.uuid().optional(),
 });
 
@@ -688,7 +693,7 @@ export async function recordFormEvent(deps: CoreDeps, formId: string, input: z.i
         stepKey: input.stepKey ?? null,
         deviceClass: input.device,
         isTest,
-        source: input.type === 'page_view' && input.utmSource ? { utm_source: input.utmSource } : {},
+        source: input.type === 'page_view' ? { ...(input.utmSource ? { utm_source: input.utmSource } : {}), ...(input.fbclid ? { fbclid: true } : {}), ...(input.gclid ? { gclid: true } : {}) } : {},
       })
       .onConflictDoNothing();
   });

@@ -262,6 +262,23 @@ describe('Öffentliche Einreichung (F29–F31, F36)', () => {
     expect(rows).toHaveLength(2);
     const detail = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => webFormDetail(deps, tx, formId));
     expect(detail.stats).toMatchObject({ views: 1, starts: 0, submits: 0 });
+    expect(detail.segments.byDevice).toEqual([expect.objectContaining({ key: 'mobile', sessions: 1 })]);
+  });
+
+  it('Einstieg speichert nur Kennzeichen für Klick-IDs (kein Wert); Quelle gilt für die ganze Sitzung', async () => {
+    const t = await setup();
+    const c = await t.run<{ campaignId: string }>('campaign.createDraft', { name: 'Quellen', goalType: 'leads' });
+    const formId = await publishedQuiz(t, c.data.campaignId);
+    await recordFormEvent(deps, formId, { sessionId: 'sess_meta_0001', type: 'page_view', device: 'mobile', fbclid: true, utmSource: 'facebook' });
+    await recordFormEvent(deps, formId, { sessionId: 'sess_meta_0001', type: 'form_start', device: 'mobile', fbclid: true });
+    await recordFormEvent(deps, formId, { sessionId: 'sess_goog_0001', type: 'page_view', device: 'desktop', gclid: true });
+    const rows = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(funnelEvents).where(eq(funnelEvents.formId, formId)));
+    expect(rows.find((r) => r.eventType === 'page_view' && r.sessionId === 'sess_meta_0001')!.source).toEqual({ utm_source: 'facebook', fbclid: true });
+    // Folgeereignisse tragen keine Quelle – die Auswertung ordnet sie der Einstiegsquelle zu
+    expect(rows.find((r) => r.eventType === 'form_start')!.source).toEqual({});
+    const detail = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => webFormDetail(deps, tx, formId));
+    expect(detail.segments.bySource).toEqual([expect.objectContaining({ key: 'google', sessions: 1, engaged: 0 }), expect.objectContaining({ key: 'meta', sessions: 1, engaged: 1 })]);
+    expect(detail.segments.byVersion).toEqual([expect.objectContaining({ key: '1', label: 'Version 1', sessions: 2 })]);
   });
 });
 

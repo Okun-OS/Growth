@@ -28,6 +28,7 @@ export interface FormDetail {
   templates: { id: string; name: string; goal: string; industry: string; createdAt: string }[];
   brandLogos: { id: string; usable: boolean }[];
   stats: { periodDays: number; views: number; starts: number; submits: number; leads: number; qualified: number; stepViews: { stepKey: string; sessions: number }[] };
+  segments: import('../../../components/FunnelSegments').FunnelSegmentsData;
   testToken: string;
 }
 

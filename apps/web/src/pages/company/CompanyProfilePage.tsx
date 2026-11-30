@@ -29,8 +29,9 @@ import {
   Target,
   Upload,
   Users,
+  TrendingUp,
 } from 'lucide-react';
-import { AI_PROFILE_ROLE_HINT } from '@okun/shared';
+import { AI_PROFILE_ROLE_HINT, formatDateDe } from '@okun/shared';
 import { apiGet } from '../../app/api';
 import { Badge, Button, Card, Notice, ProgressBar, Skeleton } from '../../components/ui';
 import { GrowthAiInput } from '../../components/GrowthAiInput';
@@ -399,6 +400,7 @@ function Overview({ o }: { o: CompanyOverview | undefined }) {
               </div>
             ) : null}
           </Card>
+          <LearningsCard />
           <Card>
             <div className="row row--between" style={{ alignItems: 'flex-start' }}>
               <div>
@@ -472,5 +474,68 @@ function Overview({ o }: { o: CompanyOverview | undefined }) {
       <DocumentImportModal open={modal === 'document'} onClose={() => setModal(null)} available={o.importInfo.documentImportAvailable} scanned={o.importInfo.malwareScan} />
       <ExistingContentModal open={modal === 'existing'} onClose={() => setModal(null)} />
     </>
+  );
+}
+
+interface Learning {
+  id: string;
+  dimension: 'creative' | 'audience' | 'platform' | 'conversion_path' | 'form' | 'landing_page' | 'setter';
+  observation: string;
+  metric: string;
+  sampleSize: number;
+  periodStart: string;
+  periodEnd: string;
+  dataQuality: 'high' | 'medium' | 'low';
+  campaignId: string | null;
+  campaignName: string | null;
+}
+
+const DIMENSION_LABEL: Record<Learning['dimension'], string> = { creative: 'Creative', audience: 'Zielgruppe', platform: 'Plattform', conversion_path: 'Conversion-Weg', form: 'Formular', landing_page: 'Landingpage', setter: 'WhatsApp-Setter' };
+const QUALITY: Record<Learning['dataQuality'], [string, 'success' | 'warning' | 'neutral']> = { high: ['hohe Datenqualität', 'success'], medium: ['mittlere Datenqualität', 'warning'], low: ['geringe Datenbasis', 'neutral'] };
+
+/** U35: Ergebnisse umgesetzter Empfehlungen – mit Stichprobe, Zeitraum und Datenqualität, keine allgemeinen Regeln. */
+function LearningsCard() {
+  const q = useQuery({ queryKey: ['company-learnings'], queryFn: () => apiGet<Learning[]>('/api/company/learnings') });
+  const items = q.data ?? [];
+  return (
+    <Card>
+      <h2 className="cp-card-title">
+        <TrendingUp size={20} aria-hidden className="cp-accent" /> Marketingerfahrungen
+      </h2>
+      <p className="muted small" style={{ margin: '0 0 8px' }}>
+        Was umgesetzte Empfehlungen in deinen Kampagnen bewirkt haben – kontextabhängig, nicht als allgemeine Regel.
+      </p>
+      {q.isLoading ? <Skeleton height={80} /> : null}
+      {!q.isLoading && !items.length ? (
+        <p className="muted small" style={{ margin: 0 }}>
+          Noch keine Erfahrungen. Sie entstehen automatisch, wenn eine umgesetzte Empfehlung nach sieben Tagen mit echten Daten ausgewertet wurde.
+        </p>
+      ) : null}
+      {items.length ? (
+        <ul className="cp-learnings">
+          {items.slice(0, 5).map((l) => {
+            const [qLabel, tone] = QUALITY[l.dataQuality];
+            return (
+              <li key={l.id}>
+                <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <Badge tone="info">{DIMENSION_LABEL[l.dimension]}</Badge>
+                  <Badge tone={tone}>{qLabel}</Badge>
+                </span>
+                <span>{l.observation}</span>
+                <span className="muted small">
+                  {l.metric} · Stichprobe {l.sampleSize.toLocaleString('de-DE')} Leads · {formatDateDe(l.periodStart.slice(0, 10))} – {formatDateDe(l.periodEnd.slice(0, 10))}
+                  {l.campaignId && l.campaignName ? (
+                    <>
+                      {' · '}
+                      <Link to={`/campaigns/${l.campaignId}`}>{l.campaignName}</Link>
+                    </>
+                  ) : null}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </Card>
   );
 }

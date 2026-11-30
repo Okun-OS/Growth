@@ -32,6 +32,7 @@ import type { CoreDeps } from '../deps.js';
 import { aiJson } from '../ai/gateway.js';
 import { previewToken } from './forms.js';
 import { roleSystemPrompt } from './ai-profiles.js';
+import { funnelSegments } from './funnel-segments.js';
 
 // ---------------------------------------------------------------- Schema (nur validierte Komponenten, L40)
 
@@ -481,6 +482,7 @@ export async function pageDetail(deps: CoreDeps, tx: Tx, pageId: string) {
   const formsOfCampaign = Object.entries(ctx.forms).map(([id, f]) => ({ id, ...f }));
   const since = new Date(Date.now() - 30 * 86400_000);
   const stats = (await pageStats(tx, [p.id], since)).get(p.id)!;
+  const segments = await funnelSegments(tx, { pageId: p.id }, since);
   const slug = await tenantSlug(tx);
   const [brand] = await tx.select({ logoAssetIds: brandProfiles.logoAssetIds, colors: brandProfiles.colors }).from(brandProfiles).limit(1);
   const logoRows = brand?.logoAssetIds.length ? await tx.select({ id: assets.id, mime: assets.mimeType }).from(assets).where(inArray(assets.id, brand.logoAssetIds)) : [];
@@ -502,6 +504,7 @@ export async function pageDetail(deps: CoreDeps, tx: Tx, pageId: string) {
     company: company?.name ?? '',
     brand: { primaryColor: brand?.colors.find((x) => x.role === 'primary')?.hex ?? null, logos: (brand?.logoAssetIds ?? []).map((id) => ({ id, usable: logoRows.some((l) => l.id === id && l.mime.startsWith('image/') && l.mime !== 'image/svg+xml') })) },
     stats: { periodDays: 30, ...stats },
+    segments,
   };
 }
 
@@ -542,6 +545,9 @@ export const pageEventSchema = z.object({
   device: z.enum(['mobile', 'tablet', 'desktop', 'unknown']).default('unknown'),
   versionId: z.uuid(),
   utmSource: z.string().max(200).optional(),
+  /** Nur Kennzeichen, ob eine Klick-ID der Plattform vorlag – der Wert wird nicht übertragen */
+  fbclid: z.boolean().optional(),
+  gclid: z.boolean().optional(),
   testToken: z.string().max(200).optional(),
 });
 
@@ -564,7 +570,7 @@ export async function recordPageEvent(deps: CoreDeps, tenantSlugValue: string, p
         stepKey: input.stepKey ?? null,
         deviceClass: input.device,
         isTest,
-        source: input.type === 'page_view' && input.utmSource ? { utm_source: input.utmSource } : {},
+        source: input.type === 'page_view' ? { ...(input.utmSource ? { utm_source: input.utmSource } : {}), ...(input.fbclid ? { fbclid: true } : {}), ...(input.gclid ? { gclid: true } : {}) } : {},
       })
       .onConflictDoNothing(),
   );

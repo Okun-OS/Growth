@@ -1,10 +1,12 @@
 /**
  * Seiten-Performance (L06, L07, L36): Aufrufe (eindeutige Sitzungen), CTA-Klicks, Leads, qualifizierte Leads,
- * Conversion-Rate. Nur gemessene Werte; Termine erst mit Kalender, Kosten auf Kampagnenebene.
+ * Conversion-Rate, Aufteilung nach Gerät und Quelle. Nur gemessene Werte; Termine erst mit Kalender, Kosten auf
+ * Kampagnenebene.
  */
 import { Link } from 'react-router';
 import { BarChart3 } from 'lucide-react';
 import { Notice } from '../../../components/ui';
+import { FunnelSegments } from '../../../components/FunnelSegments';
 import type { PageDetail } from './model';
 
 export function PagePerformance({ detail }: { detail: PageDetail }) {
@@ -58,6 +60,7 @@ export function PagePerformance({ detail }: { detail: PageDetail }) {
       <Notice tone="info" title="Datengrundlage">
         Gezählt werden Sitzungen auf der veröffentlichten Seite (ohne Cookies, Testsitzungen ausgeschlossen). Formularstarts und Abbrüche je Schritt siehst du in der Performance des eingebetteten Formulars. Kosten je Lead und je Termin stehen in der <Link to={`/campaigns/${detail.page.campaignId}`}>Kampagnen-Performance</Link>.
       </Notice>
+      <FunnelSegments data={detail.segments} periodDays={s.periodDays} />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import { BarChart3 } from 'lucide-react';
 import type { FormDefinition } from '@okun/shared';
 import { Notice } from '../../../components/ui';
+import { FunnelSegments } from '../../../components/FunnelSegments';
 import type { FormDetail } from './model';
 import { STEP_KIND_LABEL } from './model';
 
@@ -90,6 +91,7 @@ export function PerformanceView({ detail, def }: { detail: FormDetail; def: Form
       <Notice tone="info" title="Datengrundlage">
         Gezählt werden Sitzungen im veröffentlichten Formular (mit aktiviertem JavaScript); Testsitzungen und Testeinreichungen sind ausgeschlossen. Kosten je Lead und je qualifiziertem Termin findest du in der <Link to={`/campaigns/${detail.form.campaignId}`}>Kampagnen-Performance</Link> – Werbeausgaben werden nicht einzelnen Formularen zugerechnet.
       </Notice>
+      <FunnelSegments data={detail.segments} periodDays={s.periodDays} />
     </div>
   );
 }

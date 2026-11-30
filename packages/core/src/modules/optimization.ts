@@ -599,3 +599,28 @@ registerJobHandlers((deps) => ({
     executeRecommendation(deps, String(job.tenantId), String(job.payload.recommendationId), { userId: (job.payload.userId as string | undefined) ?? null, autopilot: job.payload.autopilot === true, rollback: job.payload.rollback === true }),
   'optimization.evaluate': async (job) => evaluateRecommendationEffect(deps, String(job.tenantId), String(job.payload.recommendationId)),
 }));
+
+/**
+ * Marketingerfahrungen (U35): Ergebnisse der Wirkungskontrolle mit Stichprobe, Zeitraum und Datenqualität –
+ * kontextabhängig (Kampagne, Bereich), keine allgemeinen Regeln.
+ */
+export async function marketingExperiences(tx: Tx, limit = 20) {
+  return tx
+    .select({
+      id: marketingLearnings.id,
+      dimension: marketingLearnings.dimension,
+      observation: marketingLearnings.observation,
+      metric: marketingLearnings.metric,
+      sampleSize: marketingLearnings.sampleSize,
+      periodStart: marketingLearnings.periodStart,
+      periodEnd: marketingLearnings.periodEnd,
+      dataQuality: marketingLearnings.dataQuality,
+      campaignId: marketingLearnings.campaignId,
+      campaignName: campaigns.name,
+      createdAt: marketingLearnings.createdAt,
+    })
+    .from(marketingLearnings)
+    .leftJoin(campaigns, eq(campaigns.id, marketingLearnings.campaignId))
+    .orderBy(desc(marketingLearnings.createdAt))
+    .limit(Math.min(Math.max(limit, 1), 100));
+}

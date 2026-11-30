@@ -18,6 +18,7 @@ export interface PageDetail {
   company: string;
   brand: { primaryColor: string | null; logos: { id: string; usable: boolean }[] };
   stats: { periodDays: number; views: number; sessions: number; ctaClicks: number; leads: number; qualified: number };
+  segments: import('../../../components/FunnelSegments').FunnelSegmentsData;
 }
 
 export interface PageSnap {

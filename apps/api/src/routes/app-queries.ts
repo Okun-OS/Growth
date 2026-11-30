@@ -48,6 +48,7 @@ import {
   campaignChangeOverview,
   onboardingStateTracked,
   proactiveGuidance,
+  marketingExperiences,
   creativeStudio,
   creativeVersionsOf,
   listWebForms,
@@ -89,6 +90,7 @@ const READ_PERMISSIONS: Record<string, Permission> = {
   '/api/guidance': 'tenant:read',
   '/api/company': 'profile:read',
   '/api/company/history': 'profile:read',
+  '/api/company/learnings': 'profile:read',
   '/api/offers/:id/history': 'profile:read',
   '/api/offers': 'profile:read',
   '/api/personas': 'profile:read',
@@ -347,6 +349,7 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
   // ------------------------------------------------------------ Onboarding (O14–O16, O37)
   app.get('/api/onboarding', async (req) => scoped(deps, req, (tx, auth) => onboardingStateTracked(tx, auth.tenantId)));
   app.get('/api/guidance', async (req) => scoped(deps, req, (tx, auth) => proactiveGuidance(tx, auth.tenantId)));
+  app.get('/api/company/learnings', async (req) => scoped(deps, req, (tx) => marketingExperiences(tx, 20)));
 
   // ------------------------------------------------------------ Unternehmen (U)
   app.get('/api/company', async (req) =>
