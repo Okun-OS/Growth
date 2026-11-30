@@ -57,7 +57,70 @@ Railway-Projekt „OKUN Growth“ (Umgebung: staging)
    versendet: Den Bestätigungslink findest du im Superadmin unter **E-Mail-Postausgang (Test)** (jede Einsicht wird
    protokolliert). Den Link nur an die jeweilige Person weitergeben.
 
+### Railway hat beim Import mehrere Services angelegt?
+
+Railway erkennt das pnpm-Monorepo und legt oft je Paket einen Service an (`@okun/api`, `@okun/web`, `@okun/worker`).
+Für die Testumgebung:
+
+- **`@okun/web` löschen.** Die API liefert die Web-App selbst aus. Die Web-App ruft die API über relative Pfade mit
+  Sitzungscookie auf und funktioniert nur unter derselben Domain.
+- **`@okun/worker` löschen** und `@okun/api` mit `OKUN_PROCESS=all` als einzigen App-Service betreiben (der Worker läuft
+  im selben Container). Wer den Worker getrennt behalten will: dort `OKUN_PROCESS=worker`, dieselben Variablen (am
+  einfachsten als *Shared Variables*), keine Domain, kein Pre-Deploy-Befehl, kein Healthcheck.
+- **Datenbank und Bucket** werden über Referenz-Variablen im App-Service eingebunden (`${{Postgres.DATABASE_URL}}`,
+  `${{<Bucket-Name>.BUCKET}}` …), nicht über eine eigene Verbindung. Nur Services mit diesen Variablen nutzen sie.
+- Im App-Service unter *Settings* prüfen: *Root Directory* leer (Repository-Wurzel), *Builder* „Dockerfile“, keine
+  eigenen *Build*/*Start Commands* (dann startet `node scripts/start.mjs` aus dem Image), *Watch Paths* leer – sonst
+  lösen Änderungen unter `packages/` kein neues Deployment aus.
+- Ein neu angelegter Bucket ist zunächst nur vorgemerkt („Apply 1 change“) und existiert erst nach *Deploy*.
+- Die Domain vor dem ersten Deployment erzeugen, sonst ist `${{RAILWAY_PUBLIC_DOMAIN}}` leer und die App verweigert den
+  Start (keine HTTPS-Adresse).
+- Der Name der Railway-Umgebung (z. B. „production“) ist nur ein Etikett; das Verhalten bestimmt `APP_STAGE`.
+
 ### Variablen der Testumgebung
+
+Schnellweg: im App-Service *Variables → Raw Editor* öffnen, den Block einfügen und die Platzhalter ersetzen
+(Servicenamen `Postgres` und `Bucket` an deine Namen anpassen – beim Tippen von `${{` schlägt Railway sie vor):
+
+```env
+NODE_ENV=production
+APP_STAGE=staging
+OKUN_PROCESS=all
+APP_BASE_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}
+API_BASE_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}
+PAGES_BASE_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}/p
+DATABASE_URL=${{Postgres.DATABASE_URL}}
+OKUN_DB_APP_PASSWORD=<zufallswert>
+OKUN_DB_SYSTEM_PASSWORD=<anderer-zufallswert>
+OKUN_ALLOW_PROD_MIGRATION=yes
+ENCRYPTION_KEYS=k1:<zufallswert-base64>
+URL_SIGNING_SECRET=<zufallswert-base64>
+HASH_PEPPER=<zufallswert-base64>
+AUTH_PROVIDER=local
+EMAIL_TRANSPORT=dev_outbox
+PAYMENTS_PROVIDER=sandbox
+STORAGE_DRIVER=s3
+S3_ENDPOINT=${{Bucket.ENDPOINT}}
+S3_BUCKET=${{Bucket.BUCKET}}
+S3_ACCESS_KEY_ID=${{Bucket.ACCESS_KEY_ID}}
+S3_SECRET_ACCESS_KEY=${{Bucket.SECRET_ACCESS_KEY}}
+S3_REGION=${{Bucket.REGION}}
+STAFF_BOOTSTRAP_EMAIL=<interne-admin-adresse>
+STAFF_BOOTSTRAP_PASSWORD=<startpasswort-mind-14-zeichen>
+LOG_LEVEL=info
+```
+
+Die fünf Zufallswerte erzeugt dieser Befehl lokal (Terminal), fertig zum Einfügen:
+
+```bash
+echo "OKUN_DB_APP_PASSWORD=$(openssl rand -hex 24)"
+echo "OKUN_DB_SYSTEM_PASSWORD=$(openssl rand -hex 24)"
+echo "ENCRYPTION_KEYS=k1:$(openssl rand -base64 32)"
+echo "URL_SIGNING_SECRET=$(openssl rand -base64 32)"
+echo "HASH_PEPPER=$(openssl rand -base64 32)"
+```
+
+Einzeln erklärt:
 
 | Variable | Wert | Hinweis |
 |---|---|---|
