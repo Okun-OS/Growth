@@ -9,6 +9,7 @@ Diese Punkte sind im Masterkonzept ausdrücklich offen. Sie werden nicht erfunde
 | Konkrete Pflichtkontaktfelder | B05, S. 101 | `billing_settings.required_contact_fields` (Vorschlag: Name + E-Mail **oder** Telefon) |
 | Dublettenfrist | B05 | `billing_settings.duplicate_window_days` (Vorschlag: unbegrenzt innerhalb des Mandanten = kundenfreundlichste Auslegung) |
 | Reklamationsfrist | B09 | `billing_settings.dispute_window_days` (leer = keine Frist erzwungen) |
+| Ausbleibende Zahlungen (Mahnwesen, Sperre) | B10, B11 | Nicht erfunden: Bei fehlgeschlagener Zahlung bzw. offenem Abo (Stripe-Webhook) werden Kunde (Benachrichtigung) und OKUN (Audit-Log) informiert; Mahnstufen, Fristen und eine mögliche Sperre sind kommerziell festzulegen. Beendet Stripe ein Abo, endet der Tarifvertrag, und der Kunde wird zur erneuten Tarifwahl aufgefordert |
 | Tarifwechsel, Laufzeit, Wechselzeitpunkt | B10 | Tarifverträge mit Wirksamkeitszeitraum; DB verhindert Überlappung |
 | Steuerdarstellung | B07, O11 | Netto-Beträge; Steuer folgt (Stripe Tax o. ä.) |
 | KI-Credits / Zusatzgebühren / Videonutzung | B11, MASTER_PROMPT | Keine Credits für Kunden; internes Kostenlimit je Mandant (Betriebsparameter, Standard 100 USD/Monat, Superadmin änderbar) |

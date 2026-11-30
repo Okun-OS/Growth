@@ -63,7 +63,7 @@ export async function buildServer(deps: CoreDeps): Promise<FastifyInstance> {
       ? false
       : {
           level: deps.config.LOG_LEVEL,
-          redact: { paths: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-hub-signature-256"]', 'req.headers["stripe-signature"]', '*.password', '*.token'], censor: '[entfernt]' },
+          redact: { paths: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-hub-signature-256"]', 'req.headers["stripe-signature"]', 'req.headers["svix-signature"]', '*.password', '*.token'], censor: '[entfernt]' },
         },
     // Nur die konfigurierte Zahl Proxy-Stufen vertrauen (0 = keine; Standard 1 = der Hoster-Proxy davor)
     trustProxy: (_address: string, hop: number) => hop < deps.config.TRUST_PROXY_HOPS,

@@ -662,9 +662,9 @@
     "B10": {
       "module": "Tarifwechsel & Rechnungen",
       "status": "teilweise",
-      "impl": "Rechnungsübersicht",
-      "tests": "—",
-      "note": "Tarifwechselbedingungen offen (kommerziell)"
+      "impl": "Rechnungsübersicht; Stripe-Rechnungen per Webhook gespiegelt (modules/payment-webhooks.ts: finalized/paid/payment_failed/voided/uncollectible, Status nie rückwärts, Duplikate erkannt), Status und PDF-Link im Kundenbereich",
+      "tests": "payment-webhooks-api.test.ts",
+      "note": "Tarifwechselbedingungen offen (kommerziell); Folgen ausbleibender Zahlungen (Mahnwesen, Sperre) offen – bisher Benachrichtigung"
     },
     "B11": {
       "module": "Zahlungsmethoden",
@@ -1272,8 +1272,8 @@
       "module": "Superadmin",
       "status": "teilweise",
       "impl": "Abrechnung/System-Bereiche",
-      "tests": "admin.test.ts",
-      "note": "Umsätze aus Rechnungen (Sandbox-Belege bis Stripe live), Systemstatus mit echten Prüfungen"
+      "tests": "admin.test.ts, payment-webhooks-api.test.ts",
+      "note": "Umsätze aus Rechnungen (Stripe-Rechnungen per Webhook, Sandbox-Belege nur im Testmodus), Systemstatus mit echten Prüfungen"
     },
     "SA05": {
       "module": "KI & Kosten",

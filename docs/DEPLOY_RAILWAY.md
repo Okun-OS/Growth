@@ -1,7 +1,8 @@
 # Hosting auf Railway
 
-Stand: 30.11.2026 · Hosting-Entscheidung: **Railway** (API, Web-App und Worker). Diese Anleitung beschreibt zuerst die
-**Testumgebung** (`APP_STAGE=staging`) und danach, was für den **Livebetrieb** zusätzlich nötig ist.
+Stand: 30.11.2026 · Hosting-Entscheidung: **Railway** (API, Web-App und Worker). Für den direkten Livebetrieb: Abschnitte
+„Was läuft wo“, „Railway hat beim Import mehrere Services angelegt?“, „Eigene Domain“ und **„Livebetrieb einrichten“**.
+Die Testumgebung (`APP_STAGE=staging`) ist optional.
 
 Lokal verifiziert: Das Docker-Image wurde gebaut und gegen eine frische PostgreSQL-16-Datenbank mit Superuser-Zugang
 (wie Railway Postgres) betrieben – Vorbereitung (Rollen, Migrationen, Referenzdaten, erster Superadmin) zweimal
@@ -266,29 +267,96 @@ ist der Bucket.
 - **Zweite Umgebung**: Railway-Umgebungen (z. B. `staging` und `production`) im selben Projekt, jede mit eigener
   Datenbank, eigenem Bucket und eigenen Variablen. Nie Datenbank oder Bucket zwischen Umgebungen teilen.
 
-## Livebetrieb (später) – zusätzlich nötig
+## Livebetrieb einrichten
 
-Der Start mit `APP_STAGE=production` (oder ohne `APP_STAGE` bei `NODE_ENV=production`) wird verweigert, solange
-Entwicklungs-Adapter aktiv sind. Voraussetzungen:
+Der Livebetrieb (`APP_STAGE=production`) startet nur, wenn jeder Adapter echt angebunden ist. Fehlt ein Zugang, bricht
+schon die Vorbereitung vor dem Deployment ab und nennt alles Fehlende – live läuft so nie still ein Testadapter (keine
+Schein-Zahlungen, keine verschluckten E-Mails, keine Testmodus-Antworten der KI). Eine Testumgebung ist dafür nicht nötig.
 
-| Bereich | Variable(n) | Stand |
+### Zugänge (legt OKUN an – Verträge und Zahlungsdaten)
+
+| Dienst | Einrichten | Variablen |
 |---|---|---|
-| Anmeldung | `AUTH_PROVIDER=supabase`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase-Projekt (EU) fehlt |
-| E-Mail | `EMAIL_TRANSPORT=resend`, `RESEND_API_KEY`, `EMAIL_FROM` (verifizierte Domain), `RESEND_WEBHOOK_SECRET` | fehlt |
-| Zahlungen | `PAYMENTS_PROVIDER=stripe`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, Preis-IDs | fehlt |
-| Speicher | `STORAGE_DRIVER=s3` (Bucket) oder `supabase` | Bucket vorhanden, sobald angelegt |
-| Domain | eigene Domain in Railway, danach `APP_BASE_URL`/`API_BASE_URL`/`PAGES_BASE_URL` umstellen | offen |
-| Rechtstexte | AGB, Datenschutzinformationen, Impressum, AVV (O06) | Texte liefert OKUN; bis dahin Entwurfsseiten |
-| Betrieb | Backups und Wiederherstellungstest, Monitoring (`SENTRY_DSN`), Alarmierung | offen |
-| Werbeplattformen | Meta-/Google-App-Freigaben, WhatsApp Business | siehe `ZUGAENGE.md` |
+| **Supabase** (Anmeldung) | Projekt in der Region Frankfurt (EU). *Authentication → URL Configuration*: Site URL `https://deinedomain.de`, Redirect URLs `https://deinedomain.de/auth/confirm` und `https://deinedomain.de/auth/reset`. *Authentication → Emails → SMTP Settings*: eigener SMTP über Resend (Host `smtp.resend.com`, Port `465`, Benutzer `resend`, Passwort = eigener Resend-API-Schlüssel, Absender `no-reply@deinedomain.de`, Name „OKUN Growth“). E-Mail-Vorlagen siehe unten | `SUPABASE_URL`, `SUPABASE_ANON_KEY` |
+| **Resend** (E-Mail) | Domain hinzufügen (Region EU). Die angezeigten DNS-Einträge bei Squarespace anlegen, bis Resend „Verified“ zeigt. API-Schlüssel mit Sendezugriff. Webhook auf `https://deinedomain.de/api/webhooks/resend` mit `email.bounced` und `email.complained` | `RESEND_API_KEY`, `EMAIL_FROM`, `RESEND_WEBHOOK_SECRET` |
+| **Stripe** (Zahlungen) | Konto aktivieren (Unternehmensdaten, Bankkonto). Im Live-Modus: Produkt „Growth Subscription“ mit Preis 199 € netto monatlich; Zähler (*Billing → Meters*) mit Ereignisname `okun_billable_lead` (Aggregation: Summe) und Produkt „Growth Performance“ mit nutzungsbasiertem Preis 50 € netto je Einheit auf diesem Zähler. Webhook auf `https://deinedomain.de/api/webhooks/stripe` mit den Ereignissen unten | `STRIPE_SECRET_KEY` (`sk_live_…` oder eingeschränkt `rk_live_…`), `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_SUBSCRIPTION`, `STRIPE_PRICE_PERFORMANCE` |
+| **OpenAI** und **Anthropic** (KI) | Je ein API-Schlüssel mit Zahlungsmethode; beim Anbieter zusätzlich ein Ausgabenlimit setzen | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` |
+| **Rechtstexte** | Impressum, Datenschutzerklärung, AGB, AVV (OKUN bzw. Anwalt) – vor Öffnung der Registrierung | werden als Seiten eingebaut |
+
+Stripe-Webhook-Ereignisse: `invoice.finalized`, `invoice.paid`, `invoice.payment_failed`, `invoice.voided`,
+`invoice.marked_uncollectible`, `customer.subscription.updated`, `customer.subscription.deleted`.
+
+Supabase-E-Mail-Vorlagen (*Authentication → Emails → Templates*), damit die Links auf OKUN Growth zeigen:
+
+- **Confirm signup** – Betreff „Bestätige deine E-Mail-Adresse“, Link:
+  `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup`
+- **Reset password** – Betreff „Passwort zurücksetzen“, Link:
+  `{{ .SiteURL }}/auth/reset?token_hash={{ .TokenHash }}&type=recovery`
+
+Hinweis: Die Supabase-Anbindung ist im Code fertig, aber noch nicht gegen ein echtes Projekt geprüft. Die erste
+Registrierung (Bestätigung, Anmeldung, Passwort zurücksetzen) direkt nach dem Start einmal vollständig durchspielen.
+
+### Variablen des Livebetriebs (Raw Editor)
+
+Wie in der Testumgebung, aber mit echten Anbietern (Platzhalter ersetzen, Servicenamen anpassen):
+
+```env
+NODE_ENV=production
+APP_STAGE=production
+OKUN_PROCESS=all
+APP_BASE_URL=https://deinedomain.de
+API_BASE_URL=https://deinedomain.de
+PAGES_BASE_URL=https://deinedomain.de/p
+DATABASE_URL=${{Postgres.DATABASE_URL}}
+OKUN_DB_APP_PASSWORD=<zufallswert>
+OKUN_DB_SYSTEM_PASSWORD=<anderer-zufallswert>
+OKUN_ALLOW_PROD_MIGRATION=yes
+ENCRYPTION_KEYS=k1:<zufallswert-base64>
+URL_SIGNING_SECRET=<zufallswert-base64>
+HASH_PEPPER=<zufallswert-base64>
+AUTH_PROVIDER=supabase
+SUPABASE_URL=https://<projekt>.supabase.co
+SUPABASE_ANON_KEY=<supabase-anon-key>
+EMAIL_TRANSPORT=resend
+RESEND_API_KEY=<resend-api-key>
+RESEND_WEBHOOK_SECRET=<resend-webhook-secret>
+EMAIL_FROM=OKUN Growth <no-reply@deinedomain.de>
+PAYMENTS_PROVIDER=stripe
+STRIPE_SECRET_KEY=<sk_live_…>
+STRIPE_WEBHOOK_SECRET=<whsec_…>
+STRIPE_PRICE_SUBSCRIPTION=<price_…>
+STRIPE_PRICE_PERFORMANCE=<price_…>
+STRIPE_METER_EVENT_NAME=okun_billable_lead
+OPENAI_API_KEY=<openai-key>
+ANTHROPIC_API_KEY=<anthropic-key>
+STORAGE_DRIVER=s3
+S3_ENDPOINT=${{Bucket.ENDPOINT}}
+S3_BUCKET=${{Bucket.BUCKET}}
+S3_ACCESS_KEY_ID=${{Bucket.ACCESS_KEY_ID}}
+S3_SECRET_ACCESS_KEY=${{Bucket.SECRET_ACCESS_KEY}}
+S3_REGION=${{Bucket.REGION}}
+STAFF_BOOTSTRAP_EMAIL=<interne-admin-adresse>
+STAFF_BOOTSTRAP_PASSWORD=<startpasswort-mind-14-zeichen>
+LOG_LEVEL=info
+```
+
+### Was live erst nach Freigaben der Plattformen geht
+
+- **Meta, Google Ads, WhatsApp**: brauchen App-Prüfungen bzw. API-Zugänge der Plattformen (Wochen). Bis dahin zeigen
+  diese Funktionen „nicht verbunden“ – keine Veröffentlichung, keine Plattform-Leads, keine Testdaten. Eigene Formulare,
+  Landingpages, Lead Center, Growth AI und Abrechnung funktionieren unabhängig davon.
+- **Dokument-Import** (Wissensbasis): live nur mit Schadsoftware-Prüfung. Optional einen Railway-Service aus dem Image
+  `clamav/clamav` anlegen und `MALWARE_SCANNER=clamav`, `CLAMAV_HOST=<service>.railway.internal`, `CLAMAV_PORT=3310`
+  setzen; sonst bleibt nur der Dokument-Import gesperrt.
+- **Betrieb**: Backups und Wiederherstellungstest, Monitoring (`SENTRY_DSN`), Alarmierung (`OFFENE_PUNKTE.md`).
 
 Laut Masterkonzept sind Supabase (Daten/Auth/Storage) und Cloudflare (Domains/Kundendomains) vorgesehen. Railway übernimmt
 das Hosting von API, Web-App und Worker. Ob die Live-Datenbank bei Supabase oder Railway liegt, ist offen
 (`OFFENE_PUNKTE.md`); beides wird unterstützt (explizite `DATABASE_URL_*` bzw. `DATABASE_URL` + Rollen-Passwörter).
 
-Für den Livebetrieb empfohlen: zwei Services aus demselben Image – `web` (`OKUN_PROCESS=api`, Domain, Healthcheck,
-Pre-Deploy-Befehl) und `worker` (`OKUN_PROCESS=worker`, ohne Domain, **ohne** Pre-Deploy) – mit gemeinsamen Variablen
-(*Shared Variables*, `${{shared.NAME}}`). Weiterhin genau eine API-Instanz, solange die Ratenbegrenzung prozesslokal ist.
+Bei mehr Last: zwei Services aus demselben Image – `web` (`OKUN_PROCESS=api`, Domain, Healthcheck, Pre-Deploy-Befehl) und
+`worker` (`OKUN_PROCESS=worker`, ohne Domain, **ohne** Pre-Deploy) – mit gemeinsamen Variablen (*Shared Variables*,
+`${{shared.NAME}}`). Weiterhin genau eine API-Instanz, solange die Ratenbegrenzung prozesslokal ist.
 
 ## Kosten
 

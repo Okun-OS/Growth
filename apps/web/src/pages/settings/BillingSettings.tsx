@@ -29,7 +29,7 @@ interface BillingData {
   software: { tariff: string | null; softwareFeeCents: number; leadFeesCents: number; totalCents: number; taxNote: string };
   nextBillingDate: string | null;
   paymentMethods: { id: string; provider: string; type: string; brand: string | null; last4: string | null; isDefault: boolean }[];
-  invoices: { id: string; number: string | null; kind: string; periodStart: string; periodEnd: string; netCents: number; grossCents: number | null; status: string; provider: string }[];
+  invoices: { id: string; number: string | null; kind: string; periodStart: string; periodEnd: string; netCents: number; grossCents: number | null; status: string; provider: string; pdfUrl: string | null }[];
   settings: { requiredContactFields: string[][]; requireName: boolean; duplicateWindowDays: number | null; disputeWindowDays: number | null; rulesVersion: string } | null;
 }
 
@@ -222,7 +222,12 @@ export default function BillingSettings() {
                   {formatCurrencyCents(i.grossCents ?? i.netCents)}
                   {i.grossCents === null ? ' netto' : ''}
                 </span>
-                {i.provider === 'sandbox' ? <SandboxBadge label="Test" /> : null}
+                {i.provider === 'sandbox' ? <SandboxBadge label="Test" /> : INVOICE_STATUS[i.status] ? <Badge tone={INVOICE_STATUS[i.status]![1]}>{INVOICE_STATUS[i.status]![0]}</Badge> : null}
+                {i.pdfUrl ? (
+                  <a href={i.pdfUrl} target="_blank" rel="noopener noreferrer" className="small">
+                    PDF
+                  </a>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -233,6 +238,16 @@ export default function BillingSettings() {
     </div>
   );
 }
+
+/** Rechnungsstatus beim Zahlungsanbieter (Stripe) */
+const INVOICE_STATUS: Record<string, [string, 'success' | 'warning' | 'error' | 'neutral']> = {
+  draft: ['Entwurf', 'neutral'],
+  open: ['Offen', 'warning'],
+  paid: ['Bezahlt', 'success'],
+  void: ['Storniert', 'neutral'],
+  uncollectible: ['Nicht eingezogen', 'error'],
+  refunded: ['Erstattet', 'neutral'],
+};
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
