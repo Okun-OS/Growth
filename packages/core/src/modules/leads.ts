@@ -7,6 +7,8 @@ import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, lte, ne, or,
 import { z } from 'zod';
 import {
   ads,
+  assets,
+  leadAttachments,
   appointments,
   billingLeadRecords,
   billingSettings,
@@ -32,7 +34,7 @@ import {
   qcol,
 } from '@okun/db';
 import { PIPELINE_STAGES, QUALIFICATION_STATUSES, type ConversionPath, type LeadPlatform, type LeadSource, type PipelineStage, type QualificationStatus, type Tariff } from '@okun/shared';
-import { defineAction, type ActionContext } from '../actions/framework.js';
+import { defineAction, type ActionContext, CONTACT_PERSONAL_FIELDS } from '../actions/framework.js';
 import { AppError, notFound, precondition } from '../errors.js';
 import { enqueueJob } from '../jobs.js';
 import { decideBilling, normalizeEmail, normalizePhone } from './billing-rules.js';
@@ -378,6 +380,11 @@ async function loadLead(tx: Tx, id: string) {
   return l;
 }
 
+/** Nach einer Löschung (Anonymisierung) sind keine personenbezogenen Ergänzungen mehr möglich. */
+function assertNotErased(l: { erasedAt: Date | null }) {
+  if (l.erasedAt) throw precondition('Die personenbezogenen Daten dieses Leads wurden gelöscht. Bearbeiten ist nicht mehr möglich.');
+}
+
 export const createManualLead = defineAction({
   name: 'lead.createManual',
   title: 'Lead manuell anlegen',
@@ -386,6 +393,7 @@ export const createManualLead = defineAction({
   permission: 'lead:write',
   effect: 'internal',
   aiExposed: true,
+  personalData: [...CONTACT_PERSONAL_FIELDS, 'note'],
   async handler(ctx, input) {
     if (!input.email && !input.phone && !input.firstName && !input.lastName) throw new AppError('validation', 'Bitte gib mindestens Name, E-Mail oder Telefon an.');
     const res = await ingestLead(ctx.tx, ctx.tenantId, {
@@ -445,6 +453,7 @@ export const importLeads = defineAction({
   permission: 'lead:write',
   effect: 'internal',
   aiExposed: false,
+  personalData: ['rows'],
   async handler(ctx, input) {
     const errors: { row: number; message: string }[] = [];
     let created = 0;
@@ -477,8 +486,10 @@ export const updateLead = defineAction({
   permission: 'lead:write',
   effect: 'internal',
   aiExposed: true,
+  personalData: CONTACT_PERSONAL_FIELDS,
   async handler(ctx, input) {
     const l = await loadLead(ctx.tx, input.leadId);
+    assertNotErased(l);
     const { leadId, tags, ...fields } = input;
     const set: Record<string, unknown> = { ...fields, updatedAt: new Date() };
     if (fields.email !== undefined) set.emailNormalized = normalizeEmail(fields.email);
@@ -530,6 +541,7 @@ export const setLeadQualification = defineAction({
   permission: 'lead:write',
   effect: 'internal',
   aiExposed: true,
+  personalData: ['reason'],
   async handler(ctx, input) {
     const l = await loadLead(ctx.tx, input.leadId);
     const details = [...l.scoreDetails, { criterion: `Manuelle Korrektur: ${input.reason}`, points: 0, source: (ctx.actor.type === 'ai' ? 'ai' : 'manual') as 'ai' | 'manual', hypothesis: ctx.actor.type === 'ai' }];
@@ -569,8 +581,9 @@ export const addLeadNote = defineAction({
   permission: 'lead:write',
   effect: 'internal',
   aiExposed: true,
+  personalData: ['body'],
   async handler(ctx, input) {
-    await loadLead(ctx.tx, input.leadId);
+    assertNotErased(await loadLead(ctx.tx, input.leadId));
     const [n] = await ctx.tx.insert(leadNotes).values({ tenantId: ctx.tenantId, leadId: input.leadId, body: input.body, authorId: ctx.actor.userId, authorType: ctx.actor.type === 'ai' ? 'ai' : 'user' }).returning();
     await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: input.leadId, type: 'note', actorType: eventActor(ctx.actor), actorId: ctx.actor.userId, summary: 'Notiz hinzugefügt', payload: { noteId: n!.id } });
     return { data: n!, summary: 'Notiz gespeichert', object: { type: 'lead', id: input.leadId, linkPath: `/leads?lead=${input.leadId}` } };
@@ -657,6 +670,7 @@ export const disputeLead = defineAction({
   permission: 'billing:read',
   effect: 'internal',
   aiExposed: false,
+  personalData: ['description', 'evidence'],
   async handler(ctx, input) {
     const [rec] = await ctx.tx.select().from(billingLeadRecords).where(eq(billingLeadRecords.leadId, input.leadId));
     if (!rec) throw notFound('Abrechnungsnachweis');
@@ -758,6 +772,7 @@ export async function listLeads(tx: Tx, f: LeadFilters) {
       isTest: leads.isTest,
       duplicateOfLeadId: leads.duplicateOfLeadId,
       contactStop: leads.contactStop,
+      erasedAt: leads.erasedAt,
       billingStatus: billingLeadRecords.status,
       assigneeUserId: leads.assigneeUserId,
     })
@@ -793,6 +808,17 @@ export async function listLeads(tx: Tx, f: LeadFilters) {
   };
 }
 
+/** Anhänge eines Leads (LC28) – Datei selbst über /api/assets/:id mit Rollenprüfung. */
+export async function leadAttachmentList(tx: Tx, leadId: string) {
+  return tx
+    .select({ id: leadAttachments.id, assetId: assets.id, name: assets.originalFilename, mimeType: assets.mimeType, sizeBytes: assets.sizeBytes, scanStatus: assets.scanStatus, createdAt: leadAttachments.createdAt, uploadedBy: users.displayName })
+    .from(leadAttachments)
+    .innerJoin(assets, eq(assets.id, leadAttachments.assetId))
+    .leftJoin(users, eq(users.id, leadAttachments.uploadedBy))
+    .where(eq(leadAttachments.leadId, leadId))
+    .orderBy(desc(leadAttachments.createdAt));
+}
+
 export async function getLeadDetail(tx: Tx, id: string) {
   const l = await loadLead(tx, id);
   const [contact] = await tx.select().from(contacts).where(eq(contacts.id, l.contactId));
@@ -805,7 +831,8 @@ export async function getLeadDetail(tx: Tx, id: string) {
   const consents = await tx.select().from(contactConsents).where(eq(contactConsents.contactId, l.contactId)).orderBy(desc(contactConsents.createdAt));
   const [conversation] = await tx.select().from(conversations).where(and(eq(conversations.contactId, l.contactId), eq(conversations.isSimulation, false))).orderBy(desc(conversations.updatedAt)).limit(1);
   const otherInquiries = await tx.select({ id: leads.id, submittedAt: leads.submittedAt, campaignId: leads.campaignId }).from(leads).where(and(eq(leads.contactId, l.contactId), ne(leads.id, id)));
-  return { lead: l, contact: contact!, campaign: campaign ?? null, events, notes, appointments: appts, billing: billing ?? null, disputes, consents, conversation: conversation ?? null, otherInquiries };
+  const attachments = await leadAttachmentList(tx, id);
+  return { lead: l, contact: contact!, campaign: campaign ?? null, events, notes, appointments: appts, billing: billing ?? null, disputes, consents, conversation: conversation ?? null, otherInquiries, attachments };
 }
 
 export const leadActions = [

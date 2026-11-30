@@ -16,6 +16,8 @@ Technische Quelle: `packages/shared/src/domain.ts` (`ROLE_PERMISSIONS`). Prüfun
 | Integrationen verwalten | ✓ | ✓ | – | – | – |
 | Automatisierung/Autopilot-Regeln | ✓ | ✓ | ✓ | – | – |
 | Growth AI nutzen | ✓ | ✓ | ✓ | ✓ | – |
+| Datenauskunft, Löschung, Aufbewahrungsfristen (`privacy:manage`; nie durch Growth AI) | ✓ | ✓ | – | – | – |
+| Lead-Anhänge hochladen/entfernen (`lead:write`) – ansehen mit `lead:read` | ✓ | ✓ | ansehen | ✓ | ansehen |
 
 Growth AI handelt immer mit den Rechten des chattenden Nutzers; externe Aktionen (Veröffentlichung, Nachrichtenversand, Zahlungen) bereitet sie nur vor – die Ausführung erfordert eine ausdrückliche Freigabe.
 

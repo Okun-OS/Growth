@@ -34,6 +34,7 @@ export const PERMISSIONS = [
   'integration:manage',
   'automation:manage', // Autopilot-Regeln, Freigaben
   'ai:use',
+  'privacy:manage', // Datenauskunft, Löschung, Aufbewahrungsfristen (nur Owner/Admin)
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

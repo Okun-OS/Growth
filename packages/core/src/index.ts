@@ -53,3 +53,4 @@ export * from './modules/knowledge-import.js';
 export * from './modules/ai-profiles.js';
 export * from './modules/integration-center.js';
 export * from './modules/admin-support.js';
+export * from './modules/privacy.js';

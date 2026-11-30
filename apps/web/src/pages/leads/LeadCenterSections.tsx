@@ -655,7 +655,7 @@ export function SettingsSection() {
               <ShieldCheck size={14} aria-hidden /> Abrechnungsregeln (Dubletten, Pflichtkontaktfelder) legt OKUN fest – sichtbar in der Abrechnung.
             </li>
             <li>
-              <ShieldCheck size={14} aria-hidden /> Aufbewahrungs- und Löschfristen sind noch festzulegen.
+              <ShieldCheck size={14} aria-hidden /> Aufbewahrungsfristen, Datenauskünfte und Löschungen: <Link to="/settings/privacy">Datenschutz & Aufbewahrung</Link>.
             </li>
           </ul>
         </Card>

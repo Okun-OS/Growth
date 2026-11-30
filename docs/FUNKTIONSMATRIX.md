@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 342 · 🟡 teilweise: 120 · 🧪 Testadapter: 21 · ⬜ offen: 47 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 344 · 🟡 teilweise: 119 · 🧪 Testadapter: 21 · ⬜ offen: 46 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -22,13 +22,13 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | KI-Landingpage-Builder (S. 38, 55–61) | 40 | 🟡 teilweise: 15 · ✅ umgesetzt: 22 · ⬜ offen: 3 |
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ✅ umgesetzt: 6 · 🟡 teilweise: 6 |
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
-| Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 31 · 🟡 teilweise: 8 · 🧪 Testadapter: 1 |
-| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 29 · 🟡 teilweise: 7 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
+| Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 32 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 |
+| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 30 · 🟡 teilweise: 6 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
 | Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 34 · 🟡 teilweise: 5 · ⛔ blockiert: 1 |
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · ⛔ blockiert: 4 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 9 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 22 · ⛔ blockiert: 3 · 🟡 teilweise: 8 · 🧪 Testadapter: 4 · ⬜ offen: 3 |
-| Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 28 · 🟡 teilweise: 7 · ⬜ offen: 5 |
+| Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 28 · 🟡 teilweise: 8 · ⬜ offen: 4 |
 | KI-Modelle & API (S. 117–120) | 5 | 🟡 teilweise: 3 · ⛔ blockiert: 1 · ⬜ offen: 1 |
 | Externe APIs (S. 121–125) | 22 | ⬜ offen: 16 · 🧪 Testadapter: 2 · 🟡 teilweise: 1 · ✅ umgesetzt: 1 · 📄 dokumentiert: 2 |
 
@@ -378,10 +378,10 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | LC22 | Pagination & Auswahl | 74 | Pipeline, Liste, Filter, Detail | ✅ umgesetzt | components/leads/LeadList.tsx | Playwright, core-chain.test.ts | Drag-and-drop, Sammelaktionen mit Einzelprotokoll |
 | LC23 | Lead manuell anlegen / importieren | 74 | Pipeline, Liste, Filter, Detail | ✅ umgesetzt | components/leads/LeadList.tsx | Playwright, core-chain.test.ts | Drag-and-drop, Sammelaktionen mit Einzelprotokoll |
 | LC24 | Status & Zuständigkeit | 74 | Pipeline, Liste, Filter, Detail | ✅ umgesetzt | components/leads/LeadList.tsx | Playwright, core-chain.test.ts | Drag-and-drop, Sammelaktionen mit Einzelprotokoll |
-| LC25 | Favorit & Schnellmenü | 74 | Favorit & Schnellmenü | ✅ umgesetzt | RowMenu, Favoriten; CSV-Export mit Formelschutz und Audit | packages/core/test/lead-center.test.ts |  |
+| LC25 | Favorit & Schnellmenü | 74 | Favorit & Schnellmenü | ✅ umgesetzt | RowMenu, Favoriten; CSV-Export mit Formelschutz und Audit; zulässige Löschung (privacy.eraseContact, nur Inhaber/Admin, nicht durch Growth AI) | packages/core/test/lead-center.test.ts, privacy.test.ts |  |
 | LC26 | Übersicht & Kontaktdaten | 75 | Profil & Aktivitäten | ✅ umgesetzt | LeadDetailPanel | — |  |
 | LC27 | Aktivitäten | 75 | Profil & Aktivitäten | ✅ umgesetzt | LeadDetailPanel | — |  |
-| LC28 | Notizen & Dateien | 75 | Notizen & Dateien | 🟡 teilweise | Notizen | — | Anhänge offen |
+| LC28 | Notizen & Dateien | 75 | Notizen & Dateien | ✅ umgesetzt | Notizen; Anhänge (PDF, Bilder, TXT, max. 15 MB) mit Magic-Byte-Prüfung und Virenprüfung (in Produktion Pflicht für Dokumente), Rollenprüfung, endgültige Löschung beim Entfernen; unterliegen Löschung und Fristen | privacy.test.ts, privacy-api.test.ts |  |
 | LC29 | Qualifizierung & Lead-Score | 75 | Qualifizierung & Score | ✅ umgesetzt | LeadDetailPanel | core-chain.test.ts | Getrennt von Abrechnung |
 | LC30 | Nächster Schritt & Termin | 75 | Nächster Schritt & Termin | ✅ umgesetzt | Nächster Schritt, manueller Termin im Lead-Panel (appointment.create) | packages/core/test/lead-center.test.ts |  |
 | LC31 | WhatsApp-Verlauf | 75 | WhatsApp-Verlauf | ✅ umgesetzt | Letzte Nachrichten mit Status im Lead-Panel, Sprung in den Setter-Chat | setter-api.test.ts |  |
@@ -391,8 +391,8 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | LC35 | CRM-Synchronisierung | 76 | CRM-Synchronisierung | 🧪 Testadapter | lead-followups.ts | lead-followups.test.ts | Engine mit externen Referenzen; nur Test-CRM |
 | LC36 | Kalender & Conversion-Feedback | 76 | Kalender & Conversion-Feedback | 🟡 teilweise | Stattgefunden/No-show/Absage/Umbuchung werden ins CRM übertragen | packages/core/test/lead-center.test.ts | Conversion-Signale an Werbeplattformen nach Consent-Freigabe |
 | LC37 | Proaktive Growth AI Optimierung | 76 | Proaktive Growth AI Optimierung | 🟡 teilweise | Optimization Engine: Leadqualität, Setter-Antwortquote, qualifizierte Leads ohne Termin | optimization.test.ts |  |
-| LC38 | KI-Aktionszugriff | 76 | KI-Zugriff & Kontaktregeln | 🟡 teilweise | Aktionen, Kontaktstopp, Opt-in-Prüfung | lead-followups.test.ts |  |
-| LC39 | Datenschutz & Kontaktregeln | 76 | KI-Zugriff & Kontaktregeln | 🟡 teilweise | Aktionen, Kontaktstopp, Opt-in-Prüfung | lead-followups.test.ts |  |
+| LC38 | KI-Aktionszugriff | 76 | KI-Zugriff & Kontaktregeln | 🟡 teilweise | Aktionen, Kontaktstopp, Opt-in-Prüfung; Datenauskunft und Löschung (LC39) mit Sperrvermerk, Nacharbeit für externe Systeme | lead-followups.test.ts, privacy.test.ts |  |
+| LC39 | Datenschutz & Kontaktregeln | 76 | KI-Zugriff & Kontaktregeln | 🟡 teilweise | Aktionen, Kontaktstopp, Opt-in-Prüfung; Datenauskunft und Löschung (LC39) mit Sperrvermerk, Nacharbeit für externe Systeme | lead-followups.test.ts, privacy.test.ts |  |
 | LC40 | Abrechenbare Leads & Audit | 76 | Abrechenbare Leads | ✅ umgesetzt | billing-rules.ts | core-chain.test.ts |  |
 
 ## KI-WhatsApp-Setter (S. 78–84)
@@ -437,7 +437,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | WA36 | Proaktive Growth AI | 83 | Proaktive Growth AI | 🟡 teilweise | Growth-AI-Kontext „setter“ (Entwürfe auf Anfrage) | — | Proaktive Schwachstellenanalyse folgt |
 | WA37 | Growth AI Aktionszugriff | 83 | Growth AI Aktionszugriff | ✅ umgesetzt | aiExposed: saveDraft, createTemplate, knowledge.createEntry, simulationStart/Step, pause, assign, applyLearning | — | Kein Zugriff auf Freigabe, Aktivierung, Einreichung, Versand |
 | WA38 | WhatsApp Business Platform | 84 | WhatsApp Business Platform | 🟡 teilweise | WhatsAppCloudApi, /api/webhooks/whatsapp (Signatur, Dedupe, Status) | setter-api.test.ts | Embedded Signup und Tests mit echtem Konto ausstehend |
-| WA39 | Datenschutz & Sicherheit | 84 | Datenschutz & Sicherheit | 🟡 teilweise | Opt-in mit Quelle/Zeit/Umfang, sofortiger Widerruf, RLS, Rollen | setter.test.ts, setter-api.test.ts | Aufbewahrungs-/Löschfristen offen |
+| WA39 | Datenschutz & Sicherheit | 84 | Datenschutz & Sicherheit | ✅ umgesetzt | Opt-in mit Quelle/Zeit/Umfang, sofortiger Widerruf, RLS, Rollen; Löschung je Kontakt (Nachrichteninhalte, geplante Nachrichten storniert), Frist für Nachrichteninhalte durch den Kunden | setter.test.ts, setter-api.test.ts, privacy.test.ts | Fristen legt der Kunde als Verantwortlicher fest; ohne Festlegung keine automatische Löschung |
 | WA40 | Fehlerbehandlung & Freigaben | 84 | Fehlerbehandlung & Freigaben | ✅ umgesetzt | Dedupe, idempotente Versandjobs, keine Wiederholung bei ungeklärtem Status, keine Doppelbuchung, Not-Aus | setter.test.ts | WhatsApp-Gesprächskosten noch nicht abgebildet (Tageslimit als Mengenbegrenzung) |
 
 ## Unternehmensprofil & Wissensbasis (S. 85–91)
@@ -482,7 +482,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | U36 | Proaktive Wissenspflege | 90 | Proaktive Wissenspflege | ✅ umgesetzt | knowledgeHealth + täglicher Job knowledge.maintenance (Meldung höchstens wöchentlich): Lücken, abgelaufene/ungeprüfte Einträge, fehlende Preise/FAQs je Angebot, Widersprüche, fehlgeschlagene Importe | packages/core/test/knowledge.test.ts | Prüfintervall vorläufig 180 Tage (OFFENE_PUNKTE) |
 | U37 | Versionsverwaltung | 90 | Versionsverwaltung | 🟡 teilweise | Wissenseinträge und KI-Profile: Historie, Diff, Wiederherstellung als Entwurf; Profil-/Angebotsversionen werden gespeichert | packages/core/test/knowledge.test.ts | Diff/Wiederherstellung für Stammdaten und Angebote in der Oberfläche folgt |
 | U38 | Growth AI Aktionszugriff | 91 | Growth AI Aktionszugriff | ✅ umgesetzt | Gleiche Aktionen wie UI (Rollen, Mandantengrenzen, Kosten/Freigaben); Bestätigen/Freigeben nur durch Menschen | packages/core/test/knowledge.test.ts |  |
-| U39 | Sicherheit und Datenschutz | 91 | Sicherheit und Datenschutz | 🟡 teilweise | Mandantentrennung (RLS), Rollen, importierte Inhalte als Daten, Zugriffsprotokoll (Audit) | packages/core/test/knowledge.test.ts | Aufbewahrungs- und Löschfristen für Importe offen |
+| U39 | Sicherheit und Datenschutz | 91 | Sicherheit und Datenschutz | 🟡 teilweise | Mandantentrennung (RLS), Rollen, importierte Inhalte als Daten, Zugriffsprotokoll (Audit); Frist für archivierte Importquellen (Rohtexte, Originaldatei) durch den Kunden | packages/core/test/knowledge.test.ts, privacy.test.ts | Export der Unternehmensdaten folgt mit dem Komplettexport (SA39) |
 | U40 | Wissensverarbeitung und Fehler | 91 | Wissensverarbeitung und Fehler | ✅ umgesetzt | Strukturierte Einträge + quellengebundene Rohabschnitte; Importfehler, Dubletten (Inhaltsfingerabdruck), Versionskonflikte und archivierte Quellen sichtbar behandelt | packages/core/test/knowledge.test.ts |  |
 
 ## Integrationscenter (S. 92–98)
@@ -634,7 +634,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | SA36 | Interner Growth AI Assistant | 113 | Interner Growth AI Assistant | ⬜ offen |  |  |  |
 | SA37 | Rollen und Zugriffsrechte | 113 | Rollen & Audit | ✅ umgesetzt | requireStaffRole, Audit-Log mit Hash-Kette, Audit-Ansicht | admin.test.ts, admin-api.test.ts | Rollenmatrix in ROLLENMATRIX.md |
 | SA38 | Audit und Mandantentrennung | 113 | Rollen & Audit | ✅ umgesetzt | requireStaffRole, Audit-Log mit Hash-Kette, Audit-Ansicht | admin.test.ts, admin-api.test.ts | Rollenmatrix in ROLLENMATRIX.md |
-| SA39 | Datenschutz und Lebenszyklus | 113 | Datenschutz & Lebenszyklus | ⬜ offen |  |  | Aufbewahrungsfristen offen (OFFENE_PUNKTE) |
+| SA39 | Datenschutz und Lebenszyklus | 113 | Datenschutz & Lebenszyklus | 🟡 teilweise | modules/privacy.ts: Datenauskunft je Kontakt (JSON), zulässige Löschung per Anonymisierung (Abrechnungsnachweis ohne Personenbezug bleibt), vom Kunden festgelegte Aufbewahrungsfristen mit Vorschau und täglichem Lauf, Register der Anfragen, endgültige Dateilöschung im Bereinigungsjob, Protokolle ohne Kontaktdaten (personalData im Aktionsregister) | privacy.test.ts, privacy-api.test.ts | Backups/Wiederherstellung hängen an der Hosting-Entscheidung; Komplettexport und Löschung eines Kundenkontos folgen |
 | SA40 | Abnahme und Notfallmechanismen | 113 | Notfallmechanismen | 🟡 teilweise | Globaler Stopp im Worker (setGlobalStop) | admin.test.ts | Externe Kampagnen separat steuern |
 
 ## KI-Modelle & API (S. 117–120)

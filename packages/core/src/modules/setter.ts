@@ -464,6 +464,7 @@ export const sendManualMessage = defineAction({
   permission: 'message:send',
   effect: 'external',
   aiExposed: false,
+  personalData: ['text'],
   async handler(ctx, input) {
     const { conv } = await takeOverInTx(ctx, input.conversationId);
     if (conv.aiState === 'stopped' || conv.optOutAt) throw precondition('Für diesen Kontakt gilt ein Opt-out bzw. Kontaktstopp – keine Nachrichten zulässig.');
@@ -514,6 +515,7 @@ export const sandboxInbound = defineAction({
   permission: 'setter:manage',
   effect: 'internal',
   aiExposed: false,
+  personalData: ['text', 'phone'],
   async handler(ctx, input) {
     const wa = await waConnection(ctx.deps, ctx.tx);
     if (!wa || wa.mode !== 'sandbox') throw precondition('Nur mit einer WhatsApp-Testverbindung verfügbar.');

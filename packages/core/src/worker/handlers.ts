@@ -2,8 +2,8 @@
  * Job-Handler des Workers. Kritische Hintergrundprozesse (Veröffentlichung, Synchronisierung,
  * Optimierung, Setter, E-Mail) laufen hier – unabhängig von offenen Browserfenstern (API14).
  */
-import { and, eq, lt, or, isNull, sql } from 'drizzle-orm';
-import { authTokens, billingLeadRecords, memberships, notificationPreferences, notifications, users, webhookDeliveries } from '@okun/db';
+import { and, eq, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { assets, authTokens, billingLeadRecords, memberships, notificationPreferences, notifications, users, webhookDeliveries } from '@okun/db';
 import type { CoreDeps } from '../deps.js';
 import { enqueueJob, type JobHandler } from '../jobs.js';
 import { sendEmail } from '../email/send.js';
@@ -74,7 +74,24 @@ export function buildJobHandlers(deps: CoreDeps): HandlerRegistry {
         .set({ payload: null })
         .where(and(eq(webhookDeliveries.status, 'failed'), lt(webhookDeliveries.createdAt, new Date(Date.now() - 30 * 86400_000)), sql`${webhookDeliveries.payload} is not null`))
         .returning({ id: webhookDeliveries.id });
-      return { purgedTokens: res.length, purgedWebhookPayloads: wh.length };
+      // Zur Löschung vorgemerkte Dateien endgültig aus dem Speicher entfernen (Lead-Anhänge, abgelehnte Uploads)
+      const due = await deps.db.system
+        .select({ id: assets.id, key: assets.storageKey })
+        .from(assets)
+        .where(and(isNotNull(assets.purgeAt), lte(assets.purgeAt, new Date()), sql`${assets.storageKey} not like 'purged/%'`))
+        .limit(500);
+      let purgedFiles = 0;
+      for (const a of due) {
+        try {
+          await deps.storage.delete(a.key);
+        } catch (err) {
+          deps.log.warn('Datei konnte nicht gelöscht werden – nächster Lauf versucht es erneut', { assetId: a.id, error: String(err) });
+          continue;
+        }
+        await deps.db.system.update(assets).set({ storageKey: `purged/${a.id}` }).where(eq(assets.id, a.id));
+        purgedFiles++;
+      }
+      return { purgedTokens: res.length, purgedWebhookPayloads: wh.length, purgedFiles };
     },
   };
   for (const f of extraHandlers) Object.assign(base, f(deps));

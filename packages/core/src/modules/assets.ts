@@ -128,6 +128,8 @@ export async function readAsset(deps: CoreDeps, scope: { tenantId: string; userI
     return a ?? null;
   });
   if (!row) throw notFound('Datei');
+  // Zur Löschung vorgemerkte oder bereits gelöschte Dateien werden nicht mehr ausgeliefert (SA39)
+  if (row.storageKey.startsWith('purged/') || (row.purgeAt && row.purgeAt.getTime() <= Date.now())) throw notFound('Datei');
   const buffer = await deps.storage.get(row.storageKey);
   return { row, buffer };
 }

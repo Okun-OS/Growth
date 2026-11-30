@@ -28,6 +28,8 @@ export const contacts = pgTable(
     country: text('country').notNull().default(''),
     tags: jsonb('tags').$type<string[]>().notNull().default([]),
     mergedIntoId: uuid('merged_into_id'),
+    /** Zeitpunkt der Löschung (Anonymisierung) personenbezogener Daten (LC25, LC39, SA39) */
+    erasedAt: ts('erased_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -96,6 +98,8 @@ export const leads = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     archivedAt: ts('archived_at'),
+    /** Personenbezogene Inhalte gelöscht; Abrechnungsnachweis bleibt ohne Personenbezug erhalten */
+    erasedAt: ts('erased_at'),
   },
   (t) => [
     uniqueIndex('leads_external_uq').on(t.tenantId, t.platform, t.externalLeadId).where(sql`${t.externalLeadId} is not null`),
@@ -115,7 +119,7 @@ export const leadEvents = pgTable(
     tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
     leadId: uuid('lead_id').notNull().references(() => leads.id),
     type: text('type')
-      .$type<'received' | 'duplicate_detected' | 'stage_changed' | 'qualification_changed' | 'note' | 'message' | 'appointment' | 'crm_sync' | 'ai_action' | 'assignment' | 'billing' | 'contact_stop' | 'edited' | 'file'>()
+      .$type<'received' | 'duplicate_detected' | 'stage_changed' | 'qualification_changed' | 'note' | 'message' | 'appointment' | 'crm_sync' | 'ai_action' | 'assignment' | 'billing' | 'contact_stop' | 'edited' | 'file' | 'privacy'>()
       .notNull(),
     actorType: text('actor_type').$type<'user' | 'ai' | 'system' | 'integration'>().notNull(),
     actorId: uuid('actor_id'),
@@ -223,3 +227,49 @@ export const leadCenterSettings = pgTable('lead_center_settings', {
   updatedBy: uuid('updated_by'),
   updatedAt: updatedAt(),
 });
+
+/**
+ * Aufbewahrungsfristen je Unternehmen (SA39, WA39, U39). Der Kunde legt sie als Verantwortlicher fest;
+ * `null` = nicht festgelegt → keine automatische Löschung.
+ */
+export const privacySettings = pgTable(
+  'privacy_settings',
+  {
+    tenantId: uuid('tenant_id').primaryKey().references(() => tenants.id),
+    /** Kontakte ohne Aktivität nach N Monaten anonymisieren */
+    leadRetentionMonths: integer('lead_retention_months'),
+    /** Kontakte mit Abschluss (Phase „Kunde“) ausnehmen */
+    excludeCustomers: boolean('exclude_customers').notNull().default(true),
+    /** Inhalte von WhatsApp-Nachrichten nach N Monaten entfernen (Zeitpunkte und Status bleiben) */
+    messageRetentionMonths: integer('message_retention_months'),
+    /** Rohtexte und Originaldateien archivierter Importquellen nach N Monaten endgültig löschen */
+    importRetentionMonths: integer('import_retention_months'),
+    lastRunAt: ts('last_run_at'),
+    lastRunResult: jsonb('last_run_result').$type<Record<string, number>>(),
+    updatedBy: uuid('updated_by'),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('privacy_settings_months_ck', sql`coalesce(${t.leadRetentionMonths}, 1) > 0 and coalesce(${t.messageRetentionMonths}, 1) > 0 and coalesce(${t.importRetentionMonths}, 1) > 0`),
+  ],
+);
+
+/** Register der Betroffenenanfragen und Löschläufe (Nachweis, ohne Kopie der Daten). */
+export const privacyRequests = pgTable(
+  'privacy_requests',
+  {
+    id: pk(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
+    kind: text('kind').$type<'access' | 'erasure'>().notNull(),
+    trigger: text('trigger').$type<'manual' | 'retention'>().notNull().default('manual'),
+    contactId: uuid('contact_id').references(() => contacts.id),
+    /** Stark gekürzter Hinweis zur Wiedererkennung (z. B. „m***@e***.de“) */
+    subjectHint: text('subject_hint').notNull().default(''),
+    reason: text('reason').$type<'subject_request' | 'objection' | 'no_longer_needed' | 'retention' | 'other'>(),
+    status: text('status').$type<'completed' | 'failed'>().notNull().default('completed'),
+    result: jsonb('result').$type<{ counts?: Record<string, number>; manualFollowUps?: { system: string; detail: string }[] }>().notNull().default({}),
+    requestedBy: uuid('requested_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('privacy_requests_tenant_idx').on(t.tenantId, t.createdAt)],
+);

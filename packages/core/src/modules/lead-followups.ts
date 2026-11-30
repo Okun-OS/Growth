@@ -83,6 +83,8 @@ async function syncInTx(deps: CoreDeps, tx: Tx, tenantId: string, leadId: string
     .limit(1);
   const [lead] = await tx.select().from(leads).where(eq(leads.id, leadId));
   if (!lead) return { skipped: 'lead_not_found' };
+  // Gelöschte (anonymisierte) Kontakte werden nie erneut übertragen (LC39, SA39)
+  if (lead.erasedAt) return { skipped: 'erased' };
   if (!conn) {
     if (lead.crmSyncStatus !== 'not_connected') await tx.update(leads).set({ crmSyncStatus: 'not_connected' }).where(eq(leads.id, lead.id));
     return { skipped: 'no_crm_connected' };

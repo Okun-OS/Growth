@@ -50,6 +50,13 @@
       "when": 1796005348800,
       "tag": "0006_integration_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796007651278,
+      "tag": "0007_privacy",
+      "breakpoints": true
     }
   ]
 }

@@ -598,10 +598,10 @@
     },
     "LC28": {
       "module": "Notizen & Dateien",
-      "status": "teilweise",
-      "impl": "Notizen",
-      "tests": "—",
-      "note": "Anhänge offen"
+      "status": "umgesetzt",
+      "impl": "Notizen; Anhänge (PDF, Bilder, TXT, max. 15 MB) mit Magic-Byte-Prüfung und Virenprüfung (in Produktion Pflicht für Dokumente), Rollenprüfung, endgültige Löschung beim Entfernen; unterliegen Löschung und Fristen",
+      "tests": "privacy.test.ts, privacy-api.test.ts",
+      "note": ""
     },
     "LC29": {
       "module": "Qualifizierung & Score",
@@ -634,8 +634,8 @@
     "LC38-LC39": {
       "module": "KI-Zugriff & Kontaktregeln",
       "status": "teilweise",
-      "impl": "Aktionen, Kontaktstopp, Opt-in-Prüfung",
-      "tests": "lead-followups.test.ts",
+      "impl": "Aktionen, Kontaktstopp, Opt-in-Prüfung; Datenauskunft und Löschung (LC39) mit Sperrvermerk, Nacharbeit für externe Systeme",
+      "tests": "lead-followups.test.ts, privacy.test.ts",
       "note": ""
     },
     "LC40": {
@@ -1445,10 +1445,10 @@
     },
     "SA39": {
       "module": "Datenschutz & Lebenszyklus",
-      "status": "offen",
-      "impl": "",
-      "tests": "",
-      "note": "Aufbewahrungsfristen offen (OFFENE_PUNKTE)"
+      "status": "teilweise",
+      "impl": "modules/privacy.ts: Datenauskunft je Kontakt (JSON), zulässige Löschung per Anonymisierung (Abrechnungsnachweis ohne Personenbezug bleibt), vom Kunden festgelegte Aufbewahrungsfristen mit Vorschau und täglichem Lauf, Register der Anfragen, endgültige Dateilöschung im Bereinigungsjob, Protokolle ohne Kontaktdaten (personalData im Aktionsregister)",
+      "tests": "privacy.test.ts, privacy-api.test.ts",
+      "note": "Backups/Wiederherstellung hängen an der Hosting-Entscheidung; Komplettexport und Löschung eines Kundenkontos folgen"
     },
     "SA40": {
       "module": "Notfallmechanismen",
@@ -1697,10 +1697,10 @@
     },
     "WA39": {
       "module": "Datenschutz & Sicherheit",
-      "status": "teilweise",
-      "impl": "Opt-in mit Quelle/Zeit/Umfang, sofortiger Widerruf, RLS, Rollen",
-      "tests": "setter.test.ts, setter-api.test.ts",
-      "note": "Aufbewahrungs-/Löschfristen offen"
+      "status": "umgesetzt",
+      "impl": "Opt-in mit Quelle/Zeit/Umfang, sofortiger Widerruf, RLS, Rollen; Löschung je Kontakt (Nachrichteninhalte, geplante Nachrichten storniert), Frist für Nachrichteninhalte durch den Kunden",
+      "tests": "setter.test.ts, setter-api.test.ts, privacy.test.ts",
+      "note": "Fristen legt der Kunde als Verantwortlicher fest; ohne Festlegung keine automatische Löschung"
     },
     "WA40": {
       "module": "Fehlerbehandlung & Freigaben",
@@ -1831,8 +1831,8 @@
     "LC25": {
       "module": "Favorit & Schnellmenü",
       "status": "umgesetzt",
-      "impl": "RowMenu, Favoriten; CSV-Export mit Formelschutz und Audit",
-      "tests": "packages/core/test/lead-center.test.ts",
+      "impl": "RowMenu, Favoriten; CSV-Export mit Formelschutz und Audit; zulässige Löschung (privacy.eraseContact, nur Inhaber/Admin, nicht durch Growth AI)",
+      "tests": "packages/core/test/lead-center.test.ts, privacy.test.ts",
       "note": ""
     },
     "LC30": {
@@ -2041,9 +2041,9 @@
     "U39": {
       "module": "Sicherheit und Datenschutz",
       "status": "teilweise",
-      "impl": "Mandantentrennung (RLS), Rollen, importierte Inhalte als Daten, Zugriffsprotokoll (Audit)",
-      "tests": "packages/core/test/knowledge.test.ts",
-      "note": "Aufbewahrungs- und Löschfristen für Importe offen"
+      "impl": "Mandantentrennung (RLS), Rollen, importierte Inhalte als Daten, Zugriffsprotokoll (Audit); Frist für archivierte Importquellen (Rohtexte, Originaldatei) durch den Kunden",
+      "tests": "packages/core/test/knowledge.test.ts, privacy.test.ts",
+      "note": "Export der Unternehmensdaten folgt mit dem Komplettexport (SA39)"
     },
     "U40": {
       "module": "Wissensverarbeitung und Fehler",

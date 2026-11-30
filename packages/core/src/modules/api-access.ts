@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { apiKeys, appointments, campaigns, contacts, leads, webhookDeliveries, webhookEndpoints, type Tx } from '@okun/db';
 import type { Permission } from '@okun/shared';
 import { checkTargetUrl, isPrivateAddress, safeRequest } from '@okun/integrations';
-import { defineAction } from '../actions/framework.js';
+import { defineAction, CONTACT_PERSONAL_FIELDS } from '../actions/framework.js';
 import type { CoreDeps } from '../deps.js';
 import { hmacHex, randomToken } from '../crypto.js';
 import { AppError, notFound, precondition } from '../errors.js';
@@ -380,6 +380,7 @@ export const createLeadViaApi = defineAction({
   permission: 'lead:write',
   effect: 'internal',
   aiExposed: false,
+  personalData: CONTACT_PERSONAL_FIELDS,
   async handler(ctx, input) {
     if (!input.email && !input.phone) throw new AppError('validation', 'E-Mail oder Telefon ist erforderlich.');
     if (input.campaignId) {

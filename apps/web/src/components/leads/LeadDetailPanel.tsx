@@ -3,10 +3,10 @@
  * Qualifizierung, nächstem Schritt, Verlauf und Abrechnungsnachweis. Qualifizierung und Abrechnung
  * sind strikt getrennt (S. 99–101).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
-import { Ban, CalendarClock, FileText, MessageCircle, ReceiptText, ShieldCheck, Star, UserRound } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Ban, CalendarClock, Download, FileText, MessageCircle, Paperclip, ReceiptText, ShieldCheck, Star, Trash2, UserRound } from 'lucide-react';
 import {
   BILLABLE_STATUS_LABEL,
   CONVERSION_PATH_LABEL,
@@ -16,16 +16,21 @@ import {
   PIPELINE_STAGES,
   QUALIFICATION_LABEL,
   QUALIFICATION_STATUSES,
+  ERASURE_REASON_LABEL,
+  ERASURE_REASONS,
   formatCurrencyCents,
   formatDateTimeDe,
+  roleHas,
+  type ErasureReason,
   type ConversionPath,
   type LeadSource,
   type PipelineStage,
   type QualificationStatus,
 } from '@okun/shared';
-import { apiGet } from '../../app/api';
+import { apiGet, apiUpload, errorMessage } from '../../app/api';
 import { useActionMutation } from '../../app/hooks';
-import { Badge, Button, ErrorState, Field, Input, Notice, Panel, Skeleton, Textarea } from '../ui';
+import { useSession } from '../../app/session';
+import { Badge, Button, ErrorState, Field, Input, Modal, Notice, Panel, Skeleton, Textarea, Toggle, useToast } from '../ui';
 import { LEAD_PLATFORM_LABEL, leadName } from './LeadList';
 
 interface LeadDetail {
@@ -58,6 +63,7 @@ interface LeadDetail {
     externalLeadId: string | null;
     formVersionId: string | null;
     updatedAt: string;
+    erasedAt: string | null;
   };
   contact: { id: string; firstName: string; lastName: string; company: string; jobTitle: string; email: string | null; phone: string | null; city: string; tags: string[]; updatedAt: string };
   campaign: { id: string; name: string } | null;
@@ -69,13 +75,14 @@ interface LeadDetail {
   consents: { id: string; channel: string; status: string; source: string; grantedAt: string | null; revokedAt: string | null }[];
   conversation: { id: string; status: string; updatedAt: string } | null;
   otherInquiries: { id: string; submittedAt: string; campaignId: string | null }[];
+  attachments: { id: string; assetId: string; name: string; mimeType: string; sizeBytes: number; scanStatus: string; createdAt: string; uploadedBy: string | null }[];
 }
 
 type Section = 'overview' | 'activity' | 'notes' | 'qualification' | 'appointments' | 'whatsapp' | 'billing';
 const SECTIONS: { key: Section; label: string }[] = [
   { key: 'overview', label: 'Übersicht' },
   { key: 'activity', label: 'Aktivitäten' },
-  { key: 'notes', label: 'Notizen' },
+  { key: 'notes', label: 'Notizen & Dateien' },
   { key: 'qualification', label: 'Qualifizierung' },
   { key: 'appointments', label: 'Termine' },
   { key: 'whatsapp', label: 'WhatsApp' },
@@ -92,12 +99,19 @@ export function LeadDetailPanel({ leadId, onClose, team }: { leadId: string | nu
   if (!leadId) return null;
   const d = q.data;
   return (
-    <Panel open wide onClose={onClose} title={d ? leadName(d.contact) : 'Lead'} subtitle={d ? [d.contact.jobTitle, d.contact.company].filter(Boolean).join(' · ') || undefined : undefined}>
+    <Panel open wide onClose={onClose} title={d ? (d.lead.erasedAt ? 'Gelöschter Kontakt' : leadName(d.contact)) : 'Lead'} subtitle={d ? [d.contact.jobTitle, d.contact.company].filter(Boolean).join(' · ') || undefined : undefined}>
       {q.isLoading ? <Skeleton height={300} /> : null}
       {q.isError ? <ErrorState message="Der Lead konnte nicht geladen werden." onRetry={() => void q.refetch()} /> : null}
       {d ? (
         <div className="stack" style={{ gap: 14 }}>
-          <LeadHeaderControls d={d} team={team} />
+          {d.lead.erasedAt ? (
+            <Notice tone="info" title={`Personenbezogene Daten gelöscht am ${formatDateTimeDe(d.lead.erasedAt)}`}>
+              Kontaktdaten, Antworten, Notizen, Dateien und Nachrichteninhalte wurden entfernt. Erhalten bleiben nur Zeitpunkte, Quelle, Status und der Abrechnungsnachweis ohne Personenbezug.
+            </Notice>
+          ) : (
+            <LeadHeaderControls d={d} team={team} />
+          )}
+          <PrivacyControls d={d} onErased={() => setSection('overview')} />
           <nav className="subnav subnav--compact" aria-label="Bereiche des Leads">
             {SECTIONS.map((s) => (
               <button key={s.key} type="button" className="subnav__item" aria-current={section === s.key ? 'page' : undefined} onClick={() => setSection(s.key)}>
@@ -239,7 +253,7 @@ function OverviewSection({ d }: { d: LeadDetail }) {
           <h3 className="card__title">
             <UserRound size={18} aria-hidden /> Kontaktdaten
           </h3>
-          {!editing ? (
+          {!editing && !d.lead.erasedAt ? (
             <Button size="sm" onClick={() => setEditing(true)}>
               Bearbeiten
             </Button>
@@ -375,8 +389,10 @@ function ActivitySection({ d }: { d: LeadDetail }) {
 function NotesSection({ d }: { d: LeadDetail }) {
   const [body, setBody] = useState('');
   const add = useActionMutation('lead.addNote', { invalidate: [['lead', d.lead.id]], onSuccess: () => setBody('') });
+  if (d.lead.erasedAt) return <p className="muted">Notizen und Dateien wurden mit den personenbezogenen Daten gelöscht.</p>;
   return (
     <div className="stack">
+      <AttachmentsBlock d={d} />
       <Field label="Neue Notiz">{(p) => <Textarea {...p} rows={3} maxLength={8000} value={body} onChange={(e) => setBody(e.target.value)} />}</Field>
       <div>
         <Button size="sm" variant="primary" loading={add.isPending} disabled={!body.trim()} onClick={() => add.mutate({ leadId: d.lead.id, body: body.trim() })}>
@@ -483,7 +499,7 @@ function AppointmentsSection({ d }: { d: LeadDetail }) {
           </span>
         </div>
       ))}
-      <ManualAppointment leadId={d.lead.id} isTest={d.lead.isTest} />
+      {!d.lead.erasedAt ? <ManualAppointment leadId={d.lead.id} isTest={d.lead.isTest} /> : null}
       <Notice tone="info">Automatische Buchungen (Setter, Landingpage) prüfen die echte Kalenderverfügbarkeit. Ein Statuswechsel bucht keinen Termin. Kalender verbindest du im <Link to="/settings/integrations">Integrationscenter</Link>; alle Termine siehst du unter <Link to="/leads/appointments">Termine & Kalender</Link>.</Notice>
     </div>
   );
@@ -628,6 +644,169 @@ function BillingSection({ d }: { d: LeadDetail }) {
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+const formatSize = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+/** Anhänge (LC28): PDF, Bilder, TXT; Entfernen löscht die Datei endgültig. */
+function AttachmentsBlock({ d }: { d: LeadDetail }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { role } = useSession();
+  const canWrite = Boolean(role && roleHas(role, 'lead:write'));
+  const input = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const remove = useActionMutation('lead.removeFile', { invalidate: [['lead', d.lead.id]] });
+  async function upload(file: File) {
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append('file', file, file.name);
+      await apiUpload(`/api/leads/${d.lead.id}/attachments`, form);
+      await qc.invalidateQueries({ queryKey: ['lead', d.lead.id] });
+      toast.push({ tone: 'success', title: `„${file.name}“ angehängt` });
+    } catch (err) {
+      toast.push({ tone: 'error', title: 'Datei nicht angehängt', text: errorMessage(err) });
+    } finally {
+      setUploading(false);
+      if (input.current) input.current.value = '';
+    }
+  }
+  return (
+    <section className="card" style={{ background: 'var(--surface-2)' }}>
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <h3 className="card__title">
+          <Paperclip size={18} aria-hidden /> Dateien
+        </h3>
+        {canWrite ? (
+          <>
+            <input ref={input} type="file" hidden accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,application/pdf,image/png,image/jpeg,image/webp,text/plain" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+            <Button size="sm" icon={<Paperclip size={16} />} loading={uploading} onClick={() => input.current?.click()}>
+              Datei anhängen
+            </Button>
+          </>
+        ) : null}
+      </div>
+      {!d.attachments.length ? <p className="muted small" style={{ margin: '8px 0 0' }}>Noch keine Dateien. Erlaubt: PDF, PNG, JPG, WebP, TXT (max. 15 MB).</p> : null}
+      <ul className="file-list">
+        {d.attachments.map((a) => (
+          <li key={a.id}>
+            <a href={`/api/assets/${a.assetId}`} target="_blank" rel="noreferrer">
+              <FileText size={16} aria-hidden /> <span className="file-list__name">{a.name || 'Datei'}</span>
+            </a>
+            <span className="muted small">
+              {formatSize(a.sizeBytes)} · {formatDateTimeDe(a.createdAt)}
+              {a.uploadedBy ? ` · ${a.uploadedBy}` : ''}
+              {a.scanStatus === 'clean' ? ' · geprüft' : a.mimeType.startsWith('image/') ? '' : ' · nicht auf Schadsoftware geprüft'}
+            </span>
+            {canWrite ? (
+              <button type="button" className="icon-btn" aria-label={`${a.name} entfernen`} disabled={remove.isPending} onClick={() => window.confirm(`„${a.name}“ endgültig löschen?`) && remove.mutate({ attachmentId: a.id })}>
+                <Trash2 size={16} />
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Datenauskunft und zulässige Löschung (LC25, LC39) – nur Inhaber/Admin. */
+function PrivacyControls({ d, onErased }: { d: LeadDetail; onErased: () => void }) {
+  const { role } = useSession();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<ErasureReason>('subject_request');
+  const [keepSuppression, setKeepSuppression] = useState(true);
+  const [confirmText, setConfirmText] = useState('');
+  const [result, setResult] = useState<{ summary: string; followUps: { system: string; detail: string }[] } | null>(null);
+  const erase = useActionMutation<unknown, { manualFollowUps: { system: string; detail: string }[] }>('privacy.eraseContact', {
+    invalidate: [['lead', d.lead.id], ['leads'], ['privacy']],
+    successToast: false,
+    onSuccess: (res) => {
+      setResult({ summary: res.summary, followUps: res.data.manualFollowUps });
+      onErased();
+    },
+  });
+  if (!role || !roleHas(role, 'privacy:manage')) return null;
+  return (
+    <div className="row" style={{ flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
+      <a className="btn btn--sm btn--ghost" href={`/api/leads/${d.lead.id}/privacy-export`} download>
+        <Download size={16} aria-hidden /> Datenauskunft (JSON)
+      </a>
+      {!d.lead.erasedAt ? (
+        <Button size="sm" variant="danger" icon={<ShieldCheck size={16} />} onClick={() => { setResult(null); setConfirmText(''); setOpen(true); }}>
+          Personenbezogene Daten löschen
+        </Button>
+      ) : null}
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={result ? 'Daten gelöscht' : 'Personenbezogene Daten löschen'}
+        footer={
+          result ? (
+            <Button variant="primary" onClick={() => setOpen(false)}>
+              Schließen
+            </Button>
+          ) : (
+            <>
+              <Button variant="ghost" onClick={() => setOpen(false)}>
+                Abbrechen
+              </Button>
+              <Button variant="danger" loading={erase.isPending} disabled={confirmText.trim().toUpperCase() !== 'LÖSCHEN'} onClick={() => erase.mutate({ leadId: d.lead.id, reason, keepSuppression, confirm: true })}>
+                Endgültig löschen
+              </Button>
+            </>
+          )
+        }
+      >
+        {result ? (
+          <div className="stack" style={{ gap: 12 }}>
+            <p>{result.summary}</p>
+            {result.followUps.length ? (
+              <Notice tone="warning" title="Bitte zusätzlich prüfen">
+                <ul style={{ margin: 0, paddingLeft: 18 }}>
+                  {result.followUps.map((f) => (
+                    <li key={f.system}>
+                      <strong>{f.system}:</strong> {f.detail}
+                    </li>
+                  ))}
+                </ul>
+              </Notice>
+            ) : (
+              <p className="muted small">Keine Daten in verbundenen Systemen bekannt.</p>
+            )}
+          </div>
+        ) : (
+          <div className="stack" style={{ gap: 14 }}>
+            <p>
+              Alle personenbezogenen Daten dieses Kontakts in OKUN werden unwiderruflich entfernt: Kontaktdaten, Formularantworten, Notizen, Dateien, WhatsApp-Nachrichteninhalte und Einwilligungsnachweise – auch für weitere Anfragen derselben Person. Geplante Nachrichten werden storniert.
+            </p>
+            <p className="muted small">
+              Erhalten bleibt der Abrechnungsnachweis ohne Personenbezug (Zeitpunkt, Quelle, Kampagne, Status). Läuft eine Reklamation, ist die Löschung erst nach der Entscheidung möglich. Daten in verbundenen Systemen (CRM, Kalender, Werbeplattformen) zeigen wir dir anschließend als Nacharbeit an.
+            </p>
+            <Field label="Grund">
+              {(p) => (
+                <select {...p} className="select" value={reason} onChange={(e) => setReason(e.target.value as ErasureReason)}>
+                  {ERASURE_REASONS.map((r) => (
+                    <option key={r} value={r}>
+                      {ERASURE_REASON_LABEL[r]}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
+              <Toggle checked={keepSuppression} onChange={setKeepSuppression} label="Sperrvermerk behalten" />
+              <span className="small" style={{ flex: 1, minWidth: 0 }}>
+                <strong>Sperrvermerk behalten</strong> – Telefonnummer und E-Mail bleiben ausschließlich gespeichert, damit diese Person nicht erneut angesprochen wird (z. B. bei einem späteren Import).
+              </span>
+            </div>
+            <Field label="Zur Bestätigung „LÖSCHEN“ eingeben">{(p) => <Input {...p} value={confirmText} autoComplete="off" onChange={(e) => setConfirmText(e.target.value)} />}</Field>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

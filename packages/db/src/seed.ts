@@ -64,6 +64,7 @@ const SCHEDULES = [
   { name: 'maintenance-purge', queue: 'maintenance.purge', intervalSeconds: 86400 },
   { name: 'knowledge-maintenance', queue: 'knowledge.maintenance', intervalSeconds: 86400 },
   { name: 'integrations-maintenance', queue: 'integrations.maintenance', intervalSeconds: 3600 },
+  { name: 'privacy-retention', queue: 'privacy.retention', intervalSeconds: 86400 },
 ];
 
 const FLAGS = [

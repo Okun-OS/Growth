@@ -121,9 +121,11 @@ export const createAppointment = defineAction({
   permission: 'lead:write',
   effect: 'internal',
   aiExposed: true,
+  personalData: ['note'],
   async handler(ctx, input) {
     const [l] = await ctx.tx.select().from(leads).where(eq(leads.id, input.leadId));
     if (!l) throw notFound('Der Lead');
+    if (l.erasedAt) throw precondition('Die personenbezogenen Daten dieses Leads wurden gelöscht.');
     if (l.isTest) throw precondition('Für Testleads werden keine Termine erfasst.');
     const start = new Date(input.startsAt);
     const end = new Date(start.getTime() + input.durationMinutes * 60_000);
@@ -155,6 +157,7 @@ export const setAppointmentStatus = defineAction({
   permission: 'lead:write',
   effect: 'internal',
   aiExposed: true,
+  personalData: ['note'],
   async handler(ctx, input) {
     const [a] = await ctx.tx.select().from(appointments).where(eq(appointments.id, input.appointmentId)).for('update');
     if (!a) throw notFound('Der Termin');
@@ -180,6 +183,7 @@ export const rescheduleAppointment = defineAction({
   permission: 'lead:write',
   effect: 'internal',
   aiExposed: false,
+  personalData: ['note'],
   async handler(ctx, input) {
     const [a] = await ctx.tx.select().from(appointments).where(eq(appointments.id, input.appointmentId)).for('update');
     if (!a) throw notFound('Der Termin');

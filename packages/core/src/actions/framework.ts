@@ -77,7 +77,31 @@ export interface ActionDefinition<S extends z.ZodType = z.ZodType, O = unknown> 
   permission: Permission;
   effect: ActionEffect;
   aiExposed: boolean;
+  /**
+   * Eingabe- bzw. Ergebnisfelder mit Personenbezug (z. B. Kontaktdaten, Notiztexte). Sie werden im
+   * Ausführungsprotokoll und im Audit-Log maskiert – dort bleiben nur Feldname, Akteur und Zeitpunkt (LC39, SA39).
+   */
+  personalData?: readonly string[];
   handler(ctx: ActionContext, input: z.output<S>): Promise<ActionOutcome<O>>;
+}
+
+export const PERSONAL_DATA_MASK = '[personenbezogen]';
+
+/** Kontaktfelder eines Leads (Identität, Formularantworten, Einwilligungstexte). */
+export const CONTACT_PERSONAL_FIELDS = ['firstName', 'lastName', 'fullName', 'email', 'phone', 'company', 'jobTitle', 'city', 'country', 'answers', 'consent'] as const;
+
+/** Maskiert die genannten Felder (tiefe Suche nach Feldnamen); leere Werte bleiben erkennbar leer. */
+export function maskPersonalData(value: unknown, keys: readonly string[], depth = 0): unknown {
+  if (depth > 8 || value === null || value === undefined) return value;
+  if (Array.isArray(value)) return value.map((v) => maskPersonalData(v, keys, depth + 1));
+  if (typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = keys.includes(k) && v !== null && v !== undefined && v !== '' ? (Array.isArray(v) ? `${PERSONAL_DATA_MASK} (${v.length})` : PERSONAL_DATA_MASK) : maskPersonalData(v, keys, depth + 1);
+    }
+    return out;
+  }
+  return value;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -201,6 +225,8 @@ export async function runAction<O = unknown>(deps: CoreDeps, registry: ActionReg
 
   const idempotencyKey = req.idempotencyKey ?? `auto:${randomToken(16)}`;
   const inputHash = sha256Hex(stableStringify(input));
+  // Protokolle ohne Personenbezug (Idempotenz über den Hash der vollständigen Eingabe)
+  const loggedInput = def.personalData?.length ? maskPersonalData(input, def.personalData) : input;
 
   try {
     return await withTenant(deps.db.app, { tenantId: req.tenantId, userId: req.actor.userId }, async (tx) => {
@@ -215,12 +241,12 @@ export async function runAction<O = unknown>(deps: CoreDeps, registry: ActionReg
           aiConversationId: req.aiConversationId ?? null,
           idempotencyKey,
           inputHash,
-          input: input as never,
+          input: loggedInput as never,
           status: 'running',
         })
         .onConflictDoUpdate({
           target: [actionExecutions.tenantId, actionExecutions.actionName, actionExecutions.idempotencyKey],
-          set: { status: 'running', inputHash, input: input as never, error: null, createdAt: new Date() },
+          set: { status: 'running', inputHash, input: loggedInput as never, error: null, createdAt: new Date() },
           setWhere: sql`${actionExecutions.status} = 'failed' and ${actionExecutions.inputHash} = ${inputHash}`,
         })
         .returning({ id: actionExecutions.id });
@@ -254,9 +280,10 @@ export async function runAction<O = unknown>(deps: CoreDeps, registry: ActionReg
       );
       // Einmalige Geheimnisse nie persistieren
       const { ephemeral: _secret, ...stored } = outcome;
+      const storedResult = def.personalData?.length ? { ...stored, data: maskPersonalData(stored.data, def.personalData) } : stored;
       await tx
         .update(actionExecutions)
-        .set({ status: 'succeeded', result: stored as never, finishedAt: new Date() })
+        .set({ status: 'succeeded', result: storedResult as never, finishedAt: new Date() })
         .where(eq(actionExecutions.id, executionId));
       await writeAudit(tx, {
         tenantId: req.tenantId,
@@ -265,7 +292,7 @@ export async function runAction<O = unknown>(deps: CoreDeps, registry: ActionReg
         action: def.name,
         targetType: outcome.object?.type ?? null,
         targetId: outcome.object?.id ?? null,
-        changes: { input, summary: outcome.summary, aiConversationId: req.aiConversationId ?? null, ...(req.actor.supportSessionId ? { supportSessionId: req.actor.supportSessionId } : {}) },
+        changes: { input: loggedInput, summary: outcome.summary, aiConversationId: req.aiConversationId ?? null, ...(req.actor.supportSessionId ? { supportSessionId: req.actor.supportSessionId } : {}) },
         requestId,
       });
       return { executionId, action: def.name, title: def.title, replayed: false, ...outcome };
@@ -286,7 +313,7 @@ export async function runAction<O = unknown>(deps: CoreDeps, registry: ActionReg
             aiConversationId: req.aiConversationId ?? null,
             idempotencyKey,
             inputHash,
-            input: input as never,
+            input: loggedInput as never,
             status: 'failed',
             error: { code: appErr?.code ?? 'internal', message: appErr?.message ?? 'Interner Fehler' },
             finishedAt: new Date(),
