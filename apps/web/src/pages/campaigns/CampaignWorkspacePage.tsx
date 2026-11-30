@@ -369,8 +369,12 @@ function PlatformPanel({ platform, onClose, d }: { platform: Platform | null; on
 function AddPlatformModal({ open, onClose, d, missing }: { open: boolean; onClose: () => void; d: WorkspaceData; missing: Platform[] }) {
   const navigate = useNavigate();
   const add = useActionMutation('campaign.updateDraft', { invalidate: [['campaign', d.campaign.id], ['campaigns']], onSuccess: onClose });
+  const addLive = useActionMutation('campaign.addPlatform', { invalidate: [['campaign', d.campaign.id], ['campaigns'], ['campaign-changes', d.campaign.id]], onSuccess: onClose });
   const isDraft = d.campaign.status === 'draft';
   const ref = useRef<Platform | null>(null);
+  const [budget, setBudget] = useState('');
+  const budgetCents = Math.round(Number(budget.replace(/\./g, '').replace(',', '.')) * 100);
+  const budgetOk = Number.isFinite(budgetCents) && budgetCents >= 100;
   return (
     <Modal open={open} onClose={onClose} title="Plattform hinzufügen">
       <div className="stack">
@@ -391,10 +395,27 @@ function AddPlatformModal({ open, onClose, d, missing }: { open: boolean; onClos
             ))}
           </>
         ) : (
-          <Notice tone="info">
-            Bei einer gestarteten Kampagne wird eine neue Plattform als Änderungsvorschlag vorbereitet und erst nach Startprüfung und Freigabe übermittelt. Verbinde dafür zuerst das Werbekonto im{' '}
-            <Link to="/settings/integrations">Integrationscenter</Link>; anschließend legst du im Bereich „Anzeigen“ den Plattformentwurf an.
-          </Notice>
+          <>
+            <p>
+              Die Plattform wird als eigener Entwurf mit eigenem Budget angelegt. Live geht sie erst, wenn du im Bereich „Anzeigen“ Anzeigen anlegst und die Veröffentlichung nach Startprüfung freigibst. Das Werbekonto verbindest du im <Link to="/settings/integrations">Integrationscenter</Link>.
+            </p>
+            <Field label={`Budget für die neue Plattform (€ ${d.campaign.budgetType === 'daily' ? 'pro Tag' : 'gesamt'})`} error={budget && !budgetOk ? 'Mindestens 1,00 €' : null}>
+              {(fp) => <Input {...fp} inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} />}
+            </Field>
+            {missing.map((p) => (
+              <Button
+                key={p}
+                disabled={!budgetOk}
+                loading={addLive.isPending && ref.current === p}
+                onClick={() => {
+                  ref.current = p;
+                  addLive.mutate({ campaignId: d.campaign.id, platform: p, budgetCents }, { onSuccess: () => navigate(`/campaigns/${d.campaign.id}/ads`) });
+                }}
+              >
+                {PLATFORM_NAME[p]} Ads als Entwurf hinzufügen
+              </Button>
+            ))}
+          </>
         )}
         <p className="muted small">
           <CheckCircle2 size={14} aria-hidden /> Kein Werbebudget wird ohne deine ausdrückliche Freigabe ausgegeben.

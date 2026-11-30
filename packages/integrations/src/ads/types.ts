@@ -75,4 +75,17 @@ export interface AdsPublisher {
   setDelivery(ctx: AdsConnectionContext, externalId: string, level: 'campaign' | 'ad', state: 'active' | 'paused'): Promise<void>;
   fetchStatus(ctx: AdsConnectionContext, externalCampaignId: string, externalAdIds: string[]): Promise<PlatformStatusSnapshot>;
   fetchMetrics(ctx: AdsConnectionContext, externalCampaignId: string, from: string, to: string): Promise<PlatformMetricRow[]>;
+  /**
+   * Budget einer laufenden Kampagne ändern (C16). Die Budgetart (Tag/Gesamt) bleibt unverändert – ein Wechsel
+   * erfordert bei den Plattformen neue Anzeigengruppen. `target.externalIds` enthält alle bekannten externen IDs
+   * (z. B. Meta-Anzeigengruppen), damit Live-Adapter das richtige Objekt ändern.
+   */
+  updateBudget(ctx: AdsConnectionContext, target: CampaignTarget, budget: { type: 'daily' | 'total'; amountCents: number }): Promise<void>;
+  /** Laufzeitende setzen oder entfernen (`endDate` als YYYY-MM-DD in der Zeitzone des Werbekontos). */
+  updateSchedule(ctx: AdsConnectionContext, target: CampaignTarget, schedule: { endDate: string | null }): Promise<void>;
+}
+
+export interface CampaignTarget {
+  externalCampaignId: string;
+  externalIds: Record<string, string>;
 }

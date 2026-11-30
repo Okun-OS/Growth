@@ -13,7 +13,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { AdsConnectionContext, AdsPublisher, PlatformMetricRow, PlatformStatusSnapshot, PreflightIssue, PublishStepSpec } from './types.js';
+import type { AdsConnectionContext, AdsPublisher, CampaignTarget, PlatformMetricRow, PlatformStatusSnapshot, PreflightIssue, PublishStepSpec } from './types.js';
 import { ExternalServiceError } from '../types.js';
 
 export interface SandboxAdsScenario {
@@ -31,6 +31,9 @@ interface SandboxObject {
   label: string;
   status: 'in_review' | 'active' | 'paused' | 'rejected';
   createdAt: number;
+  /** Zuletzt übertragenes Budget bzw. Laufzeitende (nur Testmodus, für Prüfungen) */
+  budget?: { type: 'daily' | 'total'; amountCents: number };
+  endDate?: string | null;
 }
 
 /**
@@ -155,6 +158,45 @@ export class SandboxAdsPublisher implements AdsPublisher {
       ads,
       checkedAt: new Date().toISOString(),
     };
+  }
+
+  /** Fehlerszenario wie bei Veröffentlichungsschritten: failStep 'budget' bzw. 'schedule'. */
+  private failIfScenario(ctx: AdsConnectionContext, kind: 'budget' | 'schedule') {
+    const s = this.scenarioOf(ctx);
+    const failKey = `${ctx.connectionId}:${kind}`;
+    if (s.failStep === kind && (s.failMode === 'always' || !this.world.failuresTriggered.has(failKey))) {
+      this.world.failuresTriggered.add(failKey);
+      this.world.save();
+      const code = s.failCode ?? 'temporarily_unavailable';
+      throw new ExternalServiceError(`sandbox_${this.platform}`, code, `Testmodus-Fehler beim Ändern (${kind === 'budget' ? 'Budget' : 'Laufzeit'}, ${code}).`, !['payment_missing', 'permission_denied', 'policy_violation'].includes(code));
+    }
+  }
+
+  private campaignObject(target: CampaignTarget) {
+    const o = this.world.objects.get(target.externalCampaignId);
+    if (!o) throw new ExternalServiceError(`sandbox_${this.platform}`, 'not_found', 'Testmodus: Kampagne existiert bei der Plattform nicht.', false);
+    return o;
+  }
+
+  async updateBudget(ctx: AdsConnectionContext, target: CampaignTarget, budget: { type: 'daily' | 'total'; amountCents: number }): Promise<void> {
+    this.failIfScenario(ctx, 'budget');
+    const o = this.campaignObject(target);
+    if (budget.amountCents <= 0) throw new ExternalServiceError(`sandbox_${this.platform}`, 'invalid_budget', 'Testmodus: Budget muss größer als 0 sein.', false);
+    o.budget = { ...budget };
+    this.world.save();
+  }
+
+  async updateSchedule(ctx: AdsConnectionContext, target: CampaignTarget, schedule: { endDate: string | null }): Promise<void> {
+    this.failIfScenario(ctx, 'schedule');
+    const o = this.campaignObject(target);
+    o.endDate = schedule.endDate;
+    this.world.save();
+  }
+
+  /** Nur für Tests: zuletzt übertragene Werte einer Kampagne. */
+  inspect(externalCampaignId: string) {
+    const o = this.world.objects.get(externalCampaignId);
+    return o ? { budget: o.budget ?? null, endDate: o.endDate ?? null, status: o.status } : null;
   }
 
   async fetchMetrics(): Promise<PlatformMetricRow[]> {

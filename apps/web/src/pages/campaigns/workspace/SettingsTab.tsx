@@ -1,7 +1,7 @@
 /**
  * Kampagneneinstellungen (C15, C16): Stammdaten, Ziel, Budget und Kontenzuordnung dieser Kampagne.
- * Interne Felder werden direkt gespeichert; extern wirksame Änderungen (Budget, Plattformen, Zielgruppe,
- * Conversion-Weg) einer gestarteten Kampagne nur als Änderungsvorschlag nach Freigabe.
+ * Interne Felder werden direkt gespeichert; Budget, Verteilung, Enddatum und Ausgabenobergrenze einer gestarteten
+ * Kampagne nur als Änderungsvorschlag nach Freigabe (CampaignChangePanel).
  */
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -9,6 +9,7 @@ import { CAMPAIGN_GOAL_LABEL, CONVERSION_PATH_LABEL, formatCurrencyCents, format
 import { useActionMutation } from '../../../app/hooks';
 import { Badge, Button, Card, Field, Input, Notice, Textarea } from '../../../components/ui';
 import { PLATFORM_NAME, type WorkspaceData } from './types';
+import { CampaignChangePanel } from './CampaignChangePanel';
 
 export function SettingsTab({ d }: { d: WorkspaceData }) {
   const c = d.campaign;
@@ -102,11 +103,13 @@ export function SettingsTab({ d }: { d: WorkspaceData }) {
         {!isDraft ? (
           <div style={{ marginTop: 12 }}>
             <Notice tone="info">
-              Änderungen an Budget, Plattformen, Zielgruppe oder Conversion-Weg einer gestarteten Kampagne werden nicht direkt übernommen, sondern als Änderungsvorschlag mit alter/neuer Wertansicht, Kosten und Risiken vorbereitet und erst nach Freigabe an die Plattformen übertragen.
+              Budget, Verteilung, Enddatum und Ausgabenobergrenze änderst du unten über einen Änderungsvorschlag. Neue Plattformen fügst du über „Plattform hinzufügen“ als Entwurf hinzu. Zielgruppe, Angebot und Conversion-Weg einer laufenden Kampagne änderst du über neue Anzeigen bzw. eine neue Kampagne.
             </Notice>
           </div>
         ) : null}
       </Card>
+
+      {!isDraft && c.everPublished && c.status !== 'archived' ? <CampaignChangePanel d={d} /> : null}
 
       <Card>
         <h2 className="card__title">Kontenzuordnung</h2>

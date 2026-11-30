@@ -78,11 +78,11 @@ async function accountFor(tx: Tx, platform: Platform) {
   return { conn: first.conn, res: first.res, pageExternalId: page?.externalId ?? null };
 }
 
-function publisherFor(deps: CoreDeps, platform: Platform, mode: 'live' | 'sandbox'): AdsPublisher | null {
+export function publisherFor(deps: CoreDeps, platform: Platform, mode: 'live' | 'sandbox'): AdsPublisher | null {
   return mode === 'sandbox' ? deps.external.ads[platform].sandbox : (deps.external.ads[platform].live ?? null);
 }
 
-function adsContext(acc: NonNullable<Awaited<ReturnType<typeof accountFor>>>, deps: CoreDeps): AdsConnectionContext {
+export function adsContext(acc: { conn: typeof integrationConnections.$inferSelect; res: typeof integrationResources.$inferSelect; pageExternalId: string | null }, deps: CoreDeps): AdsConnectionContext {
   let accessToken: string | null = null;
   if (acc.conn.credentialsEncrypted) {
     try {

@@ -46,6 +46,7 @@ import {
   integrationLog,
   onboardingState,
   publishingOverview,
+  campaignChangeOverview,
   creativeStudio,
   creativeVersionsOf,
   listWebForms,
@@ -75,6 +76,7 @@ const READ_PERMISSIONS: Record<string, Permission> = {
   '/api/campaigns/options': 'campaign:read',
   '/api/campaigns/:id': 'campaign:read',
   '/api/campaigns/:id/publishing': 'campaign:read',
+  '/api/campaigns/:id/changes': 'campaign:read',
   '/api/campaigns/:id/optimization': 'campaign:read',
   '/api/campaigns/:id/creatives': 'campaign:read',
   '/api/creatives/:id/versions': 'campaign:read',
@@ -293,6 +295,10 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
     return scoped(deps, req, (tx) => campaignOptimization(tx, id));
   });
 
+  app.get<{ Params: { id: string } }>('/api/campaigns/:id/changes', async (req) => {
+    const id = z.string().uuid().parse(req.params.id);
+    return scoped(deps, req, (tx) => campaignChangeOverview(tx, id));
+  });
   app.get<{ Params: { id: string } }>('/api/campaigns/:id/publishing', async (req) => {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
     return scoped(deps, req, (tx) => publishingOverview(deps, tx, id));

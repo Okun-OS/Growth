@@ -185,3 +185,43 @@ export const experiments = pgTable(
   },
   (t) => [index('experiments_campaign_idx').on(t.campaignId)],
 );
+
+export interface CampaignChangeValues {
+  amountCents: number;
+  split: Partial<Record<Platform, number>>;
+  endDate: string | null;
+  hardSpendLimitCents: number | null;
+}
+
+export interface CampaignChangeResult {
+  status: 'pending' | 'applied' | 'failed';
+  /** live/sandbox: über den Plattform-Adapter; internal: Plattform noch nicht veröffentlicht */
+  mode: 'live' | 'sandbox' | 'internal';
+  error?: string | null;
+  at?: string | null;
+}
+
+/**
+ * Freigegebene Änderungen an gestarteten Kampagnen (C15, C16): Budget, Verteilung, Enddatum, Ausgabenobergrenze.
+ * Der Vorschlag selbst ist eine Freigabeanfrage (approvals, kind „budget_change“); diese Tabelle hält die Übertragung
+ * je Plattform fest, damit Teilfehler sichtbar bleiben und gezielt wiederholt werden können.
+ */
+export const campaignChanges = pgTable(
+  'campaign_changes',
+  {
+    id: pk(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
+    campaignId: uuid('campaign_id').notNull().references(() => campaigns.id),
+    approvalId: uuid('approval_id').notNull(),
+    status: text('status').$type<'queued' | 'applying' | 'applied' | 'partially_applied' | 'failed'>().notNull().default('queued'),
+    budgetType: text('budget_type').$type<'daily' | 'total'>().notNull(),
+    before: jsonb('before').$type<CampaignChangeValues>().notNull(),
+    after: jsonb('after').$type<CampaignChangeValues>().notNull(),
+    results: jsonb('results').$type<Partial<Record<Platform, CampaignChangeResult>>>().notNull().default({}),
+    requestedBy: uuid('requested_by'),
+    approvedBy: uuid('approved_by'),
+    createdAt: createdAt(),
+    finishedAt: ts('finished_at'),
+  },
+  (t) => [uniqueIndex('campaign_changes_approval_uq').on(t.approvalId), index('campaign_changes_campaign_idx').on(t.tenantId, t.campaignId, t.createdAt)],
+);

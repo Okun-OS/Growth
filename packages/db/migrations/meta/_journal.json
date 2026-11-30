@@ -85,6 +85,13 @@
       "when": 1796013400923,
       "tag": "0011_tenant_closure",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796014441190,
+      "tag": "0012_campaign_changes",
+      "breakpoints": true
     }
   ]
 }

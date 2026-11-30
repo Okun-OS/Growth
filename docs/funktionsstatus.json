@@ -101,10 +101,10 @@
     },
     "C08": {
       "module": "Plattform hinzufügen",
-      "status": "teilweise",
-      "impl": "CampaignWorkspacePage AddPlatformModal",
-      "tests": "—",
-      "note": "Für Entwürfe; bei gestarteten Kampagnen nur Hinweis (Änderungsvorschlag folgt)"
+      "status": "umgesetzt",
+      "impl": "CampaignWorkspacePage AddPlatformModal; Entwürfe über den Assistenten, gestartete Kampagnen über campaign.addPlatform (eigener Plattformentwurf mit eigenem Budget, Live-Schaltung nur über Startprüfung und Freigabe der Veröffentlichung)",
+      "tests": "packages/core/test/campaign-changes.test.ts",
+      "note": ""
     },
     "C09-C13": {
       "module": "Workspace-Tabs",
@@ -123,9 +123,9 @@
     "C15-C16": {
       "module": "Einstellungen/Bearbeiten",
       "status": "teilweise",
-      "impl": "workspace/SettingsTab.tsx",
-      "tests": "—",
-      "note": "Interne Felder; Budgetänderung gestarteter Kampagnen als Änderungsvorschlag offen"
+      "impl": "workspace/SettingsTab.tsx, workspace/CampaignChangePanel.tsx, modules/campaign-changes.ts: interne Felder direkt; Budget, Verteilung je Plattform, Enddatum und Ausgabenobergrenze gestarteter Kampagnen als Änderungsvorschlag (alt/neu, Werbekosten getrennt vom Tarif, Risiken), Freigabe nur durch Menschen mit campaign:publish, Übertragung je Plattform über den Adapter (updateBudget/updateSchedule), Übernahme erst nach Bestätigung, Teilfehler sichtbar mit Wiederholung, Konflikt bei zwischenzeitlicher Änderung; Growth AI darf vorschlagen",
+      "tests": "packages/core/test/campaign-changes.test.ts",
+      "note": "Zielgruppe, Angebot und Conversion-Weg gestarteter Kampagnen: Übertragung an die Plattformen (Targeting) folgt mit den Live-Adaptern – bis dahin über neue Anzeigen bzw. eine neue Kampagne"
     },
     "C17-C26": {
       "module": "Performance-Bereich",
@@ -1728,7 +1728,7 @@
       "status": "teilweise",
       "impl": "Autopilot: nur bestätigte Regeln, erlaubte Aktionen (Anzeige pausieren/fortsetzen), Tageslimit, Abkühlzeit, frische Daten; ad.setDelivery",
       "tests": "packages/core/test/optimization.test.ts",
-      "note": "Budgetverschiebung folgt (Plattform-Budgetsteuerung)"
+      "note": "Budgetverschiebung durch den Autopilot folgt; die Plattform-Budgetsteuerung (updateBudget) steht über Änderungsvorschläge bereit"
     },
     "A04": {
       "module": "Kontrolle und Lernschleife",

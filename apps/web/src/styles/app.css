@@ -6359,3 +6359,13 @@ tr.is-changed td {
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
   white-space: pre-wrap;
 }
+
+/* Änderungsvorschläge laufender Kampagnen (C15, C16) */
+.change-diff th[scope='row'] {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.change-diff td:nth-child(3) {
+  width: 24px;
+  color: var(--text-muted);
+}

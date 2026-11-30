@@ -183,7 +183,7 @@ async function applyPatch(ctx: ActionContext, c: CampaignRow, patch: CampaignDra
     if (blocked.length) {
       throw new AppError(
         'approval_required',
-        'Änderungen an Budget, Plattformen, Zielgruppe, Angebot oder Conversion-Weg einer gestarteten Kampagne werden nicht direkt übernommen. Sie werden als Änderungsvorschlag vorbereitet und erst nach Freigabe an die Plattformen übertragen.',
+        'Änderungen an Budget, Plattformen, Zielgruppe, Angebot oder Conversion-Weg einer gestarteten Kampagne werden nicht direkt übernommen. Budget, Verteilung, Enddatum und Ausgabenobergrenze änderst du über einen Änderungsvorschlag (Einstellungen der Kampagne), neue Plattformen als eigenen Entwurf mit anschließender Freigabe. Zielgruppe, Angebot und Conversion-Weg einer laufenden Kampagne ändern sich über neue Anzeigen bzw. eine neue Kampagne.',
         { fields: blocked },
       );
     }
