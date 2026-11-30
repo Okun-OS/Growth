@@ -3,14 +3,20 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "@okun/shared": "workspace:*",
+    "htmlparser2": "12.0.0",
     "openai": "^7.65.0",
     "resend": "^6.41.0",
     "stripe": "^23.2.0",
+    "unpdf": "1.9.1",
     "zod": "^4.1.0"
   }
 }

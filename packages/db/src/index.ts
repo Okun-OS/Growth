@@ -7,11 +7,19 @@
  */
 import pg from 'pg';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { sql } from 'drizzle-orm';
+import { getTableName, sql, type Column, type SQL } from 'drizzle-orm';
 import * as schema from './schema/index.js';
 
 export { schema };
 export * from './schema/index.js';
+
+/**
+ * Spalte immer mit Tabellennamen ausgeben. Drizzle lässt den Tabellennamen bei Abfragen ohne Join weg; in
+ * korrelierten Unterabfragen würde ein unqualifiziertes "id" sonst auf die innere Tabelle zeigen.
+ */
+export function qcol(column: Column): SQL {
+  return sql.raw(`"${getTableName(column.table)}"."${column.name}"`);
+}
 
 export type Db = NodePgDatabase<typeof schema>;
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];

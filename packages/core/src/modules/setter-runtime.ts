@@ -59,6 +59,7 @@ import { registerJobHandlers } from '../worker/handlers.js';
 import { applyContactStop } from './leads.js';
 import { notify } from './notifications.js';
 import { searchKnowledge } from './knowledge.js';
+import { activeProfile } from './ai-profiles.js';
 import { appointmentPayload, emitWebhookEvent } from './api-access.js';
 import { composeReply, handoverText, planReply, slotListText, toSlotOffers, type ReplyContext, type SlotOffer } from './setter-ai.js';
 
@@ -857,6 +858,7 @@ async function loadReplySnapshot(deps: CoreDeps, tx: Tx, tenantId: string, conve
   const ctx: ReplyContext = {
     definition: def,
     companyName: await companyName(tx, tenantId),
+    profile: await activeProfile(tx, 'setter'),
     offer: offer ? { name: offer.name, description: offer.description, priceText: offer.priceText, benefits: offer.benefits, sellingPoints: offer.sellingPoints, conditions: offer.conditions } : null,
     campaignName: campaign?.name ?? null,
     lead: { firstName: contact?.firstName || null, company: contact?.company || null, answers, qualificationStatus: lead?.qualificationStatus ?? 'unknown', score: lead?.score ?? null },

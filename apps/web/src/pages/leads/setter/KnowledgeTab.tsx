@@ -4,9 +4,10 @@
  * Nur bestätigtes, gültiges Wissen fließt in Antworten ein.
  */
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Plus, Trash2 } from 'lucide-react';
-import { formatDateTimeDe } from '@okun/shared';
+import { formatDateTimeDe, KNOWLEDGE_SYSTEM_CATEGORIES } from '@okun/shared';
 import { apiGet } from '../../../app/api';
 import { useActionMutation } from '../../../app/hooks';
 import { useSession } from '../../../app/session';
@@ -14,12 +15,7 @@ import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, Notic
 import { ConfigPicker, SetterDraft, type DraftApi } from './SetterDraft';
 import type { KnowledgeEntry, SetterOverview } from './types';
 
-const CATEGORIES = [
-  ['offer', 'Angebot & Leistungen'],
-  ['company', 'Unternehmensinfos'],
-  ['faq', 'FAQs & Einwände'],
-  ['sales', 'Vertriebsprozess'],
-] as const;
+const CATEGORIES = KNOWLEDGE_SYSTEM_CATEGORIES.map((c) => [c.key, c.label] as const);
 
 const STATUS: Record<KnowledgeEntry['status'], [string, 'success' | 'neutral' | 'warning' | 'error']> = {
   draft: ['Entwurf', 'neutral'],
@@ -47,7 +43,7 @@ function KnowledgeBase() {
   const [form, setForm] = useState({
     title: '',
     body: '',
-    category: 'faq' as (typeof CATEGORIES)[number][0],
+    category: 'faq_objections' as (typeof CATEGORIES)[number][0],
     sourceUrl: '',
     validUntil: '',
   });
@@ -57,7 +53,12 @@ function KnowledgeBase() {
     <Card>
       <CardHeader
         title="Wissensbasis"
-        subtitle="Antworten des Setters stützen sich nur auf bestätigte, gültige Einträge. Von Growth AI angelegte Einträge sind Entwürfe."
+        subtitle={
+          <>
+            Antworten des Setters stützen sich nur auf bestätigte, gültige Einträge ohne offenen Widerspruch. Von Growth AI angelegte Einträge sind Entwürfe. Importe, Quellen und Versionen verwaltest du in der{' '}
+            <Link to="/settings/company/knowledge">zentralen Wissensbasis</Link>.
+          </>
+        }
         actions={
           <span className="row" style={{ gap: 6 }}>
             <Select aria-label="Bereich filtern" value={filter} onChange={(e) => setFilter(e.target.value)}>

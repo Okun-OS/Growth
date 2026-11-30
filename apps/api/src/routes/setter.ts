@@ -10,7 +10,6 @@ import {
   AppError,
   conversationDetail,
   conversationFilter,
-  listKnowledge,
   listSetterConversations,
   listSetterVersions,
   listSimulationRuns,
@@ -102,11 +101,6 @@ export async function registerSetterRoutes(app: FastifyInstance, deps: CoreDeps)
   });
 
   app.get('/api/setter/team', async (req) => scoped(deps, req, 'setter:read', (tx) => teamMembers(tx)));
-
-  app.get('/api/knowledge', async (req) => {
-    const q = z.object({ campaignId: z.uuid().optional() }).parse(req.query);
-    return scoped(deps, req, 'profile:read', (tx) => listKnowledge(tx, { campaignId: q.campaignId ?? null }));
-  });
 
   // ------------------------------------------------------------ WhatsApp-Webhook (WA38)
   app.get('/api/webhooks/whatsapp', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { billingLeadAdjustments, billingLeadRecords, featureFlags, jobs, leadDisputes, withTenant } from '@okun/db';
+import { billingLeadAdjustments, billingLeadRecords, featureFlags, jobs, leadDisputes, tenants as tenantsTable, withTenant } from '@okun/db';
 import { SandboxPayments } from '@okun/integrations';
 import {
   adminDecideDispute,
   adminDisputes,
   adminOverview,
+  adminTenants,
   adminTenantDetail,
   buildJobHandlers,
   createStaffUser,
@@ -57,6 +58,10 @@ describe('Superadmin: Anmeldung und Rollen (SA37)', () => {
     const ov = await adminOverview(deps, support);
     expect(ov.tenants.total).toBeGreaterThan(0);
     expect(ov.platform.database.ok).toBe(true);
+    // Kennzahlen je Kunde (korrelierte Unterabfragen mit qualifizierten Spalten)
+    const [tenantRow] = await withTenant(deps.db.app, { tenantId: c.tenantId }, (tx) => tx.select({ name: tenantsTable.name }).from(tenantsTable));
+    const list = await adminTenants(deps, support, { q: tenantRow!.name, page: 1 });
+    expect(list.rows.find((r) => r.id === c.tenantId)).toMatchObject({ members: 1, campaigns: 0 });
     // Support darf weder Kunden sperren noch Reklamationen entscheiden
     await expect(setTenantStatus(deps, support, { tenantId: c.tenantId, status: 'suspended', reason: 'Test der Rollen' })).rejects.toMatchObject({ code: 'forbidden' });
     await expect(adminDisputes(deps, support, 'open')).rejects.toMatchObject({ code: 'forbidden' });

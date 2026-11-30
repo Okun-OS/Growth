@@ -6,7 +6,7 @@
  *  - Erfolg wird nur gemeldet, wenn die Aktion bestätigt gespeichert wurde.
  *  - Historie ist append-only; der Datenkontext je Turn wird als Systemnachricht mitgespeichert.
  */
-import { and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   aiConversations,
   aiMessages,
@@ -15,7 +15,11 @@ import {
   offers,
   tenants,
   withTenant,
-  type AiActionRef, setterConfigs, waTemplates } from '@okun/db';
+  type AiActionRef,
+  aiProfiles,
+  setterConfigs,
+  waTemplates,
+} from '@okun/db';
 import type { AiChatMessage, AiToolCall } from '@okun/integrations';
 import { CAMPAIGN_GOAL_LABEL, CAMPAIGN_STATUS_LABEL, type TenantRole } from '@okun/shared';
 import type { CoreDeps } from '../deps.js';
@@ -24,6 +28,9 @@ import { AppError, isAppError, notFound } from '../errors.js';
 import { aiChatTurn } from '../ai/gateway.js';
 import { computeKpis, resolveTenantPeriod } from './kpis.js';
 import { getCampaignDetail } from './campaigns.js';
+import { roleSystemPrompt } from './ai-profiles.js';
+import { profileStatus } from './company.js';
+import { knowledgeCategoriesOverview, listConflicts } from './knowledge.js';
 
 export type ContextType = (typeof aiConversations.$inferSelect)['contextType'];
 
@@ -50,6 +57,8 @@ const FOCUS_NOTE: Record<string, string> = {
   analysis: 'Fokus dieses Gesprächs: transparente KI-Analyse (D19): betrachteter Zeitraum, Kampagnen, Datengrundlage, Annahmen und Unsicherheit. Fehlen Daten, den Grund nennen statt Vorschläge zu erfinden.',
   setter:
     'Fokus dieses Gesprächs: KI-WhatsApp-Setter einrichten und verbessern (WA06, WA36, WA37). Frage gezielt nach Identität, Ansprache, Qualifizierungsfragen, Einwänden, Follow-ups und Buchungsregeln und speichere Ergebnisse als Entwurf (setter.saveDraft mit vollständiger Definition aus KONTEXT_JSON.setter.draft, Vorlagen über setter.createTemplate, Wissen über knowledge.createEntry). Biete danach eine Simulation an (setter.simulationStart) und erläutere das Ergebnis. Freigabe einer Version, Aktivierung, Einreichen von Vorlagen und Versand von Nachrichten erledigt ausschließlich der Nutzer.',
+  profile:
+    'Fokus dieses Gesprächs: Unternehmensprofil und Wissensbasis vervollständigen (U09). Erstelle während des Gesprächs echte Entwürfe: Stammdaten und Beschreibung über company.updateProfile, Angebote über offer.create bzw. offer.update (Preise nur, wenn der Nutzer sie nennt), Zielgruppen über persona.create, Wissen über knowledge.createEntry, Tonalität und Regeln je KI-Rolle über aiProfile.saveDraft. Nennt der Nutzer eine Website, biete knowledge.importWebsite an. Frage nur bei Lücken (KONTEXT_JSON.profil.fehlend) und Widersprüchen (KONTEXT_JSON.profil.widersprueche) nach. Bestätigen, Freigeben und Aktivieren erledigt ausschließlich der Nutzer.'
 };
 
 export async function createConversation(deps: CoreDeps, scope: AssistantScope, input: { contextType: ContextType; contextId?: string | null; title?: string }) {
@@ -113,6 +122,22 @@ async function buildContext(deps: CoreDeps, scope: AssistantScope, conv: typeof 
         openIssues: d.evaluation.issues.map((i) => i.message),
       };
     }
+    let profil: Record<string, unknown> | null = null;
+    if (conv.contextType === 'profile' || focus === 'profile') {
+      const st = await profileStatus(tx, scope.tenantId);
+      const cats = await knowledgeCategoriesOverview(tx);
+      const conflicts = await listConflicts(tx, 'open');
+      const profiles = await tx.select({ role: aiProfiles.role, name: aiProfiles.name, version: aiProfiles.version, hasDraft: sql<boolean>`${aiProfiles.draft} is not null` }).from(aiProfiles);
+      profil = {
+        fortschrittProzent: st.percent,
+        fehlend: st.missing.map((m) => m.label),
+        unbestaetigteFelder: profile ? ['legalName', 'industry', 'website', 'location', 'description'].filter((f) => String((profile as Record<string, unknown>)[f] ?? '').trim() && !profile.confirmedFields.includes(f)) : [],
+        wissenskategorien: cats.map((c) => ({ id: c.id, name: c.name, bestaetigt: c.confirmed, zuPruefen: c.review })),
+        widersprueche: conflicts.slice(0, 10).map((c) => ({ thema: c.subject, detail: c.detail })),
+        kiProfile: profiles,
+        website: profile?.website || null,
+      };
+    }
     let setter: Record<string, unknown> | null = null;
     if (conv.contextType === 'setter' || focus === 'setter') {
       const cfgs = await tx.select().from(setterConfigs);
@@ -124,6 +149,7 @@ async function buildContext(deps: CoreDeps, scope: AssistantScope, conv: typeof 
     }
     const ctx = {
       setter,
+      profil,
       unternehmen: { name: tenant?.name, branche: profile?.industry || null, beschreibung: profile?.description?.slice(0, 600) || null, bestaetigteUsps: profile?.usps.filter((u) => u.confirmed).map((u) => u.title) ?? [] },
       angebote: offerRows,
       kampagnen: campaignRows.map((c) => ({ ...c, status: CAMPAIGN_STATUS_LABEL[c.status] })),
@@ -133,7 +159,8 @@ async function buildContext(deps: CoreDeps, scope: AssistantScope, conv: typeof 
       heute: new Date().toISOString().slice(0, 10),
       zeitzone: tenant?.timezone,
     };
-    const focusNote = focus && FOCUS_NOTE[focus] ? `${FOCUS_NOTE[focus]}\n` : '';
+    const focusKey = focus ?? (conv.contextType === 'setter' || conv.contextType === 'profile' ? conv.contextType : undefined);
+    const focusNote = focusKey && FOCUS_NOTE[focusKey] ? `${FOCUS_NOTE[focusKey]}\n` : '';
     return `${focusNote}Aktueller Datenkontext aus OKUN Growth (automatisch, nur Daten dieses Unternehmens):\nKONTEXT_JSON: ${JSON.stringify(ctx)}`;
   });
 }
@@ -194,6 +221,8 @@ export async function sendMessage(
     if (conv.title === 'Neues Gespräch') await tx.update(aiConversations).set({ title: text.slice(0, 80) }).where(eq(aiConversations.id, conversationId));
   });
 
+  // Kontextpriorität (U33): Systemregeln → freigegebenes Profil „Growth AI (Strategie)“ → Gesprächskontext
+  const systemPrompt = await withTenant(deps.db.app, scope, (tx) => roleSystemPrompt(tx, 'strategy', SYSTEM_PROMPT));
   const tools = deps.registry.toolsFor(scope.role).map((t) => ({ name: t.toolName, description: `${t.description}${t.effect === 'cost' ? ' (verursacht KI-Kosten im Rahmen des Kostenlimits)' : ''}`, inputSchema: t.inputSchema }));
   let isSandbox = false;
   let activeContextId = conv.contextId;
@@ -204,7 +233,7 @@ export async function sendMessage(
     let turn;
     try {
       turn = await aiChatTurn(deps, { tenantId: scope.tenantId, conversationId, campaignId: activeContextType === 'campaign' || activeContextType === 'campaign_creation' ? activeContextId : null, actionName: 'assistant.chat' }, 'chat', {
-        system: SYSTEM_PROMPT,
+        system: systemPrompt,
         messages: toHistory(history),
         tools,
         maxTokens: 8000,

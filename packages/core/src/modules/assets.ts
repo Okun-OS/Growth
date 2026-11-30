@@ -6,7 +6,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { assets, companyProfiles, offers, transcriptions, withTenant } from '@okun/db';
-import { sniffMimeType, ExternalServiceError } from '@okun/integrations';
+import { detectDocumentType, KNOWLEDGE_DOC_MIME, sniffMimeType, ExternalServiceError } from '@okun/integrations';
 import type { CoreDeps } from '../deps.js';
 import { AppError, notFound } from '../errors.js';
 import { recordUsage, resolveRoute, reserveCost, settleReservation } from '../ai/gateway.js';
@@ -15,7 +15,7 @@ export type AssetPurpose = (typeof assets.$inferInsert)['purpose'];
 
 const ALLOWED: Record<string, { kinds: string[]; maxBytes: number }> = {
   image: { kinds: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], maxBytes: 20 * 1024 * 1024 },
-  document: { kinds: ['application/pdf', 'text/plain'], maxBytes: 25 * 1024 * 1024 },
+  document: { kinds: ['application/pdf', 'text/plain', KNOWLEDGE_DOC_MIME.docx, KNOWLEDGE_DOC_MIME.pptx], maxBytes: 25 * 1024 * 1024 },
   video: { kinds: ['video/mp4', 'video/webm'], maxBytes: 25 * 1024 * 1024 },
 };
 
@@ -26,6 +26,8 @@ const EXT: Record<string, string> = {
   'image/gif': 'gif',
   'application/pdf': 'pdf',
   'text/plain': 'txt',
+  [KNOWLEDGE_DOC_MIME.docx]: 'docx',
+  [KNOWLEDGE_DOC_MIME.pptx]: 'pptx',
   'video/mp4': 'mp4',
   'video/webm': 'webm',
   'image/svg+xml': 'svg',
@@ -49,9 +51,15 @@ export async function storeUpload(deps: CoreDeps, scope: { tenantId: string; use
   if (!input.buffer.length) throw new AppError('validation', 'Die Datei ist leer.');
   let mime = sniffMimeType(input.buffer);
   if (!mime && input.declaredMime === 'text/plain' && !input.buffer.subarray(0, 4096).includes(0)) mime = 'text/plain';
+  // Wissensdokumente (U11): Office-Dateien und Markdown anhand des Inhalts erkennen; Makros und Verschlüsselung ablehnen
+  if (input.purpose === 'knowledge' && (!mime || mime === 'application/zip' || mime === 'text/plain')) {
+    const d = detectDocumentType(input.buffer, input.filename);
+    if ('error' in d) throw new AppError('validation', d.error);
+    mime = d.mime;
+  }
   if (mime === 'image/svg+xml') throw new AppError('validation', 'SVG-Dateien sind aus Sicherheitsgründen nicht erlaubt. Bitte lade PNG, JPG oder WebP hoch.');
   const kind = mime ? kindOf(mime) : null;
-  if (!mime || !kind) throw new AppError('validation', 'Dateityp nicht unterstützt. Erlaubt: PNG, JPG, WebP, GIF, PDF, TXT, MP4, WebM.');
+  if (!mime || !kind) throw new AppError('validation', input.purpose === 'knowledge' ? 'Dateityp nicht unterstützt. Erlaubt: PDF, PPTX, DOCX, TXT, Markdown.' : 'Dateityp nicht unterstützt. Erlaubt: PNG, JPG, WebP, GIF, PDF, TXT, MP4, WebM.');
   if (input.buffer.length > ALLOWED[kind]!.maxBytes) throw new AppError('validation', `Die Datei ist zu groß (max. ${Math.round(ALLOWED[kind]!.maxBytes / 1024 / 1024)} MB).`);
   const sha256 = createHash('sha256').update(input.buffer).digest('hex');
   const now = new Date();

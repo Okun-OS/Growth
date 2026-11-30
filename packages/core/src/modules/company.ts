@@ -6,18 +6,22 @@ import { and, desc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import {
+  aiProfiles,
   brandProfiles,
   campaigns,
   companyProfiles,
   companyProfileVersions,
+  knowledgeEntries,
   offerVersions,
   offers,
   personas,
   type Claim,
   type Tx,
+  qcol,
 } from '@okun/db';
 import { defineAction } from '../actions/framework.js';
 import { notFound } from '../errors.js';
+import { detectKnowledgeConflicts } from './knowledge-conflicts.js';
 
 const claimInput = z.object({ id: z.string().max(64).optional(), title: z.string().trim().max(120), text: z.string().trim().max(600), confirmed: z.boolean().default(false) });
 
@@ -36,11 +40,15 @@ export async function profileStatus(tx: Tx, tenantId: string) {
   const [offerCount] = await tx.select({ n: sql<number>`count(*)::int` }).from(offers).where(and(eq(offers.tenantId, tenantId), ne(offers.status, 'archived')));
   const [personaCount] = await tx.select({ n: sql<number>`count(*)::int` }).from(personas).where(and(eq(personas.tenantId, tenantId), ne(personas.status, 'archived')));
   const [brand] = await tx.select().from(brandProfiles).where(eq(brandProfiles.tenantId, tenantId));
+  const [knowledgeCount] = await tx.select({ n: sql<number>`count(*)::int` }).from(knowledgeEntries).where(eq(knowledgeEntries.status, 'confirmed'));
+  const profileRows = await tx.select({ status: aiProfiles.status }).from(aiProfiles);
   const checks = [
     { key: 'company', label: 'Unternehmensdaten', done: PROFILE_REQUIRED.every((f) => String(p[f] ?? '').trim().length > 0), required: true },
     { key: 'offers', label: 'Angebote & Leistungen', done: (offerCount?.n ?? 0) > 0, required: true },
     { key: 'personas', label: 'Zielgruppen & Personas', done: (personaCount?.n ?? 0) > 0, required: false },
     { key: 'brand', label: 'Marke & Branding', done: Boolean(brand && (brand.colors.length > 0 || brand.logoAssetIds.length > 0)), required: false },
+    { key: 'knowledge', label: 'Wissensbasis (Dokumente & Inhalte)', done: (knowledgeCount?.n ?? 0) > 0, required: false },
+    { key: 'ai_profiles', label: 'KI-Profile & Tonalität', done: profileRows.length >= 3 && profileRows.every((r) => r.status === 'active'), required: false },
   ];
   const required = checks.filter((c) => c.required);
   const percent = Math.round((required.filter((c) => c.done).length / required.length) * 100);
@@ -139,6 +147,7 @@ export const createOffer = defineAction({
       .insert(offers)
       .values({ tenantId: ctx.tenantId, ...data, status: activate && ctx.actor.type !== 'ai' ? 'active' : 'draft', source: ctx.actor.type === 'ai' ? 'ai' : 'manual', createdBy: ctx.actor.userId })
       .returning();
+    await detectKnowledgeConflicts(ctx.tx, ctx.tenantId);
     return { data: offer!, summary: `Angebot „${offer!.name}“ ${offer!.status === 'active' ? 'angelegt und aktiviert' : 'als Entwurf angelegt'}`, object: { type: 'offer', id: offer!.id, linkPath: `/settings/company/offers?offer=${offer!.id}` } };
   },
 });
@@ -162,6 +171,7 @@ export const updateOffer = defineAction({
       .set({ ...patch, ...(nextStatus ? { status: nextStatus } : {}), version: cur.version + 1, updatedAt: new Date(), ...(nextStatus === 'archived' ? { archivedAt: new Date() } : {}) })
       .where(eq(offers.id, offerId))
       .returning();
+    await detectKnowledgeConflicts(ctx.tx, ctx.tenantId);
     return { data: updated!, summary: `Angebot „${updated!.name}“ gespeichert (Version ${updated!.version})`, object: { type: 'offer', id: offerId, linkPath: `/settings/company/offers?offer=${offerId}` } };
   },
 });
@@ -170,7 +180,7 @@ export async function listOffers(tx: Tx, includeArchived = false) {
   const rows = await tx
     .select({
       offer: offers,
-      activeCampaigns: sql<number>`(select count(*)::int from campaigns c where c.offer_id = ${offers.id} and c.status in ('active','paused','draft'))`,
+      activeCampaigns: sql<number>`(select count(*)::int from campaigns c where c.offer_id = ${qcol(offers.id)} and c.status in ('active','paused','draft'))`,
     })
     .from(offers)
     .where(includeArchived ? undefined : ne(offers.status, 'archived'))

@@ -5,6 +5,7 @@
  */
 import {
   CloudflareDomains,
+  createClamavScanner,
   MetaGraphLeadRetrieval,
   SandboxAdsPublisher,
   SandboxAdsWorld,
@@ -21,6 +22,7 @@ import {
   type CalendarProvider,
   type CrmProvider,
   type DomainProvider,
+  type MalwareScanner,
   type MetaLeadRetrieval,
   type PaymentsProvider,
   type SandboxAdsScenario,
@@ -39,6 +41,8 @@ export interface ExternalAdapters {
   domains: DomainProvider;
   /** Szenario-Steuerung für Publishing-Testadapter (aus den Verbindungseinstellungen) */
   sandboxScenarios: Map<string, SandboxAdsScenario>;
+  /** Schadsoftware-Prüfung (ClamAV); null = nicht konfiguriert, Dateien gelten dann als „nicht geprüft“ */
+  scanner: MalwareScanner | null;
 }
 
 export function createExternalAdapters(config: AppConfig): ExternalAdapters {
@@ -73,5 +77,6 @@ export function createExternalAdapters(config: AppConfig): ExternalAdapters {
     crm: { live: {}, sandbox: new SandboxCrm() },
     domains: config.CLOUDFLARE_API_TOKEN && config.CLOUDFLARE_ZONE_ID ? new CloudflareDomains(config.CLOUDFLARE_API_TOKEN, config.CLOUDFLARE_ZONE_ID) : new SandboxDomains(),
     sandboxScenarios,
+    scanner: config.MALWARE_SCANNER === 'clamav' && config.CLAMAV_HOST ? createClamavScanner({ host: config.CLAMAV_HOST, port: config.CLAMAV_PORT }) : null,
   };
 }

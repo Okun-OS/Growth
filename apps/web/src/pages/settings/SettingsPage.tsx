@@ -18,7 +18,7 @@ const HelpPage = lazy(() => import('./HelpPage'));
 
 const SECTIONS = [
   { key: 'account', label: 'Mein Profil', el: AccountSettings },
-  { key: 'company', label: 'Unternehmensprofil', el: CompanySettings },
+  { key: 'company', label: 'Unternehmensprofil & Wissen', el: CompanySettings },
   { key: 'brand', label: 'Markenidentität', el: BrandSettings },
   { key: 'integrations', label: 'Integrationen', el: IntegrationsSettings },
   { key: 'api', label: 'API & Webhooks', el: ApiSettings },
@@ -32,6 +32,9 @@ export default function SettingsPage() {
   const { section } = useParams();
   const current = SECTIONS.find((s) => s.key === section);
   if (!current) return <Navigate to="/settings/account" replace />;
+  // Unternehmensprofil und Marke liegen im gemeinsamen Bereich „Unternehmensprofil & Wissensbasis“ (U01–U04)
+  if (current.key === 'company') return <Navigate to="/settings/company" replace />;
+  if (current.key === 'brand') return <Navigate to="/settings/company/brand" replace />;
   const El = current.el;
   return (
     <div className="page">
@@ -48,7 +51,7 @@ export default function SettingsPage() {
       </div>
       <nav className="subnav" aria-label="Einstellungsbereiche">
         {SECTIONS.map((s) => (
-          <Link key={s.key} to={`/settings/${s.key}`} className="subnav__item" aria-current={s.key === current.key ? 'page' : undefined}>
+          <Link key={s.key} to={s.key === 'company' ? '/settings/company' : s.key === 'brand' ? '/settings/company/brand' : `/settings/${s.key}`} className="subnav__item" aria-current={s.key === current.key ? 'page' : undefined}>
             {s.label}
           </Link>
         ))}

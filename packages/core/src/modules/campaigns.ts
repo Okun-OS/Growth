@@ -40,6 +40,7 @@ import {
 import { defineAction, type ActionContext } from '../actions/framework.js';
 import { AppError, conflict, notFound, precondition } from '../errors.js';
 import { aiJson } from '../ai/gateway.js';
+import { roleSystemPrompt } from './ai-profiles.js';
 
 // ---------------------------------------------------------------- Bewertung des Entwurfs (E18, E23)
 
@@ -521,7 +522,7 @@ export const generateStrategy = defineAction({
     const result = await aiJson<z.infer<typeof strategySchema>>(ctx.deps, { tenantId: ctx.tenantId, campaignId: c.id, actionName: 'campaign.generateStrategy' }, 'strategy', {
       schemaName: 'campaign_strategy',
       schema: z.toJSONSchema(strategySchema, { target: 'draft-7' }) as Record<string, unknown>,
-      system: STRATEGY_SYSTEM,
+      system: await roleSystemPrompt(ctx.tx, 'strategy', STRATEGY_SYSTEM),
       instructions: `Erstelle eine konkret nutzbare Kampagnenstrategie.${input.guidance ? ` Zusätzliche Vorgabe des Nutzers: ${input.guidance}` : ''}`,
       input: {
         goal: c.goalType ? CAMPAIGN_GOAL_LABEL[c.goalType] : null,

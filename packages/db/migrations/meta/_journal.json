@@ -36,6 +36,13 @@
       "when": 1796001688877,
       "tag": "0004_webhook_delivery_payload",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796003174330,
+      "tag": "0005_knowledge_profiles",
+      "breakpoints": true
     }
   ]
 }

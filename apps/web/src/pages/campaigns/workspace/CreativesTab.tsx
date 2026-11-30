@@ -439,7 +439,7 @@ function BrandView({ s }: { s: StudioData }) {
     <Card>
       <div className="card__header">
         <h2 className="card__title">Markenprofil im Studio</h2>
-        <Link className="btn btn--sm" to="/settings/brand">
+        <Link className="btn btn--sm" to="/settings/company/brand">
           Markenprofil bearbeiten
         </Link>
       </div>

@@ -29,8 +29,8 @@ import { confirmLeaveIfDirty } from '../../app/unsaved';
 
 const ITEMS = [
   { to: '/settings/account', label: 'Mein Profil', icon: UserRound },
-  { to: '/settings/company', label: 'Unternehmensprofil', icon: Building2 },
-  { to: '/settings/brand', label: 'Markenidentität', icon: Palette },
+  { to: '/settings/company', label: 'Unternehmensprofil & Wissen', icon: Building2 },
+  { to: '/settings/company/brand', label: 'Markenidentität', icon: Palette },
   { to: '/settings/integrations', label: 'Integrationen', icon: PlugZap },
   { to: '/settings/team', label: 'Team & Berechtigungen', icon: UsersRound },
   { to: '/settings/billing', label: 'Abrechnung & Preismodell', icon: CreditCard },

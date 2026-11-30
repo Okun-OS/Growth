@@ -14,6 +14,7 @@ import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { apiKeys, appointments, campaigns, contacts, leads, webhookDeliveries, webhookEndpoints, type Tx } from '@okun/db';
 import type { Permission } from '@okun/shared';
+import { checkTargetUrl, isPrivateAddress, safeRequest } from '@okun/integrations';
 import { defineAction } from '../actions/framework.js';
 import type { CoreDeps } from '../deps.js';
 import { hmacHex, randomToken } from '../crypto.js';
@@ -136,25 +137,14 @@ export type WebhookEvent = keyof typeof WEBHOOK_EVENTS;
 const EVENT_KEYS = Object.keys(WEBHOOK_EVENTS) as [WebhookEvent, ...WebhookEvent[]];
 
 /** Private, Loopback-, Link-Local-, CGNAT- und Multicast-Adressen sind als Ziel gesperrt. */
-export function isPrivateAddress(ip: string): boolean {
-  if (isIP(ip) === 4) {
-    const [a, b] = ip.split('.').map(Number) as [number, number];
-    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-  }
-  const v = ip.toLowerCase();
-  if (v.startsWith('::ffff:')) return isPrivateAddress(v.slice(7));
-  return v === '::1' || v === '::' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80') || v.startsWith('ff');
-}
-
+/** Frühe Prüfung beim Anlegen (verständliche Meldung); beim Versand prüft safeRequest jede Verbindung erneut. */
 export async function assertWebhookTarget(url: string, allowPrivate: boolean): Promise<URL> {
   let u: URL;
   try {
-    u = new URL(url);
-  } catch {
-    throw new AppError('validation', 'Die Webhook-Adresse ist ungültig.');
+    u = checkTargetUrl(url, { allowPrivate, requireHttps: true });
+  } catch (err) {
+    throw new AppError('validation', err instanceof Error ? err.message.replace('Die Adresse', 'Die Webhook-Adresse') : 'Die Webhook-Adresse ist ungültig.');
   }
-  if (u.username || u.password) throw new AppError('validation', 'Zugangsdaten in der Adresse sind nicht erlaubt.');
-  if (u.protocol !== 'https:' && !(allowPrivate && u.protocol === 'http:')) throw new AppError('validation', 'Webhooks werden nur an HTTPS-Adressen gesendet.');
   if (!allowPrivate) {
     const host = u.hostname.replace(/^\[|\]$/g, '');
     const addrs = isIP(host) ? [{ address: host }] : await lookup(host, { all: true }).catch(() => []);
@@ -173,7 +163,7 @@ export const createWebhook = defineAction({
   effect: 'internal',
   aiExposed: false,
   async handler(ctx, input) {
-    await assertWebhookTarget(input.url, ctx.deps.config.webhookPrivateTargets);
+    await assertWebhookTarget(input.url, ctx.deps.config.outboundPrivateTargets);
     const secret = `whsec_${randomToken(24).replace(/[^A-Za-z0-9]/g, '')}`;
     const [row] = await ctx.tx
       .insert(webhookEndpoints)
@@ -288,12 +278,15 @@ async function deliver(deps: CoreDeps, tenantId: string, deliveryId: string, att
   let code: number | null = null;
   let error: string | null = null;
   try {
-    await assertWebhookTarget(e.url, deps.config.webhookPrivateTargets);
     const secret = deps.crypto.decrypt(e.secretEncrypted);
-    const res = await fetch(e.url, {
+    const res = await safeRequest(e.url, {
       method: 'POST',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(10_000),
+      allowPrivate: deps.config.outboundPrivateTargets,
+      requireHttps: true,
+      maxRedirects: 0,
+      timeoutMs: 10_000,
+      maxBytes: 64 * 1024,
+      truncate: true,
       headers: {
         'content-type': 'application/json',
         'user-agent': 'OKUN-Growth-Webhooks/1.0',

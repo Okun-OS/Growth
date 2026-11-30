@@ -31,6 +31,7 @@ import { AppError, conflict, notFound, precondition } from '../errors.js';
 import type { CoreDeps } from '../deps.js';
 import { aiJson } from '../ai/gateway.js';
 import { previewToken } from './forms.js';
+import { roleSystemPrompt } from './ai-profiles.js';
 
 // ---------------------------------------------------------------- Schema (nur validierte Komponenten, L40)
 
@@ -390,8 +391,11 @@ export const generatePage = defineAction({
     const res = await aiJson<z.infer<typeof aiPageSchema>>(ctx.deps, { tenantId: ctx.tenantId, campaignId: p.campaignId, actionName: 'page.generate' }, 'copy', {
       schemaName: 'landing_page',
       schema: z.toJSONSchema(aiPageSchema, { target: 'draft-7' }) as Record<string, unknown>,
-      system:
-        'Du schreibst Landingpage-Texte für kleine und mittlere Unternehmen (Deutsch, Du-Ansprache, klar und konkret). Erfinde keine Kundenstimmen, Kundenzahlen, Auszeichnungen, Prozentwerte oder Garantien. Wenn Belege fehlen, formuliere neutral und nenne in openPoints, was der Nutzer ergänzen oder prüfen muss. Kurze Überschriften, konkreter Nutzen, ein klarer Call-to-Action.',
+      system: await roleSystemPrompt(
+        ctx.tx,
+        'creative',
+        'Du schreibst Landingpage-Texte für kleine und mittlere Unternehmen (Deutsch, Du-Ansprache, klar und konkret). Erfinde keine Kundenstimmen, Kundenzahlen, Auszeichnungen, Prozentwerte oder Garantien. Wenn Belege fehlen, formuliere neutral und nenne in openPoints, was der Nutzer ergänzen oder prüfen muss. Kurze Überschriften, konkreter Nutzen, ein klarer Call-to-Action.'
+      ),
       instructions: `Erstelle den Seitenentwurf (Seitentyp: ${p.pageType}).${input.guidance ? ` Vorgaben des Nutzers: ${input.guidance}` : ''}`,
       input: {
         campaign: c ? { name: c.name, goal: c.goalType, audience: c.audience } : null,

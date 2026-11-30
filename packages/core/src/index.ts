@@ -48,3 +48,6 @@ export * from './modules/optimization-rules.js';
 export * from './modules/optimization.js';
 export * from './modules/lead-center.js';
 export * from './modules/api-access.js';
+export * from './modules/knowledge-conflicts.js';
+export * from './modules/knowledge-import.js';
+export * from './modules/ai-profiles.js';

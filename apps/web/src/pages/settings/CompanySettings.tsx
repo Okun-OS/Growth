@@ -17,7 +17,7 @@ interface Claim {
   text: string;
   confirmed: boolean;
 }
-interface CompanyData {
+export interface CompanyData {
   tenant: { name: string; timezone: string };
   profile: {
     legalName: string;
@@ -99,12 +99,12 @@ export default function CompanySettings() {
   );
 }
 
-function ProfileSection() {
+export function ProfileSection() {
   const { role } = useSession();
   const canWrite = role !== 'viewer' && role !== 'sales';
   const q = useQuery({ queryKey: ['company'], queryFn: () => apiGet<CompanyData>('/api/company') });
   const [form, setForm] = useState<CompanyData['profile'] | null>(null);
-  const save = useActionMutation('company.updateProfile', { invalidate: [['company'], ['onboarding']] });
+  const save = useActionMutation('company.updateProfile', { invalidate: [['company'], ['onboarding'], ['company-overview']] });
   useEffect(() => {
     if (q.data) setForm(q.data.profile);
   }, [q.data]);
@@ -226,7 +226,7 @@ function ClaimsCard({ title, hint, claims, onChange, readOnly }: { title: string
 
 // ---------------------------------------------------------------- Angebote (U09–U14)
 
-function OffersSection() {
+export function OffersSection() {
   const [params, setParams] = useSearchParams();
   const q = useQuery({ queryKey: ['offers'], queryFn: () => apiGet<Offer[]>('/api/offers') });
   const [editing, setEditing] = useState<Partial<Offer> | null>(null);
@@ -237,7 +237,7 @@ function OffersSection() {
       if (o) setEditing(o);
     }
   }, [selected, q.data]);
-  const inv = { invalidate: [['offers'], ['onboarding'], ['company']] };
+  const inv = { invalidate: [['offers'], ['onboarding'], ['company'], ['company-overview'], ['knowledge-conflicts'], ['knowledge'], ['knowledge-health']] };
   const create = useActionMutation('offer.create', { ...inv, onSuccess: () => setEditing(null) });
   const update = useActionMutation('offer.update', {
     ...inv,
@@ -333,10 +333,10 @@ function OffersSection() {
 
 // ---------------------------------------------------------------- Zielgruppen (U15–U18)
 
-function PersonasSection() {
+export function PersonasSection() {
   const q = useQuery({ queryKey: ['personas'], queryFn: () => apiGet<Persona[]>('/api/personas') });
   const [editing, setEditing] = useState<Partial<Persona> | null>(null);
-  const inv = { invalidate: [['personas'], ['onboarding'], ['company']] };
+  const inv = { invalidate: [['personas'], ['onboarding'], ['company'], ['company-overview']] };
   const create = useActionMutation('persona.create', { ...inv, onSuccess: () => setEditing(null) });
   const update = useActionMutation('persona.update', { ...inv, onSuccess: () => setEditing(null) });
   const F: { key: keyof Persona; label: string; multiline?: boolean }[] = [

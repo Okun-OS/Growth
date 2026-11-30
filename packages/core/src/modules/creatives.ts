@@ -34,6 +34,7 @@ import { registerJobHandlers } from '../worker/handlers.js';
 import { aiJson, DEFAULT_MONTHLY_AI_LIMIT_MICROS, monthToDateUsageMicros, recordUsage, reserveCost, resolveRoute, settleReservation } from '../ai/gateway.js';
 import { storeGenerated } from './assets.js';
 import { notify } from './notifications.js';
+import { roleSystemPrompt } from './ai-profiles.js';
 
 export const CREATIVE_FORMATS: CreativeFormat[] = ['1:1', '4:5', '9:16', '16:9', '1.91:1'];
 export const APPROACHES = ['provocative', 'problem', 'comparison', 'product', 'result'] as const;
@@ -245,7 +246,7 @@ export async function runCreativeGeneration(deps: CoreDeps, tenantId: string, ge
     const res = await aiJson<z.infer<typeof conceptSchema>>(deps, { tenantId, campaignId: job.campaignId, actionName: 'creative.generate' }, 'copy', {
       schemaName: 'creative_concepts',
       schema: z.toJSONSchema(conceptSchema, { target: 'draft-7' }) as Record<string, unknown>,
-      system: CONCEPT_SYSTEM,
+      system: await withTenant(deps.db.app, scope, (tx) => roleSystemPrompt(tx, 'creative', CONCEPT_SYSTEM)),
       instructions: `Entwickle ${brief.variants} unterschiedliche Werbekonzepte (Ansätze: ${brief.concepts.join(', ')}).${brief.prompt ? ` Vorgabe des Nutzers: ${brief.prompt}` : ''}`,
       input: { offer: brief.offer, audience: brief.audience, brand: brief.brand, goal: brief.goal, format: brief.format, textAmount: brief.textAmount, style: brief.style ?? null, variants: brief.variants, approaches: brief.concepts },
       maxTokens: 4000,

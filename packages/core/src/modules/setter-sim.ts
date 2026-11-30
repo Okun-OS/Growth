@@ -10,6 +10,7 @@ import { computeFreeSlots, renderTemplate, SIMULATION_SCENARIOS, type SetterDefi
 import { defineAction, type ActionContext } from '../actions/framework.js';
 import { notFound, precondition } from '../errors.js';
 import { searchKnowledge } from './knowledge.js';
+import { activeProfile } from './ai-profiles.js';
 import { composeReply, planReply, slotListText, toSlotOffers, type ReplyContext, type SlotOffer } from './setter-ai.js';
 
 type Turn = { role: 'lead' | 'setter' | 'system'; text: string; at: string; meta?: Record<string, unknown> };
@@ -59,6 +60,7 @@ async function runStep(ctx: ActionContext, def: SetterDefinition, scenario: Simu
   const rctx: ReplyContext = {
     definition: def,
     companyName: tenant?.name ?? '',
+    profile: await activeProfile(ctx.tx, 'setter'),
     offer: offer ? { name: offer.name, description: offer.description, priceText: offer.priceText, benefits: offer.benefits, sellingPoints: offer.sellingPoints, conditions: offer.conditions } : null,
     campaignName: campaign?.name ?? null,
     lead: { firstName: state.lead.firstName, company: state.lead.company || null, answers: state.lead.answers, qualificationStatus: qualified ? 'qualified' : 'unknown', score: null },

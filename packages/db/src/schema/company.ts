@@ -3,6 +3,7 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import { customType, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, boolean } from 'drizzle-orm/pg-core';
+import type { AiProfileContent, AiProfileExample, AiProfileTone, ImportSuggestions, KnowledgeConflictRef } from '@okun/shared';
 import { createdAt, pk, ts, updatedAt } from './_helpers.js';
 import { tenants, users } from './identity.js';
 
@@ -198,9 +199,62 @@ export const knowledgeCategories = pgTable(
     tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
     name: text('name').notNull(),
     systemKey: text('system_key'),
+    description: text('description').notNull().default(''),
+    sortOrder: integer('sort_order').notNull().default(100),
     createdAt: createdAt(),
+    archivedAt: ts('archived_at'),
   },
   (t) => [uniqueIndex('knowledge_categories_uq').on(t.tenantId, t.name)],
+);
+
+/**
+ * Importquelle (Website oder Dokument) mit Abrufdatum, Prüfergebnis und Verarbeitungsstatus (U10, U11, U28, U40).
+ * Aus einer Quelle entstehen ausschließlich Entwürfe; archivierte Quellen fließen nicht mehr in KI-Antworten ein.
+ */
+export const knowledgeSources = pgTable(
+  'knowledge_sources',
+  {
+    id: pk(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
+    kind: text('kind').$type<'website' | 'document'>().notNull(),
+    title: text('title').notNull(),
+    url: text('url'),
+    assetId: uuid('asset_id').references(() => assets.id),
+    fileName: text('file_name'),
+    mimeType: text('mime_type'),
+    sizeBytes: integer('size_bytes'),
+    status: text('status').$type<'queued' | 'processing' | 'ready' | 'failed' | 'archived'>().notNull().default('queued'),
+    error: text('error'),
+    method: text('method').$type<'ai' | 'rules'>(),
+    scanStatus: text('scan_status').$type<'clean' | 'rejected' | 'not_scanned' | 'not_applicable'>().notNull().default('not_applicable'),
+    pages: jsonb('pages').$type<{ ref: string; title: string; status: 'imported' | 'skipped' | 'blocked' | 'failed'; reason?: string; chars?: number }[]>().notNull().default([]),
+    suggestions: jsonb('suggestions').$type<ImportSuggestions>().notNull().default({}),
+    stats: jsonb('stats').$type<{ sections: number; created: number; unchanged: number; dropped: number }>().notNull().default({ sections: 0, created: 0, unchanged: 0, dropped: 0 }),
+    options: jsonb('options').$type<{ maxPages?: number }>().notNull().default({}),
+    retrievedAt: ts('retrieved_at'),
+    createdBy: uuid('created_by'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    archivedAt: ts('archived_at'),
+  },
+  (t) => [index('knowledge_sources_tenant_idx').on(t.tenantId, t.status)],
+);
+
+/** Rohtext einer Quelle in Abschnitten (Seite, Folie, URL) für den quellengebundenen Abruf (U40). */
+export const knowledgeSourceSegments = pgTable(
+  'knowledge_source_segments',
+  {
+    id: pk(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
+    sourceId: uuid('source_id').notNull().references(() => knowledgeSources.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    ref: text('ref').notNull(),
+    heading: text('heading'),
+    content: text('content').notNull(),
+    searchVector: tsvector('search_vector').generatedAlwaysAs((): SQL => sql`to_tsvector('german', coalesce(${knowledgeSourceSegments.heading}, '') || ' ' || ${knowledgeSourceSegments.content})`),
+    createdAt: createdAt(),
+  },
+  (t) => [index('knowledge_source_segments_source_idx').on(t.sourceId, t.position), index('knowledge_source_segments_search_idx').using('gin', t.searchVector)],
 );
 
 /** Wissenseintrag mit Quelle, Version, Gültigkeit und Status (U26–U28, WA17). */
@@ -216,8 +270,12 @@ export const knowledgeEntries = pgTable(
     body: text('body').notNull(),
     status: text('status').$type<'draft' | 'confirmed' | 'outdated' | 'archived'>().notNull().default('draft'),
     sourceType: text('source_type').$type<'manual' | 'website' | 'document' | 'ai' | 'import' | 'conversation'>().notNull().default('manual'),
+    sourceId: uuid('source_id').references(() => knowledgeSources.id),
     sourceRef: text('source_ref'),
     sourceUrl: text('source_url'),
+    /** Wörtlicher Auszug aus der Quelle als Beleg (Extraktion mit Quellenbezug, U11). */
+    sourceExcerpt: text('source_excerpt'),
+    contentHash: text('content_hash'),
     retrievedAt: ts('retrieved_at'),
     validFrom: ts('valid_from'),
     validUntil: ts('valid_until'),
@@ -229,7 +287,45 @@ export const knowledgeEntries = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index('knowledge_entries_tenant_idx').on(t.tenantId, t.status)],
+  (t) => [index('knowledge_entries_tenant_idx').on(t.tenantId, t.status), index('knowledge_entries_source_idx').on(t.sourceId)],
+);
+
+/** Versionshistorie je Wissenseintrag: Freigabe, Änderungsdiff, Wiederherstellung (U37). */
+export const knowledgeEntryVersions = pgTable(
+  'knowledge_entry_versions',
+  {
+    id: pk(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
+    entryId: uuid('entry_id').notNull().references(() => knowledgeEntries.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    status: text('status').$type<'draft' | 'confirmed' | 'outdated' | 'archived'>().notNull(),
+    changedBy: uuid('changed_by'),
+    changedByType: text('changed_by_type').$type<'user' | 'ai' | 'system' | 'import'>().notNull().default('user'),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('knowledge_entry_versions_uq').on(t.entryId, t.version)],
+);
+
+/** Erkannte Widersprüche – werden angezeigt, nie still aufgelöst (U28, U36, U40). */
+export const knowledgeConflicts = pgTable(
+  'knowledge_conflicts',
+  {
+    id: pk(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
+    kind: text('kind').$type<'price' | 'duplicate'>().notNull(),
+    fingerprint: text('fingerprint').notNull(),
+    subject: text('subject').notNull(),
+    detail: text('detail').notNull(),
+    refs: jsonb('refs').$type<KnowledgeConflictRef[]>().notNull().default([]),
+    status: text('status').$type<'open' | 'resolved' | 'dismissed'>().notNull().default('open'),
+    resolvedBy: uuid('resolved_by'),
+    resolvedAt: ts('resolved_at'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('knowledge_conflicts_fp_uq').on(t.tenantId, t.fingerprint), index('knowledge_conflicts_status_idx').on(t.tenantId, t.status)],
 );
 
 /** Segmentierte Wissensabschnitte für die quellengebundene Suche (Volltext; pgvector optional). */
@@ -248,7 +344,11 @@ export const knowledgeChunks = pgTable(
   (t) => [index('knowledge_chunks_entry_idx').on(t.entryId), index('knowledge_chunks_search_idx').using('gin', t.searchVector)],
 );
 
-/** KI-Rollen (Strategie, Creatives, Setter) mit Tonalität und Grenzen (U30–U34). */
+/**
+ * KI-Rollen (Strategie, Creatives, Setter) mit Tonalität, Anweisungen, Grenzen und Beispielen (U30–U34).
+ * Die Spalten enthalten die freigegebene (aktive) Fassung; Änderungen entstehen als Entwurf (draft) und wirken
+ * erst nach Freigabe – laufende Anzeigen und Setter werden nicht unbemerkt geändert (U37).
+ */
 export const aiProfiles = pgTable(
   'ai_profiles',
   {
@@ -256,19 +356,36 @@ export const aiProfiles = pgTable(
     tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
     role: text('role').$type<'strategy' | 'creative' | 'setter'>().notNull(),
     name: text('name').notNull(),
-    tone: jsonb('tone')
-      .$type<{ address: 'du' | 'sie'; language: string; style: string; length: 'short' | 'medium' | 'long'; emoji: 'none' | 'sparse' | 'normal'; terms: string[] }>()
-      .notNull()
-      .default({ address: 'du', language: 'de', style: 'professionell', length: 'medium', emoji: 'sparse', terms: [] }),
+    tone: jsonb('tone').$type<AiProfileTone>().notNull().default({ address: 'du', language: 'de', style: 'professionell', length: 'medium', emoji: 'sparse', terms: [] }),
     instructions: text('instructions').notNull().default(''),
     boundaries: jsonb('boundaries').$type<string[]>().notNull().default([]),
+    examples: jsonb('examples').$type<AiProfileExample[]>().notNull().default([]),
     status: text('status').$type<'draft' | 'active'>().notNull().default('draft'),
     version: integer('version').notNull().default(1),
+    draft: jsonb('draft').$type<AiProfileContent | null>(),
+    draftUpdatedAt: ts('draft_updated_at'),
+    draftUpdatedBy: uuid('draft_updated_by'),
+    publishedAt: ts('published_at'),
+    publishedBy: uuid('published_by'),
     updatedBy: uuid('updated_by'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex('ai_profiles_role_uq').on(t.tenantId, t.role)],
+);
+
+export const aiProfileVersions = pgTable(
+  'ai_profile_versions',
+  {
+    id: pk(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
+    profileId: uuid('profile_id').notNull().references(() => aiProfiles.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    content: jsonb('content').$type<AiProfileContent>().notNull(),
+    publishedBy: uuid('published_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('ai_profile_versions_uq').on(t.profileId, t.version)],
 );
 
 /** Kontextabhängige Marketingerkenntnisse – keine universellen Regeln (U35, F07). */

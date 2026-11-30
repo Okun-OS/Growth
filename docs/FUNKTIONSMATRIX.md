@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 309 · 🟡 teilweise: 125 · 🧪 Testadapter: 21 · ⬜ offen: 76 · ⛔ blockiert: 13 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 326 · 🟡 teilweise: 123 · 🧪 Testadapter: 21 · ⬜ offen: 60 · ⛔ blockiert: 14 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -23,11 +23,11 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ✅ umgesetzt: 6 · 🟡 teilweise: 6 |
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 31 · 🟡 teilweise: 8 · 🧪 Testadapter: 1 |
-| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 28 · 🟡 teilweise: 8 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
-| Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 19 · ⬜ offen: 14 · 🟡 teilweise: 7 |
+| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 29 · 🟡 teilweise: 7 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
+| Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 34 · 🟡 teilweise: 5 · ⛔ blockiert: 1 |
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 17 · ⬜ offen: 8 · ⛔ blockiert: 4 · 🟡 teilweise: 10 · 🧪 Testadapter: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 9 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
-| Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 21 · ⛔ blockiert: 3 · 🟡 teilweise: 7 · 🧪 Testadapter: 4 · ⬜ offen: 5 |
+| Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 22 · ⛔ blockiert: 3 · 🟡 teilweise: 8 · 🧪 Testadapter: 4 · ⬜ offen: 3 |
 | Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 22 · 🟡 teilweise: 7 · ⬜ offen: 11 |
 | KI-Modelle & API (S. 117–120) | 5 | 🟡 teilweise: 3 · ⛔ blockiert: 1 · ⬜ offen: 1 |
 | Externe APIs (S. 121–125) | 22 | ⬜ offen: 16 · 🧪 Testadapter: 2 · 🟡 teilweise: 1 · ✅ umgesetzt: 1 · 📄 dokumentiert: 2 |
@@ -415,7 +415,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | WA14 | Verbindliche Vorgaben | 80 | Verbindliche Vorgaben | ✅ umgesetzt | rules (Muss-Fragen, zulässig/verboten, Preisgrenzen, Abbruch, Eskalation) | — |  |
 | WA15 | Qualifizierungsfragen | 80 | Qualifizierungsfragen | ✅ umgesetzt | qualification (Gewichtung, Pflicht, Ausschluss), Übernahme vorhandener Antworten | setter.test.ts | Score = erfüllte Gewichtungen / Summe × 100 |
 | WA16 | Dynamischer Gesprächsfluss | 80 | Dynamischer Gesprächsfluss | ✅ umgesetzt | composeReply (strukturierte KI-Entscheidung), pendingQuestionKey, known answers | setter.test.ts | Ohne Sprachmodell: regelbasierte Testmodus-Antworten (gekennzeichnet) |
-| WA17 | Wissensbasis | 80 | Wissensbasis | 🟡 teilweise | knowledge.ts (Einträge, Kategorien, Quelle, Gültigkeit, Bestätigung, Volltextsuche) | — | Import aus Website/Dokumenten folgt (U-Modul) |
+| WA17 | Wissensbasis | 80 | Wissensbasis | ✅ umgesetzt | Zentrale Wissensbasis (U-Modul) inkl. Website-/Dokument-Import; Setter nutzt nur bestätigtes Wissen ohne offenen Widerspruch | setter.test.ts, knowledge.test.ts |  |
 | WA18 | Einwandbehandlung | 80 | Einwandbehandlung | ✅ umgesetzt | objections + findUnapprovedClaims (Preise, Rabatte, Garantien → Übergabe statt Versand) | shared setter.test.ts |  |
 | WA19 | Unsicherheit & Übergabe | 80 | Unsicherheit & Übergabe | ✅ umgesetzt | planReply/handOver (KI pausiert, Benachrichtigung) | setter.test.ts |  |
 | WA20 | Follow-up-Sequenzen | 81 | Follow-up-Sequenzen | ✅ umgesetzt | runFollowup, scheduleFollowup (bis 5 Stufen) | setter.test.ts |  |
@@ -448,52 +448,52 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | U02 | Angebote & Leistungen | 85 | Unternehmensprofil | ✅ umgesetzt | CompanySettings, BrandSettings | — |  |
 | U03 | Zielgruppen & Personas | 85 | Unternehmensprofil | ✅ umgesetzt | CompanySettings, BrandSettings | — |  |
 | U04 | Marke & Branding | 85 | Unternehmensprofil | ✅ umgesetzt | CompanySettings, BrandSettings | — |  |
-| U05 | Wissensbasis | 86 | Wissensbasis & KI-Profile | ⬜ offen | — | — |  |
-| U06 | KI-Profile & Tonalität | 86 | Wissensbasis & KI-Profile | ⬜ offen | — | — |  |
+| U05 | Wissensbasis | 86 | Wissensbasis | ✅ umgesetzt | Unternehmensprofil › Wissensbasis (KnowledgeSection): Einträge, Quellen & Importe, Widersprüche, Wissenspflege | packages/core/test/knowledge.test.ts |  |
+| U06 | KI-Profile & Tonalität | 86 | KI-Profile & Tonalität | ✅ umgesetzt | Unternehmensprofil › KI-Profile & Tonalität (AiProfilesSection) | packages/core/test/knowledge.test.ts |  |
 | U07 | Integrationen | 86 | Integrationen | ✅ umgesetzt | IntegrationsSettings | settings-api.test.ts |  |
 | U08 | Profilstatus | 86 | Profilstatus | ✅ umgesetzt | profileStatus | — |  |
-| U09 | KI-Profil-Assistent | 86 | KI-Assistent, Website, Dokumente, Sprache | ⬜ offen | — | — |  |
-| U10 | Website analysieren | 86 | KI-Assistent, Website, Dokumente, Sprache | ⬜ offen | — | — |  |
-| U11 | Dokumente hochladen | 86 | KI-Assistent, Website, Dokumente, Sprache | ⬜ offen | — | — |  |
-| U12 | Spracheingabe | 86 | KI-Assistent, Website, Dokumente, Sprache | ⬜ offen | — | — |  |
-| U13 | Manuelle Einrichtung | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings | — | Versionierung, Bestätigung |
-| U14 | Bestehende Daten übernehmen | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings | — | Versionierung, Bestätigung |
-| U15 | Unternehmensstammdaten | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings | — | Versionierung, Bestätigung |
-| U16 | Beschreibung und USPs | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings | — | Versionierung, Bestätigung |
-| U17 | Angebote anlegen | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings | — | Versionierung, Bestätigung |
-| U18 | Angebote verwalten | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings | — | Versionierung, Bestätigung |
-| U19 | Angebot auswählen | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings | — | Versionierung, Bestätigung |
-| U20 | Zielgruppenprofile | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings | — | Versionierung, Bestätigung |
-| U21 | Zielgruppen entwickeln | 88 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings | — | Versionierung, Bestätigung |
+| U09 | KI-Profil-Assistent | 86 | KI-Profil-Assistent | 🟡 teilweise | Growth AI mit Fokus „profile“ (Kontext: fehlende Angaben, Widersprüche, Kategorien); echte Entwürfe über company.updateProfile, offer.*, persona.create, knowledge.createEntry, aiProfile.saveDraft | — | Gesprächsführung erst mit verbundenem Sprachmodell; ohne Zugang gekennzeichneter Testmodus |
+| U10 | Website analysieren | 86 | Website analysieren | ✅ umgesetzt | knowledge.importWebsite + Worker-Job: robots.txt (RFC 9309), gleiche Website, max. 20 Seiten, SSRF-Schutz bei jeder Verbindung (auch DNS-Rebinding), Boilerplate-Entfernung, Quelle und Abrufdatum, Profil-/Angebotsvorschläge zur Übernahme | packages/core/test/knowledge.test.ts, packages/integrations/test/import.test.ts | KI-Extraktion mit Zitat- und Betragsprüfung nur mit Sprachmodell; sonst regelbasiert nach Überschriften (gekennzeichnet) |
+| U11 | Dokumente hochladen | 86 | Dokumente hochladen | ✅ umgesetzt | PDF, PPTX, DOCX, TXT/Markdown; Typprüfung am Inhalt, Makro-/Verschlüsselungs-/ZIP-Bomben-Schutz, ClamAV-Adapter, Extraktion mit Seiten-/Folienbezug | packages/core/test/knowledge.test.ts, packages/integrations/test/import.test.ts | Virenprüfung (ClamAV) muss in Produktion eingerichtet sein – sonst ist der Dokument-Import dort gesperrt |
+| U12 | Spracheingabe | 86 | Spracheingabe | ⛔ blockiert | GrowthAiInput mit Aufnahme und editierbarem Text vor dem Absenden (wie D07) | — | Transkription erst mit OpenAI-Zugang (siehe D07.2) |
+| U13 | Manuelle Einrichtung | 87 | Manuelle Einrichtung | ✅ umgesetzt | Stammdaten, Wissenseinträge und Kategorien direkt anlegen und bearbeiten | packages/core/test/knowledge.test.ts |  |
+| U14 | Bestehende Daten übernehmen | 87 | Bestehende Daten übernehmen | 🟡 teilweise | knowledge.importExisting: freigegebene Einwandbehandlung veröffentlichter Setter-Versionen als Entwurf | packages/core/test/knowledge.test.ts | Import aus externen Systemen (CRM) folgt mit den Live-Adaptern |
+| U15 | Unternehmensstammdaten | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings (eingebettet im Unternehmensprofil) | core-chain.test.ts | Versionierung, Bestätigung; Angebotsänderungen lösen keine Anzeigenänderung aus |
+| U16 | Beschreibung und USPs | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings (eingebettet im Unternehmensprofil) | core-chain.test.ts | Versionierung, Bestätigung; Angebotsänderungen lösen keine Anzeigenänderung aus |
+| U17 | Angebote anlegen | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings (eingebettet im Unternehmensprofil) | core-chain.test.ts | Versionierung, Bestätigung; Angebotsänderungen lösen keine Anzeigenänderung aus |
+| U18 | Angebote verwalten | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings (eingebettet im Unternehmensprofil) | core-chain.test.ts | Versionierung, Bestätigung; Angebotsänderungen lösen keine Anzeigenänderung aus |
+| U19 | Angebot auswählen | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings (eingebettet im Unternehmensprofil) | core-chain.test.ts | Versionierung, Bestätigung; Angebotsänderungen lösen keine Anzeigenänderung aus |
+| U20 | Zielgruppenprofile | 87 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings (eingebettet im Unternehmensprofil) | core-chain.test.ts | Versionierung, Bestätigung; Angebotsänderungen lösen keine Anzeigenänderung aus |
+| U21 | Zielgruppen entwickeln | 88 | Stammdaten, Angebote, Zielgruppen | ✅ umgesetzt | company.ts, CompanySettings (eingebettet im Unternehmensprofil) | core-chain.test.ts | Versionierung, Bestätigung; Angebotsänderungen lösen keine Anzeigenänderung aus |
 | U22 | Qualifizierungsvorgaben | 88 | Qualifizierungsvorgaben | ✅ umgesetzt | qualification.saveProfile/deleteProfile (qualification_profiles) | packages/core/test/lead-center.test.ts |  |
 | U23 | Logos und Medien | 88 | Logos, Farben, Regeln | ✅ umgesetzt | brand.update, BrandSettings | — |  |
 | U24 | Farben und Typografie | 88 | Logos, Farben, Regeln | ✅ umgesetzt | brand.update, BrandSettings | — |  |
 | U25 | Brand-Regeln | 88 | Logos, Farben, Regeln | ✅ umgesetzt | brand.update, BrandSettings | — |  |
-| U26 | Wissenskategorien | 88 | Wissensbasis | 🟡 teilweise | knowledge.ts (Kategorien, Einträge, Quelle, Version, Gültigkeit, Prüfzeitpunkt, Status), KnowledgeTab | — | Widerspruchserkennung und Import folgen |
-| U27 | Wissenseinträge | 88 | Wissensbasis | 🟡 teilweise | knowledge.ts (Kategorien, Einträge, Quelle, Version, Gültigkeit, Prüfzeitpunkt, Status), KnowledgeTab | — | Widerspruchserkennung und Import folgen |
-| U28 | Quellen und Aktualität | 89 | Wissensbasis | 🟡 teilweise | knowledge.ts (Kategorien, Einträge, Quelle, Version, Gültigkeit, Prüfzeitpunkt, Status), KnowledgeTab | — | Widerspruchserkennung und Import folgen |
-| U29 | KI-Wissen prüfen | 89 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
-| U30 | KI-Profile | 89 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
-| U31 | Tonalität | 89 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
-| U32 | Verbindliche Grenzen | 89 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
-| U33 | Kontextpriorität | 89 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
-| U34 | KI-Profile testen | 89 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
-| U35 | Marketingerfahrungen | 90 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
-| U36 | Proaktive Wissenspflege | 90 | KI-Wissen & KI-Profile | ⬜ offen | — | — | Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen |
-| U37 | Versionsverwaltung | 90 | Versionsverwaltung | 🟡 teilweise | Profil-/Angebotsversionen | — |  |
-| U38 | Growth AI Aktionszugriff | 91 | KI-Zugriff & Sicherheit | 🟡 teilweise | Aktionsregister | — |  |
-| U39 | Sicherheit und Datenschutz | 91 | KI-Zugriff & Sicherheit | 🟡 teilweise | Aktionsregister | — |  |
-| U40 | Wissensverarbeitung und Fehler | 91 | KI-Zugriff & Sicherheit | 🟡 teilweise | Aktionsregister | — |  |
+| U26 | Wissenskategorien | 88 | Wissenskategorien, Einträge, Quellen | ✅ umgesetzt | System- und eigene Kategorien; Status Entwurf/bestätigt/veraltet/archiviert; Suche, Tags, Archiv; Quelle, Version, Gültigkeit, Prüfzeitpunkt, zuständige Person; Widersprüche (Preise, Doppeleinträge) werden angezeigt und von KI-Antworten ausgeschlossen | packages/core/test/knowledge.test.ts |  |
+| U27 | Wissenseinträge | 88 | Wissenskategorien, Einträge, Quellen | ✅ umgesetzt | System- und eigene Kategorien; Status Entwurf/bestätigt/veraltet/archiviert; Suche, Tags, Archiv; Quelle, Version, Gültigkeit, Prüfzeitpunkt, zuständige Person; Widersprüche (Preise, Doppeleinträge) werden angezeigt und von KI-Antworten ausgeschlossen | packages/core/test/knowledge.test.ts |  |
+| U28 | Quellen und Aktualität | 89 | Wissenskategorien, Einträge, Quellen | ✅ umgesetzt | System- und eigene Kategorien; Status Entwurf/bestätigt/veraltet/archiviert; Suche, Tags, Archiv; Quelle, Version, Gültigkeit, Prüfzeitpunkt, zuständige Person; Widersprüche (Preise, Doppeleinträge) werden angezeigt und von KI-Antworten ausgeschlossen | packages/core/test/knowledge.test.ts |  |
+| U29 | KI-Wissen prüfen | 89 | KI-Wissen prüfen | ✅ umgesetzt | Vorschau (KI-Wissen) / knowledge.ask: nur bestätigtes, gültiges Wissen mit Quellen, Unsicherheiten und Hinweis auf unbestätigte Treffer; kein Versand | packages/core/test/knowledge.test.ts | Antwortformulierung nur mit Sprachmodell; im Testmodus werden Quellen und Regeln angezeigt |
+| U30 | KI-Profile | 89 | KI-Profile, Tonalität, Grenzen, Kontextpriorität | ✅ umgesetzt | ai-profiles.ts: Rollen Strategie/Creatives/Setter; Tonalität inkl. Begriffe; Systemregeln (Ebene 1) fest; Entwurf/Freigabe; roleSystemPrompt in Setter, Growth AI, Strategie, Creatives, Landingpages, Formularen; Konfliktprüfung (Belege, Begriffe, Markenregeln, Setter-Ansprache) | packages/core/test/knowledge.test.ts |  |
+| U31 | Tonalität | 89 | KI-Profile, Tonalität, Grenzen, Kontextpriorität | ✅ umgesetzt | ai-profiles.ts: Rollen Strategie/Creatives/Setter; Tonalität inkl. Begriffe; Systemregeln (Ebene 1) fest; Entwurf/Freigabe; roleSystemPrompt in Setter, Growth AI, Strategie, Creatives, Landingpages, Formularen; Konfliktprüfung (Belege, Begriffe, Markenregeln, Setter-Ansprache) | packages/core/test/knowledge.test.ts |  |
+| U32 | Verbindliche Grenzen | 89 | KI-Profile, Tonalität, Grenzen, Kontextpriorität | ✅ umgesetzt | ai-profiles.ts: Rollen Strategie/Creatives/Setter; Tonalität inkl. Begriffe; Systemregeln (Ebene 1) fest; Entwurf/Freigabe; roleSystemPrompt in Setter, Growth AI, Strategie, Creatives, Landingpages, Formularen; Konfliktprüfung (Belege, Begriffe, Markenregeln, Setter-Ansprache) | packages/core/test/knowledge.test.ts |  |
+| U33 | Kontextpriorität | 89 | KI-Profile, Tonalität, Grenzen, Kontextpriorität | ✅ umgesetzt | ai-profiles.ts: Rollen Strategie/Creatives/Setter; Tonalität inkl. Begriffe; Systemregeln (Ebene 1) fest; Entwurf/Freigabe; roleSystemPrompt in Setter, Growth AI, Strategie, Creatives, Landingpages, Formularen; Konfliktprüfung (Belege, Begriffe, Markenregeln, Setter-Ansprache) | packages/core/test/knowledge.test.ts |  |
+| U34 | KI-Profile testen | 89 | KI-Profile testen | ✅ umgesetzt | aiProfile.test: isolierte Szenarien mit Quellen, Unsicherheiten und Prüfung nicht belegter Aussagen; Übernahme als Beispiel in den Entwurf | packages/core/test/knowledge.test.ts | Keine Nachrichten, keine Jobs (Abnahmetest) |
+| U35 | Marketingerfahrungen | 90 | Marketingerfahrungen | 🟡 teilweise | marketing_learnings aus der Wirkungskontrolle der Optimization Engine (Stichprobe, Zeitraum, Datenqualität) | optimization.test.ts | Anzeige im Unternehmensprofil folgt |
+| U36 | Proaktive Wissenspflege | 90 | Proaktive Wissenspflege | ✅ umgesetzt | knowledgeHealth + täglicher Job knowledge.maintenance (Meldung höchstens wöchentlich): Lücken, abgelaufene/ungeprüfte Einträge, fehlende Preise/FAQs je Angebot, Widersprüche, fehlgeschlagene Importe | packages/core/test/knowledge.test.ts | Prüfintervall vorläufig 180 Tage (OFFENE_PUNKTE) |
+| U37 | Versionsverwaltung | 90 | Versionsverwaltung | 🟡 teilweise | Wissenseinträge und KI-Profile: Historie, Diff, Wiederherstellung als Entwurf; Profil-/Angebotsversionen werden gespeichert | packages/core/test/knowledge.test.ts | Diff/Wiederherstellung für Stammdaten und Angebote in der Oberfläche folgt |
+| U38 | Growth AI Aktionszugriff | 91 | Growth AI Aktionszugriff | ✅ umgesetzt | Gleiche Aktionen wie UI (Rollen, Mandantengrenzen, Kosten/Freigaben); Bestätigen/Freigeben nur durch Menschen | packages/core/test/knowledge.test.ts |  |
+| U39 | Sicherheit und Datenschutz | 91 | Sicherheit und Datenschutz | 🟡 teilweise | Mandantentrennung (RLS), Rollen, importierte Inhalte als Daten, Zugriffsprotokoll (Audit) | packages/core/test/knowledge.test.ts | Aufbewahrungs- und Löschfristen für Importe offen |
+| U40 | Wissensverarbeitung und Fehler | 91 | Wissensverarbeitung und Fehler | ✅ umgesetzt | Strukturierte Einträge + quellengebundene Rohabschnitte; Importfehler, Dubletten (Inhaltsfingerabdruck), Versionskonflikte und archivierte Quellen sichtbar behandelt | packages/core/test/knowledge.test.ts |  |
 
 ## Integrationscenter (S. 92–98)
 
 | ID | Funktion | Seite(n) | Modul | Status | Umsetzung | Tests | Hinweis |
 |---|---|---|---|---|---|---|---|
 | I01 | Integrationen | 92 | Integrationen | ✅ umgesetzt | IntegrationsSettings | settings-api.test.ts |  |
-| I02 | Daten-Synchronisation | 92 | Sync, API, Rechte, Einstellungen | ⬜ offen | — | — |  |
+| I02 | Daten-Synchronisation | 92 | Daten-Synchronisation | ⬜ offen | — | — |  |
 | I03 | API & Webhooks | 92 | API & Webhooks | ✅ umgesetzt | Einstellungen › API & Webhooks (ApiSettings), nur Inhaber/Admin | apps/api/test/public-api.test.ts |  |
-| I04 | Zugriffsrechte | 92 | Sync, API, Rechte, Einstellungen | ⬜ offen | — | — |  |
-| I05 | Einstellungen | 93 | Sync, API, Rechte, Einstellungen | ⬜ offen | — | — |  |
+| I04 | Zugriffsrechte | 92 | Zugriffsrechte | ⬜ offen | — | — |  |
+| I05 | Einstellungen | 93 | Einstellungen | ⬜ offen | — | — |  |
 | I06 | Kennzahlen | 93 | Kennzahlen, Protokoll, Bibliothek, Details | ✅ umgesetzt | integrations.ts, IntegrationsSettings | settings-api.test.ts | Nur produktiv konfigurierte Adapter als live verfügbar |
 | I07 | Verbindungsprotokoll | 93 | Kennzahlen, Protokoll, Bibliothek, Details | ✅ umgesetzt | integrations.ts, IntegrationsSettings | settings-api.test.ts | Nur produktiv konfigurierte Adapter als live verfügbar |
 | I08 | Zurück-Navigation | 93 | Kennzahlen, Protokoll, Bibliothek, Details | ✅ umgesetzt | integrations.ts, IntegrationsSettings | settings-api.test.ts | Nur produktiv konfigurierte Adapter als live verfügbar |
@@ -569,8 +569,8 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | O16 | Willkommen und Dashboard | 104 | Modus, Fortschritt, Dashboard | ✅ umgesetzt | onboarding.ts, OnboardingPage | settings-api.test.ts | Fortschritt aus echten Daten |
 | O17 | KI-Erstgespräch | 105 | KI-Erstgespräch & Transkription | 🟡 teilweise | assistant, GrowthAiInput | — | LLM/Transkription mit Zugang |
 | O18 | Professionelle Sprachtranskription | 105 | KI-Erstgespräch & Transkription | 🟡 teilweise | assistant, GrowthAiInput | — | LLM/Transkription mit Zugang |
-| O19 | Website-Import | 105 | Website-Import & Dokumente | ⬜ offen | — | — | Uploads vorhanden, Wissensextraktion offen |
-| O20 | Dokumente & Bilder | 105 | Website-Import & Dokumente | ⬜ offen | — | — | Uploads vorhanden, Wissensextraktion offen |
+| O19 | Website-Import | 105 | Website-Import | ✅ umgesetzt | Onboarding-Schritt Unternehmensdaten → Schnell-Import (U10) | packages/core/test/knowledge.test.ts |  |
+| O20 | Dokumente & Bilder | 105 | Dokumente & Bilder | 🟡 teilweise | Dokumente (U11), Logos/Bilder im Markenprofil | packages/core/test/knowledge.test.ts | Markenprofil-Vorschläge aus hochgeladenen Bildern folgen |
 | O21 | Angebote & Zielgruppen | 105 | Angebote, Marke, Wissensfreigabe | ✅ umgesetzt | CompanySettings, BrandSettings, company.ts | — | KI-Vorschläge bis zur Bestätigung unbestätigt |
 | O22 | Markenprofil | 105 | Angebote, Marke, Wissensfreigabe | ✅ umgesetzt | CompanySettings, BrandSettings, company.ts | — | KI-Vorschläge bis zur Bestätigung unbestätigt |
 | O23 | Wissensfreigabe | 105 | Angebote, Marke, Wissensfreigabe | ✅ umgesetzt | CompanySettings, BrandSettings, company.ts | — | KI-Vorschläge bis zur Bestätigung unbestätigt |

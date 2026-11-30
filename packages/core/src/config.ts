@@ -79,8 +79,12 @@ const envSchema = z.object({
 
   /** Testverbindungen (Sandbox-Adapter) im Integrationscenter zulassen. In Produktion standardmäßig aus. */
   SANDBOX_CONNECTIONS: z.enum(['enabled', 'disabled']).optional(),
-  /** Nur Entwicklung/Tests: Webhook-Ziele in privaten Netzen erlauben (in Produktion immer gesperrt) */
-  WEBHOOK_PRIVATE_TARGETS: z.enum(['allowed', 'blocked']).optional(),
+  /** Nur Entwicklung/Tests: ausgehende Anfragen (Webhooks, Website-Import) an private Netze erlauben – in Produktion immer gesperrt */
+  OUTBOUND_PRIVATE_TARGETS: z.enum(['allowed', 'blocked']).optional(),
+  /** Schadsoftware-Prüfung für Dokument-Importe (U11): clamav (clamd über TCP) oder none */
+  MALWARE_SCANNER: z.enum(['clamav', 'none']).default('none'),
+  CLAMAV_HOST: optional,
+  CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
 
   SENTRY_DSN: optional,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -90,7 +94,8 @@ export type AppConfig = z.infer<typeof envSchema> & {
   isProduction: boolean;
   /** Testverbindungen erlaubt (klar gekennzeichnet; nie als Produktiverfolg) */
   sandboxConnections: boolean;
-  webhookPrivateTargets: boolean;
+  /** Ausgehende Anfragen an private Netze erlaubt (nur Entwicklung/Tests) */
+  outboundPrivateTargets: boolean;
   isTest: boolean;
   /** Liste der aktiven Adapter für transparente Kennzeichnung in UI und Superadmin */
   adapterModes: Record<string, 'live' | 'sandbox' | 'not_configured'>;
@@ -128,9 +133,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     google_ads: c.GOOGLE_OAUTH_CLIENT_ID && c.GOOGLE_OAUTH_CLIENT_SECRET ? 'live' : 'sandbox',
     microsoft: mode(Boolean(c.MICROSOFT_CLIENT_ID)),
     cloudflare: mode(Boolean(c.CLOUDFLARE_API_TOKEN)),
+    malware_scanner: mode(c.MALWARE_SCANNER === 'clamav' && Boolean(c.CLAMAV_HOST)),
   };
 
   const sandboxConnections = c.SANDBOX_CONNECTIONS ? c.SANDBOX_CONNECTIONS === 'enabled' : !isProduction;
-  const webhookPrivateTargets = !isProduction && c.WEBHOOK_PRIVATE_TARGETS === 'allowed';
-  return { ...c, STORAGE_LOCAL_DIR: resolveFromRoot(c.STORAGE_LOCAL_DIR), isProduction, isTest: c.NODE_ENV === 'test', adapterModes, sandboxConnections, webhookPrivateTargets };
+  const outboundPrivateTargets = !isProduction && c.OUTBOUND_PRIVATE_TARGETS === 'allowed';
+  return { ...c, STORAGE_LOCAL_DIR: resolveFromRoot(c.STORAGE_LOCAL_DIR), isProduction, isTest: c.NODE_ENV === 'test', adapterModes, sandboxConnections, outboundPrivateTargets };
 }

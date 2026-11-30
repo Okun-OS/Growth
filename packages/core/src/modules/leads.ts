@@ -29,6 +29,7 @@ import {
   type LeadAnswer,
   type LeadConsent,
   type Tx,
+  qcol,
 } from '@okun/db';
 import { PIPELINE_STAGES, QUALIFICATION_STATUSES, type ConversionPath, type LeadPlatform, type LeadSource, type PipelineStage, type QualificationStatus, type Tariff } from '@okun/shared';
 import { defineAction, type ActionContext } from '../actions/framework.js';
@@ -715,7 +716,7 @@ function leadConditions(f: LeadFilters, opts: { ignoreStage?: boolean } = {}): S
     f.to ? sql`(${leads.submittedAt} at time zone ${tz})::date <= ${f.to}::date` : undefined,
     f.customers ? isNotNull(leads.wonAt) : undefined,
     f.appointments
-      ? sql`exists (select 1 from appointments a where a.lead_id = ${leads.id} and a.status in ('confirmed','completed','no_show') ${f.appointments === 'qualified_booked' ? sql`and a.qualified` : sql``})`
+      ? sql`exists (select 1 from appointments a where a.lead_id = ${qcol(leads.id)} and a.status in ('confirmed','completed','no_show') ${f.appointments === 'qualified_booked' ? sql`and a.qualified` : sql``})`
       : undefined,
     f.q
       ? or(

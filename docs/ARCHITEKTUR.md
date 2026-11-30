@@ -26,6 +26,9 @@ OKUN Growth ist eine Multi-Tenant-SaaS-Plattform, die Marketingplanung, Werbemit
 | Speicher | Supabase Storage (privater Bucket, nur serverseitig) bzw. lokales Dateisystem in Entwicklung; Upload-Prüfung per Magic Bytes | API12/U11/S14 |
 | Geheimnisse | `.env` nur lokal; Integrations-Tokens AES-256-GCM verschlüsselt mit Schlüssel-ID (Rotation); Tokens nur als Hash; Log-Redaktion | MASTER_PROMPT §6, I38 |
 | Tests | Vitest gegen echte PostgreSQL-Testdatenbank (inkl. RLS), Fastify-`inject` für API, Playwright für E2E und Screenshots | Abnahmeszenarien aus dem PDF reproduzierbar |
+| KI-Kontext | Schichtung nach Kontextpriorität (U33): 1. feste System- und Sicherheitsregeln, 2. freigegebenes KI-Profil der Rolle und verbindliche Markenregeln, 3. Aufgabe sowie Angebots-/Kampagnenkontext (`roleSystemPrompt`). Wissen fließt nur bestätigt, gültig, aus nicht archivierten Quellen und ohne offenen Preiswiderspruch ein | Einheitliche Regeln für Setter, Growth AI, Strategie, Creatives, Landingpages und Formulare; Änderungen wirken erst nach Freigabe |
+| Ausgehende Anfragen | `safeRequest` (packages/integrations): Prüfung der Zieladresse beim Verbindungsaufbau über eigene DNS-Auflösung (Schutz vor internen Netzen inkl. DNS-Rebinding und Weiterleitungen), Größen- und Zeitlimits, nur Standardports; genutzt für Webhooks und Website-Import | Kundengesteuerte Adressen dürfen keine internen Dienste erreichen |
+| SQL-Unterabfragen | Korrelierte Unterabfragen referenzieren äußere Spalten immer über `qcol()` (Tabellenname + Spalte) | Drizzle lässt den Tabellennamen bei Abfragen ohne Join weg; ein unqualifiziertes `"id"` würde sonst auf die innere Tabelle zeigen |
 
 ## Datenfluss (vereinfacht)
 

@@ -13,8 +13,8 @@ import { buildServer } from '../src/server.js';
 import { buildJobHandlers, createCore, JobWorker, loadConfig, runAction, silentLogger, type Actor } from '../../../packages/core/src/index.js';
 import { createUserWithTenant } from '../../../packages/core/test/helpers.js';
 
-const deps = createCore(loadConfig({ ...process.env, WEBHOOK_PRIVATE_TARGETS: 'allowed' }), { log: silentLogger });
-const strict = createCore(loadConfig({ ...process.env, WEBHOOK_PRIVATE_TARGETS: 'blocked' }), { log: silentLogger });
+const deps = createCore(loadConfig({ ...process.env, OUTBOUND_PRIVATE_TARGETS: 'allowed' }), { log: silentLogger });
+const strict = createCore(loadConfig({ ...process.env, OUTBOUND_PRIVATE_TARGETS: 'blocked' }), { log: silentLogger });
 let app: FastifyInstance;
 const received: { headers: IncomingMessage['headers']; body: string }[] = [];
 let failNext = 0;

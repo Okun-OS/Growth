@@ -4,8 +4,9 @@
  * serverseitig: Opt-out, Wunsch nach Mensch, nicht freigegebene Preise/Zusagen, nur geprüfte Termine.
  */
 import { z } from 'zod';
-import { clampMessage, detectHumanRequest, detectOptOut, findUnapprovedClaims, formatSlot, type SetterDefinition, type Slot } from '@okun/shared';
+import { clampMessage, detectHumanRequest, detectOptOut, findUnapprovedClaims, formatSlot, type AiProfileContent, type SetterDefinition, type Slot } from '@okun/shared';
 import { aiJson, type UsageScope } from '../ai/gateway.js';
+import { profileDirectives } from './ai-profiles.js';
 import type { CoreDeps } from '../deps.js';
 
 export const replyDecisionSchema = z.strictObject({
@@ -37,6 +38,8 @@ export interface ReplyContext {
   collected: Record<string, string>;
   pendingQuestionKey: string | null;
   now: string;
+  /** Freigegebenes KI-Profil „WhatsApp-Setter“ (U30–U33); ergänzt die Setter-Konfiguration */
+  profile?: AiProfileContent | null;
 }
 
 const you = (def: SetterDefinition, du: string, sie: string) => (def.identity.address === 'sie' ? sie : du);
@@ -59,13 +62,14 @@ export function openQuestions(def: SetterDefinition, known: Record<string, strin
   return def.qualification.questions.filter((q) => !known[q.key]?.trim());
 }
 
-function systemPrompt(def: SetterDefinition): string {
+function systemPrompt(def: SetterDefinition, profile: AiProfileContent | null = null): string {
   const id = def.identity;
   const phases = def.phases.filter((p) => p.enabled);
   return [
     `Du bist „${id.name}“, ${id.role}. Du schreibst per WhatsApp mit Interessenten (Leads) im Auftrag eines Unternehmens.`,
     `Sprache: ${id.language}. Anrede: ${id.address === 'sie' ? 'Sie (förmlich)' : 'du'}. Stil: ${id.style}. Emojis: ${id.emoji === 'none' ? 'keine' : id.emoji === 'sparse' ? 'sparsam (höchstens eines)' : 'normal'}. Maximal ${id.maxLength} Zeichen pro Nachricht.`,
     'Du bist ein digitaler Assistent. Gib dich niemals als Mensch aus; fragt jemand danach, sage offen, dass du ein digitaler Assistent bist, und biete einen menschlichen Ansprechpartner an.',
+    profile ? `${profileDirectives(profile)}\nDiese Unternehmensregeln ergänzen die Setter-Konfiguration; Ansprache und Länge der Setter-Konfiguration gelten im Gespräch. Systemregeln und Verbote haben immer Vorrang.` : '',
     `Gesprächsphasen in dieser Reihenfolge (übersprungene sind nicht aufgeführt): ${phases.map((p) => `${p.key} = ${p.label}: ${p.goal}${p.condition ? ` (Bedingung: ${p.condition})` : ''}`).join(' | ')}. Gib im Feld "phase" den Schlüssel der Phase zurück, in der das Gespräch nach deiner Antwort steht.`,
     'Führe das Gespräch flexibel: Gehe auf Antworten und Themenwechsel ein, frage nichts doppelt (bekannte Antworten stehen in INPUT_JSON.known), stelle pro Nachricht höchstens eine Frage und kehre nach Einwänden zum Gesprächsziel zurück.',
     def.rules.mustAsk.length ? `Muss-Fragen (falls noch nicht beantwortet): ${def.rules.mustAsk.join(' | ')}` : '',
@@ -93,7 +97,7 @@ export async function composeReply(deps: CoreDeps, scope: UsageScope, ctx: Reply
   const res = await aiJson<ReplyDecision>(deps, scope, 'setter', {
     schemaName: 'setter_reply',
     schema: z.toJSONSchema(replyDecisionSchema, { target: 'draft-7' }) as Record<string, unknown>,
-    system: systemPrompt(def),
+    system: systemPrompt(def, ctx.profile ?? null),
     instructions: 'Formuliere die nächste Nachricht des Setters an den Lead.',
     input: {
       now: ctx.now,
@@ -150,6 +154,7 @@ export function approvedTexts(ctx: ReplyContext): string[] {
     ...d.objections.map((o) => o.response),
     ...d.rules.allowed,
     d.rules.priceLimits,
+    ...(ctx.profile?.examples.map((e) => e.answer) ?? []),
   ];
 }
 

@@ -18,7 +18,7 @@ import {
   withTenant,
   type Tx,
 } from '@okun/db';
-import { RESERVED_PAGE_SLUGS, ROLE_LABEL, type TenantRole } from '@okun/shared';
+import { KNOWLEDGE_SYSTEM_CATEGORIES, RESERVED_PAGE_SLUGS, ROLE_LABEL, type TenantRole } from '@okun/shared';
 import type { CoreDeps } from '../deps.js';
 import { AppError, invalid } from '../errors.js';
 import { writeAudit } from '../audit.js';
@@ -26,14 +26,7 @@ import { randomToken } from '../crypto.js';
 import { sendEmail } from '../email/send.js';
 import { defaultSetterDefinition } from './setter-defaults.js';
 
-export const DEFAULT_KNOWLEDGE_CATEGORIES: { name: string; systemKey: string }[] = [
-  { name: 'Angebote & Leistungen', systemKey: 'offers' },
-  { name: 'Verkaufsunterlagen & Präsentationen', systemKey: 'sales_material' },
-  { name: 'FAQs & Einwandbehandlung', systemKey: 'faq_objections' },
-  { name: 'Prozesse & Abläufe', systemKey: 'processes' },
-  { name: 'Unternehmensinformationen', systemKey: 'company' },
-  { name: 'Sonstige Dokumente', systemKey: 'other' },
-];
+export const DEFAULT_KNOWLEDGE_CATEGORIES: { name: string; systemKey: string; sortOrder: number }[] = KNOWLEDGE_SYSTEM_CATEGORIES.map((c, i) => ({ name: c.label, systemKey: c.key, sortOrder: (i + 1) * 10 }));
 
 export function slugify(input: string): string {
   return (
@@ -80,17 +73,23 @@ export async function createTenant(deps: CoreDeps, userId: string, input: { name
 }
 
 async function seedTenantDefaults(tx: Tx, tenantId: string, name: string, userId: string) {
-  await tx.insert(companyProfiles).values({ tenantId, legalName: name, updatedBy: userId });
+  // Den bei der Registrierung eingegebenen Namen hat der Nutzer selbst angegeben – gilt als bestätigt
+  await tx.insert(companyProfiles).values({ tenantId, legalName: name, confirmedFields: ['legalName'], updatedBy: userId });
   await tx.insert(brandProfiles).values({ tenantId });
   await tx.insert(billingSettings).values({ tenantId });
   await tx.insert(onboardingProgress).values({ tenantId });
   await tx.insert(knowledgeCategories).values(DEFAULT_KNOWLEDGE_CATEGORIES.map((c) => ({ tenantId, ...c })));
+  // Standardprofile gelten als freigegebene Ausgangsfassung (Version 1) und können angepasst werden
+  const publishedAt = new Date();
   await tx.insert(aiProfiles).values([
-    { tenantId, role: 'strategy', name: 'Growth AI (Strategie)', instructions: 'Analytisch, strategisch, proaktiv. Keine erfundenen Zahlen oder Referenzen.' },
-    { tenantId, role: 'creative', name: 'Content & Creatives', instructions: 'Kreativ, aufmerksamkeitsstark, markenkonform. Keine unbelegten Versprechen.' },
+    { tenantId, role: 'strategy', name: 'Growth AI (Strategie)', status: 'active', publishedAt, tone: { address: 'du', language: 'de', style: 'analytisch, strategisch, proaktiv', length: 'medium', emoji: 'none', terms: [], avoidTerms: [] }, instructions: 'Analytisch, strategisch, proaktiv. Keine erfundenen Zahlen oder Referenzen.' },
+    { tenantId, role: 'creative', name: 'Content & Creatives', status: 'active', publishedAt, tone: { address: 'du', language: 'de', style: 'kreativ, aufmerksamkeitsstark, markenkonform', length: 'short', emoji: 'sparse', terms: [], avoidTerms: [] }, instructions: 'Kreativ, aufmerksamkeitsstark, markenkonform. Keine unbelegten Versprechen.' },
     {
       tenantId,
       role: 'setter',
+      status: 'active',
+      publishedAt,
+      tone: { address: 'du', language: 'de', style: 'vertrieblich, lösungsorientiert, professionell', length: 'short', emoji: 'sparse', terms: [], avoidTerms: [] },
       name: 'WhatsApp-Setter',
       instructions: 'Vertrieblich, lösungsorientiert, professionell. Gibt sich als digitaler Assistent zu erkennen.',
       boundaries: ['Keine Preise, Rabatte oder Garantien zusagen, die nicht freigegeben sind', 'Bei Unklarheit an einen Menschen übergeben'],

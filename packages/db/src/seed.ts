@@ -62,6 +62,7 @@ const SCHEDULES = [
   { name: 'setter-followups', queue: 'setter.followups', intervalSeconds: 300 },
   { name: 'billing-report', queue: 'billing.report', intervalSeconds: 600 },
   { name: 'maintenance-purge', queue: 'maintenance.purge', intervalSeconds: 86400 },
+  { name: 'knowledge-maintenance', queue: 'knowledge.maintenance', intervalSeconds: 86400 },
 ];
 
 const FLAGS = [

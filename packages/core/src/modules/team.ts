@@ -192,7 +192,7 @@ export const updateBrandProfile = defineAction({
     return {
       data: { status: values.status, version: values.version },
       summary: confirm ? 'Markenprofil bestätigt – gilt für alle Module' : 'Markenprofil als Entwurf gespeichert',
-      object: { type: 'brand_profile', id: ctx.tenantId, linkPath: '/settings/brand' },
+      object: { type: 'brand_profile', id: ctx.tenantId, linkPath: '/settings/company/brand' },
     };
   },
 });

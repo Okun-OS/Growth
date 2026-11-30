@@ -2,8 +2,8 @@
  * Job-Handler des Workers. Kritische Hintergrundprozesse (Veröffentlichung, Synchronisierung,
  * Optimierung, Setter, E-Mail) laufen hier – unabhängig von offenen Browserfenstern (API14).
  */
-import { and, eq, lt, or, isNull } from 'drizzle-orm';
-import { authTokens, billingLeadRecords, memberships, notificationPreferences, notifications, users } from '@okun/db';
+import { and, eq, lt, or, isNull, sql } from 'drizzle-orm';
+import { authTokens, billingLeadRecords, memberships, notificationPreferences, notifications, users, webhookDeliveries } from '@okun/db';
 import type { CoreDeps } from '../deps.js';
 import { enqueueJob, type JobHandler } from '../jobs.js';
 import { sendEmail } from '../email/send.js';
@@ -68,7 +68,13 @@ export function buildJobHandlers(deps: CoreDeps): HandlerRegistry {
         .delete(authTokens)
         .where(or(lt(authTokens.expiresAt, new Date(Date.now() - 7 * 86400_000)), and(isNull(authTokens.consumedAt), lt(authTokens.expiresAt, new Date(Date.now() - 30 * 86400_000)))))
         .returning({ id: authTokens.id });
-      return { purgedTokens: res.length };
+      // Nutzdaten endgültig fehlgeschlagener Webhook-Zustellungen nach 30 Tagen entfernen (Protokoll bleibt erhalten)
+      const wh = await deps.db.system
+        .update(webhookDeliveries)
+        .set({ payload: null })
+        .where(and(eq(webhookDeliveries.status, 'failed'), lt(webhookDeliveries.createdAt, new Date(Date.now() - 30 * 86400_000)), sql`${webhookDeliveries.payload} is not null`))
+        .returning({ id: webhookDeliveries.id });
+      return { purgedTokens: res.length, purgedWebhookPayloads: wh.length };
     },
   };
   for (const f of extraHandlers) Object.assign(base, f(deps));

@@ -30,6 +30,7 @@ import {
   tariffContracts,
   tenants,
   users,
+  qcol,
 } from '@okun/db';
 import type { CoreDeps } from '../deps.js';
 import { AppError, notFound, precondition } from '../errors.js';
@@ -246,7 +247,7 @@ export async function adminTenants(deps: CoreDeps, staff: StaffSession | null, f
   requireStaffRole(staff, STAFF_READ_ROLES);
   const db = deps.db.system;
   const pageSize = 25;
-  const activeContract = sql<string | null>`(select ${tariffContracts.tariff} from ${tariffContracts} where ${tariffContracts.tenantId} = ${tenants.id} and ${tariffContracts.status} = 'active' and (${tariffContracts.effectiveTo} is null or ${tariffContracts.effectiveTo} > now()) order by ${tariffContracts.effectiveFrom} desc limit 1)`;
+  const activeContract = sql<string | null>`(select ${tariffContracts.tariff} from ${tariffContracts} where ${tariffContracts.tenantId} = ${qcol(tenants.id)} and ${tariffContracts.status} = 'active' and (${tariffContracts.effectiveTo} is null or ${tariffContracts.effectiveTo} > now()) order by ${tariffContracts.effectiveFrom} desc limit 1)`;
   const where = and(
     filter.q ? or(ilike(tenants.name, `%${filter.q}%`), ilike(tenants.slug, `%${filter.q}%`), sql`${tenants.id}::text = ${filter.q}`) : undefined,
     filter.status ? eq(tenants.status, filter.status) : undefined,
@@ -260,9 +261,9 @@ export async function adminTenants(deps: CoreDeps, staff: StaffSession | null, f
       status: tenants.status,
       createdAt: tenants.createdAt,
       tariff: activeContract,
-      members: sql<number>`(select count(*) from ${memberships} where ${memberships.tenantId} = ${tenants.id} and ${memberships.status} = 'active')::int`,
-      campaigns: sql<number>`(select count(*) from ${campaigns} where ${campaigns.tenantId} = ${tenants.id})::int`,
-      leads30: sql<number>`(select count(*) from ${leads} where ${leads.tenantId} = ${tenants.id} and ${leads.isTest} = false and ${leads.submittedAt} >= now() - interval '30 days')::int`,
+      members: sql<number>`(select count(*) from ${memberships} where ${memberships.tenantId} = ${qcol(tenants.id)} and ${memberships.status} = 'active')::int`,
+      campaigns: sql<number>`(select count(*) from ${campaigns} where ${campaigns.tenantId} = ${qcol(tenants.id)})::int`,
+      leads30: sql<number>`(select count(*) from ${leads} where ${leads.tenantId} = ${qcol(tenants.id)} and ${leads.isTest} = false and ${leads.submittedAt} >= now() - interval '30 days')::int`,
     })
     .from(tenants)
     .where(where)

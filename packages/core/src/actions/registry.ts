@@ -25,9 +25,11 @@ import { setterSimActions } from '../modules/setter-sim.js';
 import { optimizationActions } from '../modules/optimization.js';
 import { leadCenterActions } from '../modules/lead-center.js';
 import { apiAccessActions } from '../modules/api-access.js';
+import { knowledgeImportActions } from '../modules/knowledge-import.js';
+import { aiProfileActions } from '../modules/ai-profiles.js';
 
 export function buildRegistry(): ActionRegistry {
   const registry = new ActionRegistry();
-  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...pageActions, ...knowledgeActions, ...setterActions, ...setterSimActions, ...optimizationActions, ...leadCenterActions, ...apiAccessActions, ...extraActions());
+  registry.register(markNotificationsRead, ...companyActions, ...campaignActions, ...leadActions, ...billingActions, ...insightActions, ...onboardingActions, ...teamActions, ...integrationActions, ...adActions, ...publishingActions, ...creativeActions, ...formActions, ...leadWebhookActions, ...pageActions, ...knowledgeActions, ...setterActions, ...setterSimActions, ...optimizationActions, ...leadCenterActions, ...apiAccessActions, ...knowledgeImportActions, ...aiProfileActions, ...extraActions());
   return registry;
 }

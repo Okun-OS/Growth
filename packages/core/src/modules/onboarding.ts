@@ -25,10 +25,10 @@ export const ONBOARDING_STEPS = [
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 const STEP_META: Record<OnboardingStep, { label: string; description: string; required: boolean; linkPath: string }> = {
-  company: { label: 'Unternehmensdaten', description: 'Name, Branche, Standort und Beschreibung – Grundlage für alle KI-Entwürfe.', required: true, linkPath: '/settings/company' },
+  company: { label: 'Unternehmensdaten', description: 'Name, Branche, Standort und Beschreibung – manuell, im Gespräch mit Growth AI oder per Website- und Dokument-Import (Vorschläge bestätigst du).', required: true, linkPath: '/settings/company' },
   offers: { label: 'Angebote & Leistungen', description: 'Was du bewirbst. Preise nur, wenn sie wirklich kommuniziert werden.', required: true, linkPath: '/settings/company/offers' },
   personas: { label: 'Zielgruppen', description: 'Entscheider, Branchen, Probleme und Kaufmotive.', required: false, linkPath: '/settings/company/personas' },
-  brand: { label: 'Markenprofil', description: 'Logo, Farben, Schriften und Tonalität für Creatives und Landingpages.', required: false, linkPath: '/settings/brand' },
+  brand: { label: 'Markenprofil', description: 'Logo, Farben, Schriften und Tonalität für Creatives und Landingpages.', required: false, linkPath: '/settings/company/brand' },
   tariff: { label: 'Preismodell', description: 'Growth Subscription (199 €/Monat) oder Growth Performance (50 € je gültigem Lead) – nie beides.', required: true, linkPath: '/settings/billing' },
   ad_accounts: { label: 'Werbekonten verbinden', description: 'Meta und/oder Google autorisieren – Voraussetzung für die Veröffentlichung.', required: true, linkPath: '/settings/integrations' },
   crm_calendar: { label: 'CRM & Kalender', description: 'Optional – ohne CRM ist das Lead Center voll nutzbar.', required: false, linkPath: '/settings/integrations' },

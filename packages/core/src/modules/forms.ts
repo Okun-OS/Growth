@@ -45,6 +45,7 @@ import { AppError, conflict, notFound, precondition } from '../errors.js';
 import type { CoreDeps } from '../deps.js';
 import { aiJson } from '../ai/gateway.js';
 import { ingestLead } from './leads.js';
+import { roleSystemPrompt } from './ai-profiles.js';
 
 export { validateFormDefinition };
 
@@ -378,8 +379,11 @@ export const suggestFormQuestions = defineAction({
     const res = await aiJson<z.infer<typeof questionSuggestion>>(ctx.deps, { tenantId: ctx.tenantId, campaignId: f.campaignId, actionName: 'form.suggestQuestions' }, 'copy', {
       schemaName: 'form_questions',
       schema: z.toJSONSchema(questionSuggestion, { target: 'draft-7' }) as Record<string, unknown>,
-      system:
-        'Du formulierst kurze, faire Qualifizierungsfragen für Leadformulare (Du-Ansprache). Höchstens 4 Fragen mit 2–5 Antworten. Keine Fragen zu Gesundheit, Religion, Herkunft, politischer Meinung, Gewerkschaft, Sexualleben oder Straftaten. Keine Versprechen. Punkte nur, wenn sie sachlich zur Qualifizierung passen; begründe sie kurz.',
+      system: await roleSystemPrompt(
+        ctx.tx,
+        'creative',
+        'Du formulierst kurze, faire Qualifizierungsfragen für Leadformulare (Du-Ansprache). Höchstens 4 Fragen mit 2–5 Antworten. Keine Fragen zu Gesundheit, Religion, Herkunft, politischer Meinung, Gewerkschaft, Sexualleben oder Straftaten. Keine Versprechen. Punkte nur, wenn sie sachlich zur Qualifizierung passen; begründe sie kurz.'
+      ),
       instructions: `Schlage Qualifizierungsfragen vor.${input.guidance ? ` Vorgabe des Nutzers: ${input.guidance}` : ''}`,
       input: { goal: c?.goalType ?? null, audience: c?.audience ?? null, formType: f.type, existingQuestions: existing },
       maxTokens: 2000,

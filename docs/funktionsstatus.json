@@ -162,13 +162,6 @@
       "tests": "core-chain.test.ts, creatives.test.ts",
       "note": "Ohne LLM-Zugang gekennzeichnete Testmodus-Entwürfe"
     },
-    "E13-E16": {
-      "module": "Leadprozess & Automatisierung",
-      "status": "umgesetzt",
-      "impl": "CampaignSetupPage LeadProcessStep",
-      "tests": "—",
-      "note": "CRM-Auswahl je Kampagne folgt; Setter nur mit Opt-in"
-    },
     "E17-E18": {
       "module": "Prüfen & Freigabe",
       "status": "umgesetzt",
@@ -582,20 +575,6 @@
       "tests": "settings-api.test.ts",
       "note": "Anfragen und Kontakte getrennt"
     },
-    "LC08-LC10": {
-      "module": "Qualifizierung, Setter, Termine",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
-    },
-    "LC12-LC13": {
-      "module": "Automatisierung, Einstellungen",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
-    },
     "LC14-LC15": {
       "module": "Lead Assistant & Analyse",
       "status": "teilweise",
@@ -631,13 +610,6 @@
       "tests": "core-chain.test.ts",
       "note": "Getrennt von Abrechnung"
     },
-    "LC30-LC31": {
-      "module": "Termine & WhatsApp-Verlauf",
-      "status": "teilweise",
-      "impl": "Anzeige",
-      "tests": "—",
-      "note": "Buchung/Setter-Verlauf mit Setter-Modul"
-    },
     "LC33": {
       "module": "Automatischer Lead-Eingang",
       "status": "teilweise",
@@ -658,13 +630,6 @@
       "impl": "lead-followups.ts",
       "tests": "lead-followups.test.ts",
       "note": "Engine mit externen Referenzen; nur Test-CRM"
-    },
-    "LC36-LC37": {
-      "module": "Feedback & Optimierung",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
     },
     "LC38-LC39": {
       "module": "KI-Zugriff & Kontaktregeln",
@@ -778,13 +743,6 @@
       "tests": "—",
       "note": "LLM/Transkription mit Zugang"
     },
-    "O19-O20": {
-      "module": "Website-Import & Dokumente",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": "Uploads vorhanden, Wissensextraktion offen"
-    },
     "O21-O23": {
       "module": "Angebote, Marke, Wissensfreigabe",
       "status": "umgesetzt",
@@ -862,13 +820,6 @@
       "tests": "—",
       "note": ""
     },
-    "U05-U06": {
-      "module": "Wissensbasis & KI-Profile",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
-    },
     "U07": {
       "module": "Integrationen",
       "status": "umgesetzt",
@@ -883,38 +834,10 @@
       "tests": "—",
       "note": ""
     },
-    "U09-U12": {
-      "module": "KI-Assistent, Website, Dokumente, Sprache",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
-    },
-    "U13-U21": {
-      "module": "Stammdaten, Angebote, Zielgruppen",
-      "status": "umgesetzt",
-      "impl": "company.ts, CompanySettings",
-      "tests": "—",
-      "note": "Versionierung, Bestätigung"
-    },
     "U23-U25": {
       "module": "Logos, Farben, Regeln",
       "status": "umgesetzt",
       "impl": "brand.update, BrandSettings",
-      "tests": "—",
-      "note": ""
-    },
-    "U37": {
-      "module": "Versionsverwaltung",
-      "status": "teilweise",
-      "impl": "Profil-/Angebotsversionen",
-      "tests": "—",
-      "note": ""
-    },
-    "U38-U40": {
-      "module": "KI-Zugriff & Sicherheit",
-      "status": "teilweise",
-      "impl": "Aktionsregister",
       "tests": "—",
       "note": ""
     },
@@ -923,13 +846,6 @@
       "status": "umgesetzt",
       "impl": "IntegrationsSettings",
       "tests": "settings-api.test.ts",
-      "note": ""
-    },
-    "I02-I05": {
-      "module": "Sync, API, Rechte, Einstellungen",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
       "note": ""
     },
     "I06-I11": {
@@ -1429,13 +1345,6 @@
       "tests": "admin.test.ts",
       "note": "Definitionen sichtbar, keine erfundenen Daten; Hinweise verlinken auf den Vorgang"
     },
-    "SA09-SA11": {
-      "module": "Kunden",
-      "status": "umgesetzt",
-      "impl": "adminTenants/adminTenantDetail",
-      "tests": "admin.test.ts",
-      "note": "Suche, Filter, Paginierung, Detail mit Vertrag, Nutzern, Abrechnung, Integrationen, Supportfällen"
-    },
     "SA10": {
       "module": "Kunden anlegen",
       "status": "offen",
@@ -1662,10 +1571,10 @@
     },
     "WA17": {
       "module": "Wissensbasis",
-      "status": "teilweise",
-      "impl": "knowledge.ts (Einträge, Kategorien, Quelle, Gültigkeit, Bestätigung, Volltextsuche)",
-      "tests": "—",
-      "note": "Import aus Website/Dokumenten folgt (U-Modul)"
+      "status": "umgesetzt",
+      "impl": "Zentrale Wissensbasis (U-Modul) inkl. Website-/Dokument-Import; Setter nutzt nur bestätigtes Wissen ohne offenen Widerspruch",
+      "tests": "setter.test.ts, knowledge.test.ts",
+      "note": ""
     },
     "WA18": {
       "module": "Einwandbehandlung",
@@ -1827,20 +1736,6 @@
       "impl": "Dedupe, idempotente Versandjobs, keine Wiederholung bei ungeklärtem Status, keine Doppelbuchung, Not-Aus",
       "tests": "setter.test.ts",
       "note": "WhatsApp-Gesprächskosten noch nicht abgebildet (Tageslimit als Mengenbegrenzung)"
-    },
-    "U26-U28": {
-      "module": "Wissensbasis",
-      "status": "teilweise",
-      "impl": "knowledge.ts (Kategorien, Einträge, Quelle, Version, Gültigkeit, Prüfzeitpunkt, Status), KnowledgeTab",
-      "tests": "—",
-      "note": "Widerspruchserkennung und Import folgen"
-    },
-    "U29-U36": {
-      "module": "KI-Wissen & KI-Profile",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": "Setter-Identität/Tonalität im Setter-Modul (WA07); allgemeine KI-Profile folgen"
     },
     "A01": {
       "module": "Monitoring",
@@ -2030,6 +1925,195 @@
       "impl": "Ereignisse lead.created/updated, appointment.booked/updated; HMAC-Signatur mit Zeitstempel, Testereignis, Zustellprotokoll, Wiederholung, Schutz vor internen Zielen",
       "tests": "apps/api/test/public-api.test.ts",
       "note": ""
+    },
+    "I02": {
+      "module": "Daten-Synchronisation",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "I04": {
+      "module": "Zugriffsrechte",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "I05": {
+      "module": "Einstellungen",
+      "status": "offen",
+      "impl": "—",
+      "tests": "—",
+      "note": ""
+    },
+    "E13-E15": {
+      "module": "Leadprozess & Automatisierung",
+      "status": "umgesetzt",
+      "impl": "CampaignSetupPage LeadProcessStep",
+      "tests": "—",
+      "note": "CRM-Auswahl je Kampagne folgt; Setter nur mit Opt-in"
+    },
+    "SA09": {
+      "module": "Kunden",
+      "status": "umgesetzt",
+      "impl": "adminTenants/adminTenantDetail",
+      "tests": "admin.test.ts",
+      "note": "Suche, Filter, Paginierung, Detail mit Vertrag, Nutzern, Abrechnung, Integrationen, Supportfällen"
+    },
+    "SA11": {
+      "module": "Kunden",
+      "status": "umgesetzt",
+      "impl": "adminTenants/adminTenantDetail",
+      "tests": "admin.test.ts",
+      "note": "Suche, Filter, Paginierung, Detail mit Vertrag, Nutzern, Abrechnung, Integrationen, Supportfällen"
+    },
+    "U05": {
+      "module": "Wissensbasis",
+      "status": "umgesetzt",
+      "impl": "Unternehmensprofil › Wissensbasis (KnowledgeSection): Einträge, Quellen & Importe, Widersprüche, Wissenspflege",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": ""
+    },
+    "U06": {
+      "module": "KI-Profile & Tonalität",
+      "status": "umgesetzt",
+      "impl": "Unternehmensprofil › KI-Profile & Tonalität (AiProfilesSection)",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": ""
+    },
+    "U09": {
+      "module": "KI-Profil-Assistent",
+      "status": "teilweise",
+      "impl": "Growth AI mit Fokus „profile“ (Kontext: fehlende Angaben, Widersprüche, Kategorien); echte Entwürfe über company.updateProfile, offer.*, persona.create, knowledge.createEntry, aiProfile.saveDraft",
+      "tests": "—",
+      "note": "Gesprächsführung erst mit verbundenem Sprachmodell; ohne Zugang gekennzeichneter Testmodus"
+    },
+    "U10": {
+      "module": "Website analysieren",
+      "status": "umgesetzt",
+      "impl": "knowledge.importWebsite + Worker-Job: robots.txt (RFC 9309), gleiche Website, max. 20 Seiten, SSRF-Schutz bei jeder Verbindung (auch DNS-Rebinding), Boilerplate-Entfernung, Quelle und Abrufdatum, Profil-/Angebotsvorschläge zur Übernahme",
+      "tests": "packages/core/test/knowledge.test.ts, packages/integrations/test/import.test.ts",
+      "note": "KI-Extraktion mit Zitat- und Betragsprüfung nur mit Sprachmodell; sonst regelbasiert nach Überschriften (gekennzeichnet)"
+    },
+    "U11": {
+      "module": "Dokumente hochladen",
+      "status": "umgesetzt",
+      "impl": "PDF, PPTX, DOCX, TXT/Markdown; Typprüfung am Inhalt, Makro-/Verschlüsselungs-/ZIP-Bomben-Schutz, ClamAV-Adapter, Extraktion mit Seiten-/Folienbezug",
+      "tests": "packages/core/test/knowledge.test.ts, packages/integrations/test/import.test.ts",
+      "note": "Virenprüfung (ClamAV) muss in Produktion eingerichtet sein – sonst ist der Dokument-Import dort gesperrt"
+    },
+    "U12": {
+      "module": "Spracheingabe",
+      "status": "blockiert",
+      "impl": "GrowthAiInput mit Aufnahme und editierbarem Text vor dem Absenden (wie D07)",
+      "tests": "—",
+      "note": "Transkription erst mit OpenAI-Zugang (siehe D07.2)"
+    },
+    "U13": {
+      "module": "Manuelle Einrichtung",
+      "status": "umgesetzt",
+      "impl": "Stammdaten, Wissenseinträge und Kategorien direkt anlegen und bearbeiten",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": ""
+    },
+    "U14": {
+      "module": "Bestehende Daten übernehmen",
+      "status": "teilweise",
+      "impl": "knowledge.importExisting: freigegebene Einwandbehandlung veröffentlichter Setter-Versionen als Entwurf",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": "Import aus externen Systemen (CRM) folgt mit den Live-Adaptern"
+    },
+    "U15-U21": {
+      "module": "Stammdaten, Angebote, Zielgruppen",
+      "status": "umgesetzt",
+      "impl": "company.ts, CompanySettings (eingebettet im Unternehmensprofil)",
+      "tests": "core-chain.test.ts",
+      "note": "Versionierung, Bestätigung; Angebotsänderungen lösen keine Anzeigenänderung aus"
+    },
+    "U26-U28": {
+      "module": "Wissenskategorien, Einträge, Quellen",
+      "status": "umgesetzt",
+      "impl": "System- und eigene Kategorien; Status Entwurf/bestätigt/veraltet/archiviert; Suche, Tags, Archiv; Quelle, Version, Gültigkeit, Prüfzeitpunkt, zuständige Person; Widersprüche (Preise, Doppeleinträge) werden angezeigt und von KI-Antworten ausgeschlossen",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": ""
+    },
+    "U29": {
+      "module": "KI-Wissen prüfen",
+      "status": "umgesetzt",
+      "impl": "Vorschau (KI-Wissen) / knowledge.ask: nur bestätigtes, gültiges Wissen mit Quellen, Unsicherheiten und Hinweis auf unbestätigte Treffer; kein Versand",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": "Antwortformulierung nur mit Sprachmodell; im Testmodus werden Quellen und Regeln angezeigt"
+    },
+    "U30-U33": {
+      "module": "KI-Profile, Tonalität, Grenzen, Kontextpriorität",
+      "status": "umgesetzt",
+      "impl": "ai-profiles.ts: Rollen Strategie/Creatives/Setter; Tonalität inkl. Begriffe; Systemregeln (Ebene 1) fest; Entwurf/Freigabe; roleSystemPrompt in Setter, Growth AI, Strategie, Creatives, Landingpages, Formularen; Konfliktprüfung (Belege, Begriffe, Markenregeln, Setter-Ansprache)",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": ""
+    },
+    "U34": {
+      "module": "KI-Profile testen",
+      "status": "umgesetzt",
+      "impl": "aiProfile.test: isolierte Szenarien mit Quellen, Unsicherheiten und Prüfung nicht belegter Aussagen; Übernahme als Beispiel in den Entwurf",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": "Keine Nachrichten, keine Jobs (Abnahmetest)"
+    },
+    "U35": {
+      "module": "Marketingerfahrungen",
+      "status": "teilweise",
+      "impl": "marketing_learnings aus der Wirkungskontrolle der Optimization Engine (Stichprobe, Zeitraum, Datenqualität)",
+      "tests": "optimization.test.ts",
+      "note": "Anzeige im Unternehmensprofil folgt"
+    },
+    "U36": {
+      "module": "Proaktive Wissenspflege",
+      "status": "umgesetzt",
+      "impl": "knowledgeHealth + täglicher Job knowledge.maintenance (Meldung höchstens wöchentlich): Lücken, abgelaufene/ungeprüfte Einträge, fehlende Preise/FAQs je Angebot, Widersprüche, fehlgeschlagene Importe",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": "Prüfintervall vorläufig 180 Tage (OFFENE_PUNKTE)"
+    },
+    "U37": {
+      "module": "Versionsverwaltung",
+      "status": "teilweise",
+      "impl": "Wissenseinträge und KI-Profile: Historie, Diff, Wiederherstellung als Entwurf; Profil-/Angebotsversionen werden gespeichert",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": "Diff/Wiederherstellung für Stammdaten und Angebote in der Oberfläche folgt"
+    },
+    "U38": {
+      "module": "Growth AI Aktionszugriff",
+      "status": "umgesetzt",
+      "impl": "Gleiche Aktionen wie UI (Rollen, Mandantengrenzen, Kosten/Freigaben); Bestätigen/Freigeben nur durch Menschen",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": ""
+    },
+    "U39": {
+      "module": "Sicherheit und Datenschutz",
+      "status": "teilweise",
+      "impl": "Mandantentrennung (RLS), Rollen, importierte Inhalte als Daten, Zugriffsprotokoll (Audit)",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": "Aufbewahrungs- und Löschfristen für Importe offen"
+    },
+    "U40": {
+      "module": "Wissensverarbeitung und Fehler",
+      "status": "umgesetzt",
+      "impl": "Strukturierte Einträge + quellengebundene Rohabschnitte; Importfehler, Dubletten (Inhaltsfingerabdruck), Versionskonflikte und archivierte Quellen sichtbar behandelt",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": ""
+    },
+    "O19": {
+      "module": "Website-Import",
+      "status": "umgesetzt",
+      "impl": "Onboarding-Schritt Unternehmensdaten → Schnell-Import (U10)",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": ""
+    },
+    "O20": {
+      "module": "Dokumente & Bilder",
+      "status": "teilweise",
+      "impl": "Dokumente (U11), Logos/Bilder im Markenprofil",
+      "tests": "packages/core/test/knowledge.test.ts",
+      "note": "Markenprofil-Vorschläge aus hochgeladenen Bildern folgen"
     }
   }
 }
