@@ -86,6 +86,48 @@ describe('Betriebsstufen und Startprüfungen', () => {
     expect(() => loadConfig({ ...HOSTED, ...S3, APP_STAGE: 'staging', APP_BASE_URL: 'http://growth.example' })).toThrow(/HTTPS/);
   });
 
+  it('Produktion startet nur mit echten Zugängen – kein stiller Testadapter (Zahlungen, E-Mail, KI)', () => {
+    // Nur Platzhalter in der Form echter Werte – keine echten Zugänge
+    const LIVE = {
+      ...HOSTED,
+      ...S3,
+      APP_STAGE: 'production',
+      AUTH_PROVIDER: 'supabase',
+      SUPABASE_URL: 'https://projekt.supabase.co',
+      SUPABASE_ANON_KEY: 'platzhalter-anon',
+      EMAIL_TRANSPORT: 'resend',
+      RESEND_API_KEY: 're_platzhalter',
+      EMAIL_FROM: 'OKUN Growth <no-reply@growth-beispiel.de>',
+      PAYMENTS_PROVIDER: 'stripe',
+      STRIPE_SECRET_KEY: 'sk_live_platzhalter',
+      STRIPE_WEBHOOK_SECRET: 'whsec_platzhalter',
+      STRIPE_PRICE_SUBSCRIPTION: 'price_abo',
+      STRIPE_PRICE_PERFORMANCE: 'price_lead',
+      OPENAI_API_KEY: 'platzhalter-openai',
+      ANTHROPIC_API_KEY: 'platzhalter-anthropic',
+    };
+    const c = loadConfig(LIVE);
+    expect(c.stage).toBe('production');
+    expect(c.sandboxConnections).toBe(false);
+    expect(Object.entries(c.adapterModes).filter(([k, v]) => ['auth', 'email', 'payments', 'storage', 'openai', 'anthropic'].includes(k) && v !== 'live')).toEqual([]);
+    const refused = (patch: Record<string, string>) => {
+      try {
+        loadConfig({ ...LIVE, ...patch });
+        return '';
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+    expect(refused({ SUPABASE_ANON_KEY: '' })).toContain('SUPABASE_URL und SUPABASE_ANON_KEY');
+    expect(refused({ RESEND_API_KEY: '' })).toContain('RESEND_API_KEY');
+    expect(refused({ EMAIL_FROM: 'OKUN Growth <no-reply@localhost>' })).toContain('EMAIL_FROM');
+    expect(refused({ STRIPE_WEBHOOK_SECRET: '', STRIPE_PRICE_PERFORMANCE: '' })).toContain('Stripe erfordert STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_PERFORMANCE');
+    expect(refused({ STRIPE_SECRET_KEY: 'sk_test_platzhalter' })).toContain('Live-Schlüssel');
+    expect(refused({ ANTHROPIC_API_KEY: '' })).toContain('OPENAI_API_KEY und ANTHROPIC_API_KEY');
+    expect(refused({ SANDBOX_CONNECTIONS: 'enabled' })).toContain('SANDBOX_CONNECTIONS');
+    expect(refused({ STRIPE_SECRET_KEY: 'rk_live_platzhalter' })).toBe('');
+  });
+
   it('PORT des Hosters hat Vorrang vor API_PORT', () => {
     expect(loadConfig({ ...HOSTED, ...S3, APP_STAGE: 'staging', PORT: '8080', API_PORT: '4000' }).port).toBe(8080);
     expect(loadConfig({ ...HOSTED, ...S3, APP_STAGE: 'staging', API_PORT: '4100' }).port).toBe(4100);

@@ -189,10 +189,24 @@ export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): AppConfig {
     if (c.STORAGE_DRIVER === 's3' && !s3Ready) problems.push('STORAGE_DRIVER "s3" erfordert S3_BUCKET, S3_ACCESS_KEY_ID und S3_SECRET_ACCESS_KEY');
     if (c.STORAGE_DRIVER === 'supabase' && !(c.SUPABASE_URL && c.SUPABASE_SERVICE_ROLE_KEY)) problems.push('STORAGE_DRIVER "supabase" erfordert SUPABASE_URL und SUPABASE_SERVICE_ROLE_KEY');
     if (stage === 'production') {
+      // Livebetrieb: jeder Adapter muss echt angebunden sein – fehlt ein Zugang, würde sonst still ein Testadapter
+      // einspringen (Zahlungen, E-Mails, KI-Antworten). Das ist im Livebetrieb nie zulässig.
       if (c.AUTH_PROVIDER !== 'supabase') problems.push('AUTH_PROVIDER muss in Produktion "supabase" sein');
+      else if (!(c.SUPABASE_URL && c.SUPABASE_ANON_KEY)) problems.push('Supabase-Anmeldung erfordert SUPABASE_URL und SUPABASE_ANON_KEY');
       if (c.EMAIL_TRANSPORT !== 'resend') problems.push('EMAIL_TRANSPORT muss in Produktion "resend" sein');
+      else {
+        if (!c.RESEND_API_KEY) problems.push('E-Mail-Versand erfordert RESEND_API_KEY');
+        if (/@(localhost|example\.)/i.test(c.EMAIL_FROM) || !/@[^>\s]+\.[a-z]{2,}/i.test(c.EMAIL_FROM)) problems.push('EMAIL_FROM braucht eine bei Resend bestätigte Absenderadresse');
+      }
       if (c.STORAGE_DRIVER === 'local') problems.push('STORAGE_DRIVER muss in Produktion "s3" oder "supabase" sein');
       if (c.PAYMENTS_PROVIDER !== 'stripe') problems.push('PAYMENTS_PROVIDER muss in Produktion "stripe" sein');
+      else {
+        const missing = (['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRICE_SUBSCRIPTION', 'STRIPE_PRICE_PERFORMANCE'] as const).filter((k) => !c[k]);
+        if (missing.length) problems.push(`Stripe erfordert ${missing.join(', ')}`);
+        else if (!/^(sk|rk)_live_/.test(c.STRIPE_SECRET_KEY!)) problems.push('STRIPE_SECRET_KEY muss ein Live-Schlüssel sein (sk_live_… bzw. rk_live_…) – Testschlüssel nur in der Testumgebung');
+      }
+      if (!c.OPENAI_API_KEY || !c.ANTHROPIC_API_KEY) problems.push('KI erfordert OPENAI_API_KEY und ANTHROPIC_API_KEY (sonst antwortet der Testmodus)');
+      if (c.SANDBOX_CONNECTIONS === 'enabled') problems.push('SANDBOX_CONNECTIONS=enabled ist in Produktion nicht zulässig');
     } else if (c.STORAGE_DRIVER === 'local' && (env.OKUN_PROCESS !== 'all' || !path.isAbsolute(c.STORAGE_LOCAL_DIR))) {
       // Testumgebung: lokaler Speicher nur, wenn API und Worker im selben Container laufen und auf ein Volume schreiben
       problems.push('STORAGE_DRIVER "local" ist gehostet nur mit OKUN_PROCESS=all und absolutem STORAGE_LOCAL_DIR (Volume) zulässig – sonst "s3" verwenden');
