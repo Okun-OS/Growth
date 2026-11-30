@@ -74,7 +74,10 @@ function start(cfg: Config, root: HTMLElement) {
 
   function track(type: 'page_view' | 'form_start' | 'step_view' | 'form_error', stepKey?: string) {
     if (!live || !cfg.eventUrl) return;
-    const entry = type === 'page_view' ? { utmSource: utm.utm_source, fbclid: Boolean(clickIds.fbclid) || undefined, gclid: Boolean(clickIds.gclid || clickIds.wbraid || clickIds.gbraid) || undefined } : {};
+    const entry =
+      type === 'page_view'
+        ? { utmSource: utm.utm_source, fbclid: Boolean(clickIds.fbclid) || undefined, gclid: Boolean(clickIds.gclid || clickIds.wbraid || clickIds.gbraid) || undefined, adRef: adRef && /^[0-9a-f-]{36}$/i.test(adRef) ? adRef : undefined }
+        : {};
     const body = JSON.stringify({ sessionId: session, type, stepKey, device, testToken: cfg.testToken ?? undefined, ...entry, pageRef });
     fetch(cfg.eventUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true, credentials: 'omit' }).catch(() => undefined);
   }

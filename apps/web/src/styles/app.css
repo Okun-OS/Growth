@@ -6760,3 +6760,12 @@ tr.is-changed td {
 .menu__item--danger {
   color: var(--error);
 }
+
+/* Segmente: Kopf mit Zeitraumauswahl (A05–A07) */
+.segments-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { ads, billingLeadRecords, campaignPlatforms, campaigns, funnelEvents, integrationConnections, leads, withTenant } from '@okun/db';
 import { defaultFormDefinition, formPath, resolveEnding, validateFormDefinition, type FormDefinition } from '@okun/shared';
 import { SandboxPayments } from '@okun/integrations';
@@ -260,8 +260,13 @@ describe('Öffentliche Einreichung (F29–F31, F36)', () => {
     expect(await recordFormEvent(deps, formId, { sessionId: 'sess_12345678', type: 'step_view', stepKey: 'gibtsnicht', device: 'mobile' })).toBe(false);
     const rows = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(funnelEvents).where(eq(funnelEvents.formId, formId)));
     expect(rows).toHaveLength(2);
+    const fresh = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => webFormDetail(deps, tx, formId));
+    expect(fresh.stats).toMatchObject({ views: 1, starts: 0, submits: 0 });
+    // Beobachtungsfenster (A06): die junge Sitzung ist noch offen, kein Abbruch
+    expect(fresh.segments).toMatchObject({ openSessions: 1, byDevice: [] });
+    await backdate(t.tenantId, formId);
     const detail = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => webFormDetail(deps, tx, formId));
-    expect(detail.stats).toMatchObject({ views: 1, starts: 0, submits: 0 });
+    expect(detail.segments.openSessions).toBe(0);
     expect(detail.segments.byDevice).toEqual([expect.objectContaining({ key: 'mobile', sessions: 1 })]);
   });
 
@@ -272,15 +277,28 @@ describe('Öffentliche Einreichung (F29–F31, F36)', () => {
     await recordFormEvent(deps, formId, { sessionId: 'sess_meta_0001', type: 'page_view', device: 'mobile', fbclid: true, utmSource: 'facebook' });
     await recordFormEvent(deps, formId, { sessionId: 'sess_meta_0001', type: 'form_start', device: 'mobile', fbclid: true });
     await recordFormEvent(deps, formId, { sessionId: 'sess_goog_0001', type: 'page_view', device: 'desktop', gclid: true });
+    // Anzeigenbezug (oa): nur Anzeigen dieser Kampagne werden übernommen
+    const [ad] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.insert(ads).values({ tenantId: t.tenantId, campaignId: c.data.campaignId, platform: 'meta', name: 'Quiz-Anzeige', format: 'meta_single_image', content: { headlines: [], descriptions: [], primaryText: '', cta: '', keywords: [], negativeKeywords: [] } }).returning({ id: ads.id }));
+    await recordFormEvent(deps, formId, { sessionId: 'sess_ad_00001', type: 'page_view', device: 'mobile', fbclid: true, adRef: ad!.id });
+    await recordFormEvent(deps, formId, { sessionId: 'sess_ad_00002', type: 'page_view', device: 'mobile', adRef: '00000000-0000-4000-8000-000000000099' });
     const rows = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(funnelEvents).where(eq(funnelEvents.formId, formId)));
     expect(rows.find((r) => r.eventType === 'page_view' && r.sessionId === 'sess_meta_0001')!.source).toEqual({ utm_source: 'facebook', fbclid: true });
+    expect(rows.find((r) => r.sessionId === 'sess_ad_00001')!.source).toEqual({ fbclid: true, oa: ad!.id });
+    expect(rows.find((r) => r.sessionId === 'sess_ad_00002')!.source).toEqual({});
     // Folgeereignisse tragen keine Quelle – die Auswertung ordnet sie der Einstiegsquelle zu
     expect(rows.find((r) => r.eventType === 'form_start')!.source).toEqual({});
+    await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.delete(funnelEvents).where(inArray(funnelEvents.sessionId, ['sess_ad_00001', 'sess_ad_00002'])));
+    await backdate(t.tenantId, formId);
     const detail = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => webFormDetail(deps, tx, formId));
     expect(detail.segments.bySource).toEqual([expect.objectContaining({ key: 'google', sessions: 1, engaged: 0 }), expect.objectContaining({ key: 'meta', sessions: 1, engaged: 1 })]);
     expect(detail.segments.byVersion).toEqual([expect.objectContaining({ key: '1', label: 'Version 1', sessions: 2 })]);
   });
 });
+
+/** Ereignisse aus dem echten Ablauf zurückdatieren, damit Sitzungen außerhalb des Beobachtungsfensters liegen. */
+async function backdate(tenantId: string, formId: string) {
+  await withTenant(deps.db.app, { tenantId }, (tx) => tx.update(funnelEvents).set({ occurredAt: sql`${funnelEvents.occurredAt} - interval '2 hours'` }).where(eq(funnelEvents.formId, formId)));
+}
 
 describe('Mandantentrennung (F36)', () => {
   it('fremde Formulare sind weder bearbeitbar noch über fremde Asset-IDs auslesbar', async () => {

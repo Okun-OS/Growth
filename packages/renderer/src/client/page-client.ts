@@ -20,11 +20,14 @@ function init(cfg: PageConfig | null) {
   // Nur ob eine Klick-ID vorlag (Quellenzuordnung) – der Wert selbst wird nicht an das Tracking gesendet
   const fbclid = query.has('fbclid') || undefined;
   const gclid = query.has('gclid') || query.has('wbraid') || query.has('gbraid') || undefined;
+  // Anzeigenbezug (Parameter `oa` = Anzeigen-ID aus OKUN); der Server prüft ihn gegen die Kampagne
+  const oa = query.get('oa');
+  const adRef = oa && /^[0-9a-f-]{36}$/i.test(oa) ? oa : undefined;
   const session = cfg ? sessionId(cfg.pageId) : '';
   // Ereignisse nur auf veröffentlichten Seiten (nicht in der Vorschau)
   const send = (type: 'page_view' | 'cta_click', stepKey?: string) => {
     if (!cfg) return;
-    const entry = type === 'page_view' ? { utmSource, fbclid, gclid } : {};
+    const entry = type === 'page_view' ? { utmSource, fbclid, gclid, adRef } : {};
     const body = JSON.stringify({ sessionId: session, type, stepKey, device, ...entry, versionId: cfg.versionId, testToken: cfg.testToken ?? undefined });
     fetch(cfg.eventUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true, credentials: 'omit' }).catch(() => undefined);
   };

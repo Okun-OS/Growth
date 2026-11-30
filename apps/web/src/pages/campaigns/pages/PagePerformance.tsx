@@ -60,7 +60,7 @@ export function PagePerformance({ detail }: { detail: PageDetail }) {
       <Notice tone="info" title="Datengrundlage">
         Gezählt werden Sitzungen auf der veröffentlichten Seite (ohne Cookies, Testsitzungen ausgeschlossen). Formularstarts und Abbrüche je Schritt siehst du in der Performance des eingebetteten Formulars. Kosten je Lead und je Termin stehen in der <Link to={`/campaigns/${detail.page.campaignId}`}>Kampagnen-Performance</Link>.
       </Notice>
-      <FunnelSegments data={detail.segments} periodDays={s.periodDays} />
+      <FunnelSegments data={detail.segments} periodDays={s.periodDays} target={{ pageId: detail.page.id }} />
     </div>
   );
 }

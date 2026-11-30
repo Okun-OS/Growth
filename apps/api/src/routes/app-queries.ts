@@ -10,7 +10,9 @@ import {
   campaigns,
   creatives,
   creativeVersions,
+  forms,
   integrationConnections,
+  landingPages,
   leads,
   platformMetricsDaily,
   recommendations,
@@ -24,6 +26,7 @@ import {
   explainBilling,
   customerReleaseNotes,
   exportCreatives,
+  funnelSegments,
   campaignOptions,
   campaignOptimization,
   apiAccessOverview,
@@ -111,6 +114,7 @@ const READ_PERMISSIONS: Record<string, Permission> = {
   '/api/billing/records': 'billing:read',
   '/api/billing/explanation': 'billing:read',
   '/api/release-notes': 'tenant:read',
+  '/api/funnel/segments': 'campaign:read',
 };
 
 function scoped<T>(deps: CoreDeps, req: FastifyRequest, fn: (tx: Tx, auth: TenantAuth) => Promise<T>): Promise<T> {
@@ -488,6 +492,19 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
   app.get('/api/billing', async (req) => {
     const q = z.object({ periodKey: z.string().regex(/^\d{4}-\d{2}$/).optional() }).parse(req.query);
     return scoped(deps, req, async (tx, auth) => billingOverview(tx, auth.tenantId, q.periodKey ?? new Date().toISOString().slice(0, 7)));
+  });
+  // A05–A07: Conversion-Weg nach Gerät, Quelle, Anzeige und Version für einen frei wählbaren Zeitraum
+  app.get('/api/funnel/segments', async (req) => {
+    const q = periodQuery.extend({ formId: z.string().uuid().optional(), pageId: z.string().uuid().optional() }).parse(req.query);
+    if (Boolean(q.formId) === Boolean(q.pageId)) throw new AppError('validation', 'Bitte genau ein Formular oder eine Landingpage angeben.');
+    return scoped(deps, req, async (tx, auth) => {
+      const [exists] = q.formId ? await tx.select({ id: forms.id }).from(forms).where(eq(forms.id, q.formId)) : await tx.select({ id: landingPages.id }).from(landingPages).where(eq(landingPages.id, q.pageId!));
+      if (!exists) throw new AppError('not_found', q.formId ? 'Formular nicht gefunden.' : 'Landingpage nicht gefunden.');
+      const period = await resolveTenantPeriod(tx, auth.tenantId, q.period, { from: q.from, to: q.to });
+      if (period.days > 366) throw new AppError('validation', 'Der Zeitraum darf höchstens 366 Tage umfassen.');
+      const segments = await funnelSegments(tx, q.formId ? { formId: q.formId } : { pageId: q.pageId! }, { range: period.current, tz: period.timezone });
+      return { ...segments, period: { preset: period.preset, from: period.current.from, to: period.current.to, days: period.days } };
+    });
   });
   // SA32: Neuigkeiten (veröffentlichte Kundeneinträge des Änderungsprotokolls)
   app.get('/api/release-notes', async (req) => scoped(deps, req, (tx) => customerReleaseNotes(tx)));

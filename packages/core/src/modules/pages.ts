@@ -32,7 +32,7 @@ import type { CoreDeps } from '../deps.js';
 import { aiJson } from '../ai/gateway.js';
 import { previewToken } from './forms.js';
 import { roleSystemPrompt } from './ai-profiles.js';
-import { funnelSegments } from './funnel-segments.js';
+import { campaignAdId, funnelSegments } from './funnel-segments.js';
 
 // ---------------------------------------------------------------- Schema (nur validierte Komponenten, L40)
 
@@ -637,6 +637,8 @@ export const pageEventSchema = z.object({
   /** Nur Kennzeichen, ob eine Klick-ID der Plattform vorlag – der Wert wird nicht übertragen */
   fbclid: z.boolean().optional(),
   gclid: z.boolean().optional(),
+  /** Anzeigen-ID aus dem Parameter `oa` (nur beim Seitenaufruf; wird gegen die Kampagne geprüft) */
+  adRef: z.uuid().optional(),
   testToken: z.string().max(200).optional(),
 });
 
@@ -645,8 +647,9 @@ export async function recordPageEvent(deps: CoreDeps, tenantSlugValue: string, p
   if (!row || row.versionId !== input.versionId) return false;
   if (input.stepKey && !row.document.sections.some((s) => s.id === input.stepKey)) return false;
   const isTest = Boolean(input.testToken && deps.crypto.verifySignature(`page-test:${row.pageId}`, input.testToken));
-  await withTenant(deps.db.app, { tenantId: row.tenantId, userId: null }, (tx) =>
-    tx
+  await withTenant(deps.db.app, { tenantId: row.tenantId, userId: null }, async (tx) => {
+    const adId = input.type === 'page_view' ? await campaignAdId(tx, input.adRef, row.campaignId) : null;
+    await tx
       .insert(funnelEvents)
       .values({
         tenantId: row.tenantId,
@@ -659,10 +662,10 @@ export async function recordPageEvent(deps: CoreDeps, tenantSlugValue: string, p
         stepKey: input.stepKey ?? null,
         deviceClass: input.device,
         isTest,
-        source: input.type === 'page_view' ? { ...(input.utmSource ? { utm_source: input.utmSource } : {}), ...(input.fbclid ? { fbclid: true } : {}), ...(input.gclid ? { gclid: true } : {}) } : {},
+        source: input.type === 'page_view' ? { ...(input.utmSource ? { utm_source: input.utmSource } : {}), ...(input.fbclid ? { fbclid: true } : {}), ...(input.gclid ? { gclid: true } : {}), ...(adId ? { oa: adId } : {}) } : {},
       })
-      .onConflictDoNothing(),
-  );
+      .onConflictDoNothing();
+  });
   return true;
 }
 

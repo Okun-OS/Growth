@@ -91,7 +91,7 @@ export function PerformanceView({ detail, def }: { detail: FormDetail; def: Form
       <Notice tone="info" title="Datengrundlage">
         Gezählt werden Sitzungen im veröffentlichten Formular (mit aktiviertem JavaScript); Testsitzungen und Testeinreichungen sind ausgeschlossen. Kosten je Lead und je qualifiziertem Termin findest du in der <Link to={`/campaigns/${detail.form.campaignId}`}>Kampagnen-Performance</Link> – Werbeausgaben werden nicht einzelnen Formularen zugerechnet.
       </Notice>
-      <FunnelSegments data={detail.segments} periodDays={s.periodDays} />
+      <FunnelSegments data={detail.segments} periodDays={s.periodDays} target={{ formId: detail.form.id }} />
     </div>
   );
 }

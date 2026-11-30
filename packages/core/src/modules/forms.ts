@@ -46,7 +46,7 @@ import type { CoreDeps } from '../deps.js';
 import { aiJson } from '../ai/gateway.js';
 import { ingestLead } from './leads.js';
 import { roleSystemPrompt } from './ai-profiles.js';
-import { funnelSegments } from './funnel-segments.js';
+import { campaignAdId, funnelSegments } from './funnel-segments.js';
 
 export { validateFormDefinition };
 
@@ -605,11 +605,7 @@ export async function submitPublicForm(deps: CoreDeps, formId: string, input: Pu
   const result = await withTenant(deps.db.app, { tenantId: row.tenantId, userId: null }, async (tx) => {
     // Anzeigenbezug: `oa`-Parameter der Ziel-URL (Anzeigen-ID) → nur Anzeigen dieser Kampagne
     const page = input.pageRef ? await embeddingPage(tx, input.pageRef, row.formId) : null;
-    let adId: string | null = null;
-    if (input.adRef && /^[0-9a-f-]{36}$/i.test(input.adRef)) {
-      const [ad] = await tx.select({ id: ads.id }).from(ads).where(and(eq(ads.id, input.adRef.toLowerCase()), eq(ads.campaignId, row.campaignId)));
-      adId = ad?.id ?? null;
-    }
+    const adId = await campaignAdId(tx, input.adRef, row.campaignId);
     const lead = await ingestLead(tx, row.tenantId, {
       platform: 'okun',
       source: page ? 'okun_page' : 'okun_form',
@@ -649,7 +645,7 @@ export async function submitPublicForm(deps: CoreDeps, formId: string, input: Pu
         eventType: 'form_submit',
         deviceClass: input.device,
         isTest,
-        source: { ...(input.utm.utm_source ? { utm_source: input.utm.utm_source } : {}), ...(input.utm.utm_campaign ? { utm_campaign: input.utm.utm_campaign } : {}), fbclid: Boolean(input.clickIds.fbclid), gclid: Boolean(input.clickIds.gclid || input.clickIds.wbraid || input.clickIds.gbraid) },
+        source: { ...(input.utm.utm_source ? { utm_source: input.utm.utm_source } : {}), ...(input.utm.utm_campaign ? { utm_campaign: input.utm.utm_campaign } : {}), fbclid: Boolean(input.clickIds.fbclid), gclid: Boolean(input.clickIds.gclid || input.clickIds.wbraid || input.clickIds.gbraid), ...(adId ? { oa: adId } : {}) },
       })
       .onConflictDoNothing();
     return lead;
@@ -667,10 +663,12 @@ export const formEventSchema = z.object({
   /** Nur Kennzeichen, ob eine Klick-ID der Plattform vorlag – der Wert wird nicht übertragen */
   fbclid: z.boolean().optional(),
   gclid: z.boolean().optional(),
+  /** Anzeigen-ID aus dem Parameter `oa` (nur beim Seitenaufruf; wird gegen die Kampagne geprüft) */
+  adRef: z.uuid().optional(),
   pageRef: z.uuid().optional(),
 });
 
-/** Funnel-Ereignisse ohne personenbezogene Daten (nur Sitzungs-ID, Schritt, Geräteklasse). */
+/** Funnel-Ereignisse ohne personenbezogene Daten (nur Sitzungs-ID, Schritt, Geräteklasse, Quelle/Anzeige). */
 export async function recordFormEvent(deps: CoreDeps, formId: string, input: z.infer<typeof formEventSchema>) {
   const row = await publishedForm(deps, formId);
   if (!row) return false;
@@ -678,6 +676,7 @@ export async function recordFormEvent(deps: CoreDeps, formId: string, input: z.i
   const isTest = isTestToken(deps, row.formId, input.testToken);
   await withTenant(deps.db.app, { tenantId: row.tenantId, userId: null }, async (tx) => {
     const page = input.pageRef ? await embeddingPage(tx, input.pageRef, row.formId) : null;
+    const adId = input.type === 'page_view' ? await campaignAdId(tx, input.adRef, row.campaignId) : null;
     await tx
       .insert(funnelEvents)
       .values({
@@ -693,7 +692,7 @@ export async function recordFormEvent(deps: CoreDeps, formId: string, input: z.i
         stepKey: input.stepKey ?? null,
         deviceClass: input.device,
         isTest,
-        source: input.type === 'page_view' ? { ...(input.utmSource ? { utm_source: input.utmSource } : {}), ...(input.fbclid ? { fbclid: true } : {}), ...(input.gclid ? { gclid: true } : {}) } : {},
+        source: input.type === 'page_view' ? { ...(input.utmSource ? { utm_source: input.utmSource } : {}), ...(input.fbclid ? { fbclid: true } : {}), ...(input.gclid ? { gclid: true } : {}), ...(adId ? { oa: adId } : {}) } : {},
       })
       .onConflictDoNothing();
   });
