@@ -207,7 +207,7 @@ export async function aiJson<T>(
     await settleReservation(deps, reservation, false);
     await recordUsage(deps, scope, route, provider.id, modelId, {}, err instanceof ExternalServiceError && err.code === 'refusal' ? 'refused' : 'failed', isSandbox).catch(() => undefined);
     if (err instanceof ExternalServiceError) {
-      throw new AppError(err.code === 'not_supported' || err.code === 'not_configured' ? 'not_configured' : 'external_error', err.message);
+      throw new AppError(err.code === 'not_supported' || err.code === 'not_configured' ? 'not_configured' : 'external_error', err.message, { retryable: err.retryable, providerCode: err.code });
     }
     throw err;
   }

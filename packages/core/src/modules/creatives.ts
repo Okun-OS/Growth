@@ -3,7 +3,7 @@
  * Teilergebnisse, Retry ohne Doppelabbuchung), Upload, Versionen mit Ebenen, Qualitätsprüfung,
  * Freigabe und Übergabe an Anzeigenentwürfe. Erstellung und Bearbeitung sind nie eine Veröffentlichung.
  */
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   ads,
@@ -16,6 +16,7 @@ import {
   creativeGenerationJobs,
   creativeVersions,
   creatives,
+  jobs,
   offers,
   withTenant,
   type CreativeBrief,
@@ -25,10 +26,10 @@ import {
   type CreativeLayer,
   type Tx,
 } from '@okun/db';
-import type { ImageRequest } from '@okun/integrations';
+import { ExternalServiceError, type ImageRequest } from '@okun/integrations';
 import { defineAction } from '../actions/framework.js';
 import { AppError, conflict, invalid, notFound, precondition } from '../errors.js';
-import { enqueueJob } from '../jobs.js';
+import { enqueueJob, type JobHelpers } from '../jobs.js';
 import type { CoreDeps } from '../deps.js';
 import { registerJobHandlers } from '../worker/handlers.js';
 import { aiJson, DEFAULT_MONTHLY_AI_LIMIT_MICROS, monthToDateUsageMicros, recordUsage, reserveCost, resolveRoute, settleReservation } from '../ai/gateway.js';
@@ -332,22 +333,46 @@ export const cancelGeneration = defineAction({
   },
 });
 
+/** Verständliche Fehlermeldung für den Auftrag (ohne interne Details wie Anfrage-IDs) */
+function generationError(err: unknown): string {
+  // Fehler der KI-Anbieter kommen direkt (Bilder) oder über das KI-Gateway als AppError (Texte)
+  const ext = err instanceof ExternalServiceError ? { code: err.code, message: err.message } : err instanceof AppError && (err.code === 'external_error' || err.code === 'not_configured') ? { code: String((err.details as { providerCode?: string } | undefined)?.providerCode ?? err.code), message: err.message } : null;
+  if (ext) {
+    if (ext.code === 'rate_limited') return 'Der KI-Dienst ist gerade ausgelastet – die Generierung wird automatisch wiederholt.';
+    if (ext.code === 'refusal') return 'Die KI hat die Anfrage abgelehnt. Bitte die Beschreibung anpassen und erneut starten.';
+    return `KI-Dienst: ${ext.message}`.slice(0, 500);
+  }
+  if (err instanceof z.ZodError) return 'Die KI-Antwort war unvollständig. Bitte erneut starten.';
+  return err instanceof Error ? err.message.slice(0, 500) : 'Fehler bei der Generierung';
+}
+
 /** Worker: Konzepte + Bilder je Variante; bereits erstellte Varianten werden bei Wiederholung übersprungen (keine Doppelabbuchung). */
-export async function runCreativeGeneration(deps: CoreDeps, tenantId: string, generationJobId: string) {
+export async function runCreativeGeneration(deps: CoreDeps, tenantId: string, generationJobId: string, h?: JobHelpers) {
   const scope = { tenantId, userId: null };
   const job = await withTenant(deps.db.app, scope, async (tx) => {
     const [j] = await tx.select().from(creativeGenerationJobs).where(eq(creativeGenerationJobs.id, generationJobId));
     if (!j || ['completed', 'cancelled'].includes(j.status)) return null;
-    await tx.update(creativeGenerationJobs).set({ status: 'running' }).where(eq(creativeGenerationJobs.id, j.id));
+    await tx.update(creativeGenerationJobs).set({ status: 'running', error: null }).where(eq(creativeGenerationJobs.id, j.id));
     return j;
   });
   if (!job) return { skipped: 'not_found_or_done' };
+  // Jeder Fehler wird am Auftrag sichtbar (statt dauerhaft „Wird erstellt“); nicht wiederholbare beenden sofort
+  const failJob = async (err: unknown, createdCount: number): Promise<never> => {
+    const message = generationError(err);
+    await withTenant(deps.db.app, scope, (tx) => tx.update(creativeGenerationJobs).set({ status: createdCount ? 'partial' : 'failed', error: message }).where(eq(creativeGenerationJobs.id, job.id)));
+    const permanent =
+      (err instanceof ExternalServiceError && !err.retryable) ||
+      err instanceof z.ZodError ||
+      (err instanceof AppError && (err.code === 'not_configured' || (err.code === 'external_error' && (err.details as { retryable?: boolean } | undefined)?.retryable === false)));
+    if (h && permanent) h.fatal(message);
+    throw err;
+  };
   const brief = job.brief;
-  let concepts: z.infer<typeof conceptSchema>['concepts'];
+  let concepts: z.infer<typeof conceptSchema>['concepts'] = [];
   let textSandbox = false;
   if (brief.generated?.length) {
     concepts = conceptSchema.parse({ concepts: brief.generated }).concepts;
-  } else {
+  } else try {
     const res = await aiJson<z.infer<typeof conceptSchema>>(deps, { tenantId, campaignId: job.campaignId, actionName: 'creative.generate' }, 'copy', {
       schemaName: 'creative_concepts',
       schema: z.toJSONSchema(conceptSchema, { target: 'draft-7' }) as Record<string, unknown>,
@@ -360,6 +385,8 @@ export async function runCreativeGeneration(deps: CoreDeps, tenantId: string, ge
     concepts = conceptSchema.parse(res.data).concepts.slice(0, brief.variants);
     // Konzepte sichern: eine Wiederholung nach Teilfehler erzeugt keine neuen Texte und keine Zusatzkosten
     await withTenant(deps.db.app, scope, (tx) => tx.update(creativeGenerationJobs).set({ brief: { ...brief, generated: concepts } }).where(eq(creativeGenerationJobs.id, job.id)));
+  } catch (err) {
+    await failJob(err, job.creativeIds.length);
   }
   const route = await resolveRoute(deps, brief.quality === 'premium' ? 'image_premium' : 'image_fast');
   const provider = deps.ai.images.openai ?? deps.ai.images.sandbox;
@@ -373,7 +400,7 @@ export async function runCreativeGeneration(deps: CoreDeps, tenantId: string, ge
     }
     const concept = concepts[k]!;
     const reservation = sandbox ? null : await reserveCost(deps, tenantId, 'creative.image', route.prices.imageMicros ?? 0);
-    let image;
+    let image: Awaited<ReturnType<typeof provider.generate>>['images'][number] | undefined;
     try {
       const res = await provider.generate({
         model: sandbox ? 'okun-testmodus' : route.modelId,
@@ -387,12 +414,15 @@ export async function runCreativeGeneration(deps: CoreDeps, tenantId: string, ge
       await settleReservation(deps, reservation, true);
     } catch (err) {
       await settleReservation(deps, reservation, false);
-      await withTenant(deps.db.app, scope, (tx) =>
-        tx.update(creativeGenerationJobs).set({ status: created.length ? 'partial' : 'failed', error: err instanceof Error ? err.message.slice(0, 500) : 'Fehler bei der Bildgenerierung' }).where(eq(creativeGenerationJobs.id, job.id)),
-      );
-      throw err;
+      await failJob(err, created.length);
     }
-    const asset = await storeGenerated(deps, scope, { buffer: image.data, mimeType: image.mimeType, campaignId: job.campaignId, width: image.width, height: image.height, source: 'ai', altText: concept.headline });
+    const img = image!;
+    let asset: Awaited<ReturnType<typeof storeGenerated>>;
+    try {
+      asset = await storeGenerated(deps, scope, { buffer: img.data, mimeType: img.mimeType, campaignId: job.campaignId, width: img.width, height: img.height, source: 'ai', altText: concept.headline });
+    } catch (err) {
+      return failJob(err, created.length);
+    }
     const creativeId = await withTenant(deps.db.app, scope, async (tx) => {
       const { primary, logo, confirmed, brand } = await brandFor(tx);
       const copy: CreativeCopy = { headline: concept.headline, primaryText: concept.primaryText, description: concept.description, cta: concept.cta, hooks: concept.hooks, keywords: concept.keywords };
@@ -401,7 +431,7 @@ export async function runCreativeGeneration(deps: CoreDeps, tenantId: string, ge
         .insert(creatives)
         .values({ tenantId, campaignId: job.campaignId, name: `Konzept ${String.fromCharCode(65 + k)} – ${APPROACH_LABEL[concept.concept]}`, type: 'image', format: brief.format, status: 'ready', concept: concept.concept, conceptRationale: concept.rationale, platforms: ['meta'], origin: 'ai', createdBy: job.createdBy })
         .returning({ id: creatives.id });
-      const checks = creativeChecks({ copy, layers, format: brief.format, width: image.width, mime: image.mimeType, brandConfirmed: confirmed, hasLogoLayer: Boolean(logo), sandboxImage: sandbox, brand });
+      const checks = creativeChecks({ copy, layers, format: brief.format, width: img.width, mime: img.mimeType, brandConfirmed: confirmed, hasLogoLayer: Boolean(logo), sandboxImage: sandbox, brand });
       const [v] = await tx.insert(creativeVersions).values({ tenantId, creativeId: cr!.id, versionNo: 1, baseAssetId: asset.id, layers, copy, checks, note: textSandbox || sandbox ? 'Testmodus-Entwurf' : 'KI-Entwurf', createdByType: 'ai' }).returning({ id: creativeVersions.id });
       await tx.update(creatives).set({ currentVersionId: v!.id }).where(eq(creatives.id, cr!.id));
       const ids = [...created, cr!.id];
@@ -415,6 +445,32 @@ export async function runCreativeGeneration(deps: CoreDeps, tenantId: string, ge
     await notify(tx, { tenantId, type: 'ai_activity', title: `${created.length} Creative${created.length > 1 ? 's' : ''} erstellt${sandbox ? ' (Testmodus)' : ''}`, body: 'Als Entwurf im Creative Studio gespeichert – bitte prüfen und freigeben.', linkPath: `/campaigns/${job.campaignId}/creatives`, dedupeKey: `creative-job:${job.id}` });
   });
   return { created: created.length, sandbox };
+}
+
+/**
+ * Hängende Aufträge abschließen: „wartet“ bzw. „wird erstellt“ seit über 30 Minuten ohne aktiven Worker-Auftrag
+ * (z. B. nach Absturz oder ausgeschöpften Wiederholungen) → fehlgeschlagen mit Hinweis. Systemrolle nur für den Abgleich.
+ */
+export async function failStaleGenerationJobs(deps: CoreDeps) {
+  const cutoff = new Date(Date.now() - 30 * 60_000);
+  const stale = await deps.db.system
+    .select({ id: creativeGenerationJobs.id, tenantId: creativeGenerationJobs.tenantId, completed: creativeGenerationJobs.variantsCompleted })
+    .from(creativeGenerationJobs)
+    .where(and(inArray(creativeGenerationJobs.status, ['queued', 'running']), lt(creativeGenerationJobs.createdAt, cutoff)));
+  let failed = 0;
+  for (const j of stale) {
+    const active = await deps.db.system
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(and(eq(jobs.queue, 'creative.generate'), eq(jobs.singletonKey, `creative-gen:${j.id}`), inArray(jobs.status, ['queued', 'running'])))
+      .limit(1);
+    if (active.length) continue;
+    await withTenant(deps.db.app, { tenantId: j.tenantId }, (tx) =>
+      tx.update(creativeGenerationJobs).set({ status: j.completed ? 'partial' : 'failed', error: 'Die Generierung wurde nicht abgeschlossen. Bitte erneut starten.', finishedAt: new Date() }).where(and(eq(creativeGenerationJobs.id, j.id), inArray(creativeGenerationJobs.status, ['queued', 'running']))),
+    );
+    failed++;
+  }
+  return { checked: stale.length, failed };
 }
 
 // ---------------------------------------------------------------- Upload, Versionen, Freigabe (S14, S24–S33)
@@ -745,7 +801,8 @@ export async function creativeVersionsOf(tx: Tx, creativeId: string) {
 }
 
 registerJobHandlers((deps) => ({
-  'creative.generate': async (job) => runCreativeGeneration(deps, String(job.tenantId), String(job.payload.generationJobId)),
+  'creative.generate': async (job, h) => runCreativeGeneration(deps, String(job.tenantId), String(job.payload.generationJobId), h),
+  'creative.staleSweep': async () => failStaleGenerationJobs(deps),
 }));
 
 /** S22: Ungenutzte Entwürfe nach Bestätigung löschen – freigegebene, verwendete oder als Master genutzte Creatives nur archivieren. */

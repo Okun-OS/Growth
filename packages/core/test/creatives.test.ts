@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { ads, assets, creativeGenerationJobs, creatives, creativeVersions, jobs, withTenant } from '@okun/db';
-import { buildJobHandlers, contrastRatio, JobWorker, runAction, storeUpload, validateAd, type Actor } from '../src/index.js';
+import { ExternalServiceError } from '@okun/integrations';
+import { buildJobHandlers, contrastRatio, failStaleGenerationJobs, JobWorker, runAction, storeUpload, validateAd, type Actor } from '../src/index.js';
 import { createUserWithTenant, testCore } from './helpers.js';
 
 const deps = testCore();
@@ -68,6 +69,39 @@ describe('Creative Studio (S01–S40)', () => {
     } finally {
       sandbox.generate = original;
     }
+  });
+
+  it('Fehler beim Texten (z. B. abgelehnte KI-Anfrage) werden am Auftrag angezeigt – kein endloses „Wird erstellt“', async () => {
+    const t = await setup();
+    const chat = deps.ai.chat.sandbox;
+    const original = chat.json.bind(chat);
+    chat.json = async () => {
+      throw new ExternalServiceError('anthropic', 'http_400', "output_config.format.schema: For 'array' type, property 'maxItems' is not supported", false);
+    };
+    try {
+      const res = await t.run<{ generationJobId: string }>('creative.generate', { campaignId: t.campaignId, variants: 1 });
+      await drain(t.tenantId);
+      const [job] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creativeGenerationJobs).where(eq(creativeGenerationJobs.id, res.data.generationJobId)));
+      expect(job!.status).toBe('failed');
+      expect(job!.error).toContain('KI-Dienst');
+      // Nicht wiederholbarer Fehler: der Worker-Auftrag endet sofort statt dreimal zu laufen
+      const [w] = await deps.db.system.select().from(jobs).where(and(eq(jobs.tenantId, t.tenantId), eq(jobs.queue, 'creative.generate')));
+      expect(w).toMatchObject({ status: 'failed', attempts: 1 });
+    } finally {
+      chat.json = original;
+    }
+  });
+
+  it('hängende Aufträge ohne aktiven Worker-Auftrag werden nach 30 Minuten abgeschlossen', async () => {
+    const t = await setup();
+    const res = await t.run<{ generationJobId: string }>('creative.generate', { campaignId: t.campaignId, variants: 1 });
+    // Simulierter Altfall: Auftrag „läuft“ seit einer Stunde, der Worker-Auftrag ist erschöpft
+    await deps.db.system.update(jobs).set({ status: 'dead' }).where(and(eq(jobs.tenantId, t.tenantId), eq(jobs.queue, 'creative.generate')));
+    await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.update(creativeGenerationJobs).set({ status: 'running', createdAt: new Date(Date.now() - 3600_000) }).where(eq(creativeGenerationJobs.id, res.data.generationJobId)));
+    const r = await failStaleGenerationJobs(deps);
+    expect(r.failed).toBeGreaterThanOrEqual(1);
+    const [job] = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(creativeGenerationJobs).where(eq(creativeGenerationJobs.id, res.data.generationJobId)));
+    expect(job).toMatchObject({ status: 'failed', error: 'Die Generierung wurde nicht abgeschlossen. Bitte erneut starten.' });
   });
 
   it('Version speichern verlangt neue Freigabe; freigegebene Creatives werden zu gültigen Meta-Anzeigenentwürfen', async () => {

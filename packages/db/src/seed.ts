@@ -68,6 +68,7 @@ const SCHEDULES = [
   { name: 'tenant-export-cleanup', queue: 'privacy.exportCleanup', intervalSeconds: 3600 },
   { name: 'tenant-purge', queue: 'lifecycle.purgeClosedTenants', intervalSeconds: 3600 },
   { name: 'onboarding-track', queue: 'onboarding.track', intervalSeconds: 3600 },
+  { name: 'creative-stale-sweep', queue: 'creative.staleSweep', intervalSeconds: 900 },
 ];
 
 const FLAGS = [

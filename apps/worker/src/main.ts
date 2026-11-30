@@ -13,6 +13,8 @@ async function main() {
     workerId: `${os.hostname()}-${process.pid}`,
     pollIntervalMs: 1000,
     batchSize: 5,
+    // Lange Aufträge (mehrere KI-Bilder, Uploads zu Werbeplattformen) nicht vorzeitig erneut vergeben
+    lockSeconds: 1200,
     log: (level, msg, meta) => (level === 'error' ? console.error : level === 'warn' ? console.warn : console.log)(`[worker] ${msg}`, meta ?? ''),
   });
   worker.start();
