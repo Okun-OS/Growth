@@ -21,6 +21,7 @@ export * from './modules/campaigns.js';
 export * from './modules/kpis.js';
 export * from './modules/leads.js';
 export * from './modules/billing.js';
+export * from './modules/access.js';
 export { decideBilling, normalizePhone, type BillingCandidate, type BillingDecision, type BillingRuleSettings } from './modules/billing-rules.js';
 export * from './ai/gateway.js';
 export * from './actions/extra.js';

@@ -7,6 +7,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CheckCircle2, FlaskConical } from 'lucide-react';
 import { apiPost, errorMessage, newIdempotencyKey, runAction } from '../../app/api';
 import { Button, Card, Notice } from '../../components/ui';
+import { useSession } from '../../app/session';
 
 export default function BillingConfirmPage() {
   const [params] = useSearchParams();
@@ -18,6 +19,7 @@ export default function BillingConfirmPage() {
   const [state, setState] = useState<'idle' | 'working' | 'done' | 'error'>('idle');
   const [message, setMessage] = useState<string | null>(null);
   const idem = useRef(newIdempotencyKey());
+  const { refresh } = useSession();
 
   const confirm = async (sessionId: string) => {
     setState('working');
@@ -82,7 +84,14 @@ export default function BillingConfirmPage() {
               <CheckCircle2 size={22} color="#22c55e" aria-hidden /> {message}
             </p>
             <div>
-              <Button variant="primary" onClick={() => navigate(back)}>
+              <Button
+                variant="primary"
+                onClick={async () => {
+                  // Gebuchter Tarif schaltet den Zugang frei – Sitzung erst jetzt neu laden (sonst wechselt der Seitenrahmen)
+                  await refresh();
+                  navigate(back);
+                }}
+              >
                 Weiter
               </Button>
             </div>

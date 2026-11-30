@@ -712,8 +712,8 @@
       "module": "Workspace & Sicherheit",
       "status": "umgesetzt",
       "impl": "tenants.ts, AccountSettings, team.ts",
-      "tests": "settings-api.test.ts",
-      "note": "MFA, Passwortänderung, Sitzungen, Einladungen"
+      "tests": "settings-api.test.ts, apps/api/test/access-api.test.ts, e2e/onboarding.spec.ts",
+      "note": "MFA, Passwortänderung, Sitzungen, Einladungen; Produktzugang neuer Unternehmen erst nach Tarif oder Demo (Vorgabe OKUN, access.ts, Zugangsseite /access, Superadmin › Freischaltungen)"
     },
     "O09-O11": {
       "module": "Tarifwahl & Vertragsübersicht",
@@ -734,7 +734,7 @@
       "status": "umgesetzt",
       "impl": "onboarding.ts, OnboardingPage",
       "tests": "settings-api.test.ts",
-      "note": "Fortschritt aus echten Daten"
+      "note": "Fortschritt aus echten Daten; Dashboard nach Vorgabe OKUN erst nach Freischaltung (Tarif oder Demo) statt sofort (O16)"
     },
     "O17-O18": {
       "module": "KI-Erstgespräch & Transkription",

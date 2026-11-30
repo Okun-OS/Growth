@@ -14,7 +14,7 @@ export async function registerSandboxRoutes(app: FastifyInstance, deps: CoreDeps
   const payments = deps.external.payments;
   if (!(payments instanceof SandboxPayments) || deps.config.NODE_ENV === 'production') return;
   app.post('/api/sandbox/payments/complete', async (req) => {
-    const auth = requireTenant(req);
+    const auth = requireTenant(req, { allowPending: true });
     if (!roleHas(auth.role, 'billing:manage')) throw new AppError('forbidden', 'Dafür fehlen dir die Berechtigungen.');
     const { sessionId } = z.object({ sessionId: z.string().regex(/^sbx_cs_[a-z0-9-]+$/) }).parse(req.body);
     const result = await payments.getSetupResult(sessionId);

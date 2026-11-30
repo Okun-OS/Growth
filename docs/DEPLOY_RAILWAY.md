@@ -353,6 +353,22 @@ GOOGLE_OAUTH_CLIENT_SECRET=<google-oauth-client-geheimnis>
 LOG_LEVEL=info
 ```
 
+### Zugang neuer Kunden (Demo oder Tarif)
+
+Wer sich selbst registriert, sieht nach dem Anlegen des Unternehmens nur die Seite „Willkommen bei OKUN Growth“: entweder
+**Tarif buchen** (Zugang sofort nach bestätigter Zahlungsmethode) oder **Demo anfragen** (OKUN stimmt den Termin ab und
+schaltet nach der Demo frei: Superadmin → Freischaltungen → „Zugang freischalten“). Der Kundenbereich ist bis dahin auch
+serverseitig gesperrt. Optionale Variablen:
+
+```env
+# Externer Buchungskalender für Demos (z. B. Cal.com) – zeigt zusätzlich „Termin direkt auswählen“
+DEMO_BOOKING_URL=https://cal.com/<okun>/demo
+# Postfach von OKUN, das bei jeder neuen Demo-Anfrage eine E-Mail erhält
+DEMO_REQUEST_EMAIL=<demo-postfach>
+# Nur für interne Testsysteme: Zugang sofort ohne Tarif oder Demo
+# ACCESS_GATE=off
+```
+
 ### Meta live einrichten (Facebook Login for Business)
 
 Kunden verbinden Meta selbst im Integrationscenter („Mit Meta Ads verbinden“). Sie melden sich bei Meta an, wählen

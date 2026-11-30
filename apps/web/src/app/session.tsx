@@ -12,7 +12,7 @@ export interface SessionData {
   mfaEnabled: boolean;
   mfaVerified: boolean;
   activeTenantId: string | null;
-  memberships: { tenantId: string; tenantName: string; role: TenantRole; tenantStatus: string }[];
+  memberships: { tenantId: string; tenantName: string; role: TenantRole; tenantStatus: string; tenantAccess: 'granted' | 'pending' }[];
 }
 
 interface MeResponse {

@@ -44,7 +44,7 @@ export function RequireStaff() {
 }
 
 const SECTIONS: { title: string; items: { to: string; label: string; icon: ReactNode; roles?: StaffRole[]; when?: (s: StaffView) => boolean }[] }[] = [
-  { title: 'Kunden & Accounts', items: [{ to: '/admin/tenants', label: 'Kundenunternehmen', icon: <Building2 size={18} /> }] },
+  { title: 'Kunden & Accounts', items: [{ to: '/admin/tenants', label: 'Kundenunternehmen', icon: <Building2 size={18} /> }, { to: '/admin/access', label: 'Freischaltungen', icon: <KeyRound size={18} /> }] },
   {
     title: 'Betrieb & Abrechnung',
     items: [

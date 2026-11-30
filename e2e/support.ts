@@ -32,8 +32,19 @@ export async function createAccount(context: BrowserContext, opts: { company?: s
   expect(res.ok(), await res.text()).toBeTruthy();
   res = await request.post('/api/workspaces', { headers: H, data: { name: opts.company ?? `E2E Firma ${Date.now().toString(36)}` } });
   expect(res.ok(), await res.text()).toBeTruthy();
-  const { tenantId } = (await res.json()) as { tenantId: string };
+  const { tenantId, access } = (await res.json()) as { tenantId: string; access?: string };
+  // Neue Unternehmen erhalten Zugang erst nach Tarif oder Demo – hier per Testtarif (Testmodus, keine Zahlung)
+  if (access === 'pending') await bookSandboxTariff(context);
   return { email, tenantId };
+}
+
+/** Tarif im Testmodus buchen (Rechnungsdaten, Testzahlungsmethode, verbindliche Bestätigung) */
+export async function bookSandboxTariff(context: BrowserContext, tariff: 'subscription' | 'performance' = 'performance') {
+  await action(context, 'billing.saveDetails', { companyName: 'E2E Testfirma GmbH', street: 'Teststraße 1', postalCode: '10115', city: 'Berlin', country: 'DE' });
+  const start = await action<{ sessionId: string }>(context, 'billing.startTariffSelection', { tariff, acceptTerms: true, returnPath: '/access' });
+  const res = await context.request.post('/api/sandbox/payments/complete', { headers: H, data: { sessionId: start.data.sessionId } });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  await action(context, 'billing.confirmTariff', { tariff, sessionId: start.data.sessionId });
 }
 
 /** Führt eine Aktion über das Aktionsregister aus (wie die Web-App). */

@@ -16,6 +16,7 @@ import { QuickActionsCard } from './AdminReleases';
 import { ClosureQueueNotice, TenantClosureCard } from './AdminClosure';
 import { TenantOnboardingCard } from './AdminOnboarding';
 import { EmergencyPauseButton, EmergencyStopsCard } from './AdminEmergency';
+import { TenantAccessCard, type DemoRequestView } from './AdminAccess';
 
 export function useAdmin<T>(key: unknown[], path: string, params?: Record<string, string | number | undefined>, opts: { enabled?: boolean } = {}) {
   return useQuery({ queryKey: ['admin', ...key], queryFn: () => apiGet<T>(path, params), enabled: opts.enabled ?? true });
@@ -300,6 +301,7 @@ interface TenantRow {
   name: string;
   slug: string;
   status: string;
+  access: 'granted' | 'pending';
   createdAt: string;
   tariff: string | null;
   members: number;
@@ -377,6 +379,12 @@ export function AdminTenantsPage() {
                   </td>
                   <td>
                     <StatusBadge status={r.status} />
+                    {r.access === 'pending' ? (
+                      <>
+                        {' '}
+                        <Badge tone="warning">Zugang ausstehend</Badge>
+                      </>
+                    ) : null}
                   </td>
                   <td>{r.tariff === 'subscription' ? 'Subscription' : r.tariff === 'performance' ? 'Performance' : <span className="muted">–</span>}</td>
                   <td className="num">{r.members}</td>
@@ -416,7 +424,8 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 interface TenantDetail {
-  tenant: { id: string; name: string; slug: string; status: string; createdAt: string; timezone: string };
+  tenant: { id: string; name: string; slug: string; status: string; createdAt: string; timezone: string; access: 'granted' | 'pending'; accessGrantedAt: string | null; accessGrantedVia: string | null };
+  demoRequests: (DemoRequestView & { createdAt: string })[];
   profile: { legalName: string; industry: string; website: string } | null;
   members: { id: string; role: string; status: string; displayName: string | null; email: string; lastLoginAt: string | null }[];
   contracts: { id: string; tariff: string; status: string; priceCents: number; effectiveFrom: string; effectiveTo: string | null; paymentProvider: string }[];
@@ -476,6 +485,7 @@ export function AdminTenantDetailPage() {
           </div>
         }
       />
+      <TenantAccessCard tenantId={d.tenant.id} access={d.tenant.access} grantedAt={d.tenant.accessGrantedAt} grantedVia={d.tenant.accessGrantedVia} demo={d.demoRequests[0] ?? null} />
       <TenantSupportCard tenantId={d.tenant.id} tickets={d.tickets.map((t) => ({ id: t.id, subject: t.subject }))} />
       <TenantClosureCard tenantId={d.tenant.id} />
       <TenantOnboardingCard tenantId={d.tenant.id} active={d.tenant.status === 'active'} />

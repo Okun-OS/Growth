@@ -3,12 +3,13 @@
  * Aktionen aus, die auch Growth AI nutzt (D08, E22). Idempotenz über den Header „Idempotency-Key“.
  */
 import type { FastifyInstance } from 'fastify';
-import { runAction, type CoreDeps } from '@okun/core';
+import { ACCESS_PENDING_ACTIONS, runAction, type CoreDeps } from '@okun/core';
 import { requireTenant } from '../server.js';
 
 export async function registerActionRoutes(app: FastifyInstance, deps: CoreDeps) {
   app.post<{ Params: { name: string } }>('/api/actions/:name', async (req) => {
-    const auth = requireTenant(req);
+    // Ohne Freischaltung nur Tarifbuchung und Demo-Anfrage
+    const auth = requireTenant(req, { allowPending: ACCESS_PENDING_ACTIONS.has(req.params.name) });
     const key = req.headers['idempotency-key'];
     const idempotencyKey = typeof key === 'string' && key.length >= 8 && key.length <= 200 ? key : null;
     const result = await runAction(deps, deps.registry, {

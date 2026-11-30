@@ -263,12 +263,19 @@ export interface TenantAuth {
   userId: string;
 }
 
-export function requireTenant(req: FastifyRequest): TenantAuth {
+/**
+ * Angemeldete Person mit aktivem, freigeschaltetem Unternehmen. Ohne Freischaltung (Demo bzw. Tarif ausstehend) nur,
+ * wenn der Aufruf ausdrücklich zugelassen ist (`allowPending`: Tarifbuchung, Demo-Anfrage, Zugangsstatus).
+ */
+export function requireTenant(req: FastifyRequest, opts: { allowPending?: boolean } = {}): TenantAuth {
   const auth = requireSession(req);
   if (!auth.session.emailVerified) throw new AppError('precondition_failed', 'Bitte bestätige zuerst deine E-Mail-Adresse.', { reason: 'email_unverified' });
   if (!auth.tenantId || !auth.role) throw new AppError('precondition_failed', 'Bitte lege zuerst dein Unternehmen an.', { reason: 'no_tenant' });
   const membership = auth.session.memberships.find((m) => m.tenantId === auth.tenantId);
   if (membership && membership.tenantStatus !== 'active') throw new AppError('forbidden', 'Dieses Unternehmenskonto ist derzeit gesperrt. Bitte wende dich an den OKUN-Support.', { reason: 'tenant_suspended' });
+  if (membership?.tenantAccess === 'pending' && !opts.allowPending) {
+    throw new AppError('precondition_failed', 'Dein Zugang ist noch nicht freigeschaltet. Buche eine Demo oder schließe einen Tarif ab.', { reason: 'access_pending' });
+  }
   return { session: auth.session, tenantId: auth.tenantId, role: auth.role, userId: auth.session.userId };
 }
 

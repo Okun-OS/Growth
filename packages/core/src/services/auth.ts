@@ -155,7 +155,7 @@ export interface SessionInfo {
   mfaEnabled: boolean;
   mfaVerified: boolean;
   activeTenantId: string | null;
-  memberships: { tenantId: string; tenantName: string; role: TenantRole; tenantStatus: string }[];
+  memberships: { tenantId: string; tenantName: string; role: TenantRole; tenantStatus: string; tenantAccess: 'granted' | 'pending' }[];
 }
 
 export async function login(
@@ -209,7 +209,7 @@ export async function resolveSession(deps: CoreDeps, token: string): Promise<Ses
   if (!row || row.u.status !== 'active') return null;
   const [mfa] = await db.select({ confirmedAt: mfaTotp.confirmedAt }).from(mfaTotp).where(eq(mfaTotp.userId, row.u.id));
   const ms = await db
-    .select({ tenantId: memberships.tenantId, role: memberships.role, tenantName: tenants.name, tenantStatus: tenants.status })
+    .select({ tenantId: memberships.tenantId, role: memberships.role, tenantName: tenants.name, tenantStatus: tenants.status, tenantAccess: tenants.access })
     .from(memberships)
     .innerJoin(tenants, eq(tenants.id, memberships.tenantId))
     .where(and(eq(memberships.userId, row.u.id), eq(memberships.status, 'active')));

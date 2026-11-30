@@ -57,7 +57,7 @@ export async function uniqueTenantSlug(deps: CoreDeps, name: string): Promise<st
   return slug;
 }
 
-export async function createTenant(deps: CoreDeps, userId: string, input: { name: string; timezone?: string }): Promise<{ tenantId: string }> {
+export async function createTenant(deps: CoreDeps, userId: string, input: { name: string; timezone?: string; access?: 'granted' | 'pending' }): Promise<{ tenantId: string }> {
   const name = input.name.trim();
   if (name.length < 2 || name.length > 120) throw invalid('Bitte gib einen Unternehmensnamen mit 2–120 Zeichen an.');
   const [user] = await deps.db.system.select().from(users).where(eq(users.id, userId));
@@ -68,7 +68,7 @@ export async function createTenant(deps: CoreDeps, userId: string, input: { name
 
   const tenantId = randomUUID();
   await withTenant(deps.db.app, { tenantId, userId }, async (tx) => {
-    await tx.insert(tenants).values({ id: tenantId, name, slug, timezone: input.timezone ?? 'Europe/Berlin' });
+    await tx.insert(tenants).values({ id: tenantId, name, slug, timezone: input.timezone ?? 'Europe/Berlin', access: input.access ?? 'granted', ...(input.access === 'pending' ? {} : { accessGrantedAt: new Date(), accessGrantedVia: 'staff' as const }) });
     await tx.insert(memberships).values({ tenantId, userId, role: 'owner' });
     await seedTenantDefaults(tx, tenantId, name, userId);
     await writeAudit(tx, { tenantId, actorType: 'user', actorId: userId, action: 'tenant.create', targetType: 'tenant', targetId: tenantId, changes: { name, slug } });

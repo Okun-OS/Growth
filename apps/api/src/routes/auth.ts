@@ -102,9 +102,11 @@ export async function registerAuthRoutes(app: FastifyInstance, deps: CoreDeps) {
   app.post('/api/workspaces', async (req) => {
     const auth = requireSession(req);
     const body = z.object({ name: z.string().min(2).max(120), timezone: z.string().max(64).optional() }).parse(req.body);
-    const { tenantId } = await createTenant(deps, auth.session.userId, body);
-    await switchTenant(deps, { ...auth.session, memberships: [...auth.session.memberships, { tenantId, tenantName: body.name, role: 'owner', tenantStatus: 'active' }] }, tenantId);
-    return { tenantId };
+    // Selbst registrierte Unternehmen: Zugang erst nach Tarifbuchung oder Demo (Vorgabe OKUN)
+    const access = deps.config.ACCESS_GATE === 'off' ? 'granted' : 'pending';
+    const { tenantId } = await createTenant(deps, auth.session.userId, { ...body, access });
+    await switchTenant(deps, { ...auth.session, memberships: [...auth.session.memberships, { tenantId, tenantName: body.name, role: 'owner', tenantStatus: 'active', tenantAccess: access }] }, tenantId);
+    return { tenantId, access };
   });
 
   app.post('/api/workspaces/switch', async (req) => {
@@ -118,7 +120,7 @@ export async function registerAuthRoutes(app: FastifyInstance, deps: CoreDeps) {
     const auth = requireSession(req);
     const { token } = z.object({ token: z.string().min(10).max(200) }).parse(req.body);
     const result = await acceptInvitation(deps, auth.session.userId, auth.session.email, token);
-    await switchTenant(deps, { ...auth.session, memberships: [...auth.session.memberships, { tenantId: result.tenantId, tenantName: '', role: 'viewer', tenantStatus: 'active' }] }, result.tenantId);
+    await switchTenant(deps, { ...auth.session, memberships: [...auth.session.memberships, { tenantId: result.tenantId, tenantName: '', role: 'viewer', tenantStatus: 'active', tenantAccess: 'granted' }] }, result.tenantId);
     return result;
   });
 

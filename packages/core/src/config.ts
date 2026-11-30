@@ -62,6 +62,15 @@ const envSchema = z.object({
   RESEND_API_KEY: optional,
   RESEND_WEBHOOK_SECRET: optional,
   EMAIL_FROM: z.string().default('OKUN Growth <no-reply@localhost>'),
+  /**
+   * Produktzugang neuer Unternehmen (Vorgabe OKUN): erst nach Tarifbuchung oder Demo („demo_or_subscription“, Standard)
+   * bzw. sofort („off“, z. B. für interne Testsysteme).
+   */
+  ACCESS_GATE: z.enum(['demo_or_subscription', 'off']).default('demo_or_subscription'),
+  /** Optional: externer Buchungskalender für Demos (z. B. Cal.com-Link) */
+  DEMO_BOOKING_URL: optional.refine((v) => !v || /^https:\/\/\S+$/.test(v), 'DEMO_BOOKING_URL muss eine https-Adresse sein'),
+  /** Optional: Postfach von OKUN für neue Demo-Anfragen */
+  DEMO_REQUEST_EMAIL: optional.refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'DEMO_REQUEST_EMAIL muss eine E-Mail-Adresse sein'),
 
   OPENAI_API_KEY: optional,
   ANTHROPIC_API_KEY: optional,

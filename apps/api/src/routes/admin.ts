@@ -44,6 +44,11 @@ import {
   rollbackInput,
   setGlobalStop,
   setTenantStatus,
+  adminAccessQueue,
+  adminGrantAccess,
+  adminUpdateDemoRequest,
+  demoRequestUpdateInput,
+  grantAccessInput,
   staffConfirmMfa,
   staffLogin,
   staffLogout,
@@ -149,6 +154,10 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: CoreDeps) 
   app.get('/api/admin/tenants', async (req) => adminTenants(deps, req.staff, tenantFilter.parse(req.query)));
   app.get<{ Params: { id: string } }>('/api/admin/tenants/:id', async (req) => adminTenantDetail(deps, req.staff, z.string().uuid().parse(req.params.id)));
   app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/status', async (req) => setTenantStatus(deps, req.staff, tenantStatusInput.parse({ ...(req.body as object), tenantId: req.params.id })));
+  // Zugang neuer Kunden: offene Demo-Anfragen, Freischaltung nach Demo
+  app.get('/api/admin/access', async (req) => ({ items: await adminAccessQueue(deps, req.staff) }));
+  app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/access', async (req) => adminGrantAccess(deps, req.staff, grantAccessInput.parse({ ...(req.body as object), tenantId: req.params.id })));
+  app.post<{ Params: { id: string } }>('/api/admin/demo-requests/:id', async (req) => adminUpdateDemoRequest(deps, req.staff, demoRequestUpdateInput.parse({ ...(req.body as object), id: req.params.id })));
   app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/billing-rules', async (req) => adminSetBillingRules(deps, req.staff, z.string().uuid().parse(req.params.id), req.body));
   app.post<{ Params: { id: string } }>('/api/admin/tenants/:id/ai-limit', async (req) => setAiLimit(deps, req.staff, aiLimitInput.parse({ ...(req.body as object), tenantId: req.params.id })));
 

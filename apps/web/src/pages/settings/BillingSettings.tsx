@@ -25,7 +25,7 @@ import { useSession } from '../../app/session';
 import { Badge, Button, Card, Field, Input, Modal, Notice, SandboxBadge, Select, Skeleton } from '../../components/ui';
 import { CostExplanation } from './CostExplanation';
 
-interface BillingDetails {
+export interface BillingDetails {
   companyName: string;
   street: string;
   postalCode: string;
@@ -56,7 +56,7 @@ interface RecordsData {
 
 const PLATFORM_LABEL: Record<string, string> = { meta: 'Meta', google: 'Google', okun: 'OKUN', external: 'Externe Website', manual: 'Manuell', import: 'Import' };
 
-const TARIFFS = {
+export const TARIFFS = {
   subscription: { name: 'Growth Subscription', price: '199 €', unit: 'pro Monat', text: 'Feste monatliche Softwaregebühr. Keine Gebühr je Lead.' },
   performance: { name: 'Growth Performance', price: '50 €', unit: 'je gültigem Lead', text: 'Keine Grundgebühr. Abgerechnet werden nur gültige, abrechenbare Leads.' },
 } as const;
@@ -321,7 +321,7 @@ function LeadDefinition({ settings }: { settings: BillingData['settings'] }) {
 }
 
 /** O11–O13: Vertragsübersicht und verbindliche Bestätigung; Zahlungsmethode beim Zahlungsdienstleister. */
-function TariffModal({ tariff, details, onClose }: { tariff: 'subscription' | 'performance' | null; details: BillingDetails | null; onClose: () => void }) {
+export function TariffModal({ tariff, details, onClose, returnPath = '/settings/billing' }: { tariff: 'subscription' | 'performance' | null; details: BillingDetails | null; onClose: () => void; returnPath?: string }) {
   const navigate = useNavigate();
   const [accepted, setAccepted] = useState(false);
   const start = useActionMutation<{ tariff: string; acceptTerms: true; returnPath: string }, { url: string; sessionId: string; provider: string }>('billing.startTariffSelection', {
@@ -343,7 +343,7 @@ function TariffModal({ tariff, details, onClose }: { tariff: 'subscription' | 'p
       footer={
         <>
           <Button onClick={onClose}>Abbrechen</Button>
-          <Button variant="primary" loading={start.isPending} disabled={!accepted || !details} onClick={() => start.mutate({ tariff, acceptTerms: true, returnPath: '/settings/billing' })}>
+          <Button variant="primary" loading={start.isPending} disabled={!accepted || !details} onClick={() => start.mutate({ tariff, acceptTerms: true, returnPath })}>
             Weiter zur Zahlungsmethode
           </Button>
         </>

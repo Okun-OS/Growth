@@ -1,6 +1,7 @@
 /**
- * Registrierung bis Kundenbereich (O01–O07, D01–D06): E-Mail-Bestätigung über die Entwicklungs-Outbox,
- * Anmeldung, Unternehmen anlegen; Hauptnavigation mit genau drei Bereichen, keine permanente Sidebar,
+ * Registrierung bis Kundenbereich (O01–O13, D01–D06): E-Mail-Bestätigung über die Entwicklungs-Outbox,
+ * Anmeldung, Unternehmen anlegen, Zugang erst nach Tarif (Testmodus) bzw. Demo; Hauptnavigation mit genau drei
+ * Bereichen, keine permanente Sidebar,
  * Einstellungen über das Profilmenü.
  */
 import { expect, test } from '@playwright/test';
@@ -29,7 +30,29 @@ test('Registrierung, Bestätigung, Anmeldung und Unternehmen anlegen', async ({ 
   await expect(page).toHaveURL(/onboarding\/workspace/);
   await page.getByLabel('Unternehmensname').fill('Sommer Solar GmbH');
   await page.getByRole('button', { name: 'Workspace anlegen' }).click();
-  await expect(page).not.toHaveURL(/onboarding\/workspace/);
+
+  // Zugang erst nach Tarif oder Demo: Kundenbereich ist gesperrt, auch per direktem Aufruf
+  await expect(page).toHaveURL(/\/access$/);
+  await expect(page.getByRole('heading', { name: 'Willkommen bei OKUN Growth' })).toBeVisible();
+  await page.goto('/overview');
+  await expect(page).toHaveURL(/\/access$/);
+  await expect(page.getByRole('button', { name: 'Demo anfragen' })).toBeVisible();
+
+  // Direkt starten: Tarif im Testmodus buchen → Zugang sofort freigeschaltet
+  await page.getByRole('button', { name: 'Auswählen' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Firmenname').fill('Sommer Solar GmbH');
+  await dialog.getByLabel('Straße und Hausnummer').fill('Sonnenallee 12');
+  await dialog.getByLabel('Postleitzahl').fill('10115');
+  await dialog.getByLabel('Ort').fill('Berlin');
+  await dialog.getByRole('button', { name: 'Rechnungsdaten speichern' }).click();
+  await expect(dialog.getByText('Rechnung an')).toBeVisible();
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Weiter zur Zahlungsmethode' }).click();
+  await page.getByRole('button', { name: 'Test-Zahlungsmethode bestätigen' }).click();
+  await expect(page.getByText(/Tarif Growth Subscription .* aktiv/)).toBeVisible();
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await expect(page).toHaveURL(/\/onboarding$/);
 
   await page.goto('/overview');
   const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });

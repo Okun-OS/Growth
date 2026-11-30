@@ -6836,3 +6836,51 @@ tr.is-changed td {
   overflow-wrap: anywhere;
   font-size: 13px;
 }
+
+/* Zugang freischalten (Demo oder Tarif) */
+.access__head {
+  margin: 28px 0 18px;
+}
+.access__head h1 {
+  font-size: 32px;
+  margin: 0 0 6px;
+}
+.access__options {
+  align-items: start;
+}
+.access__tariff {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+  border-radius: 14px;
+}
+.access__price {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 2px 0 4px;
+}
+.access__foot {
+  margin-top: 18px;
+  text-align: center;
+}
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+}
+@media (max-width: 640px) {
+  .access__tariff {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

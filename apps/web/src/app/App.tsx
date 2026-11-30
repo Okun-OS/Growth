@@ -6,7 +6,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SessionProvider, useSession } from './session';
-import { AppShell } from '../components/shell/AppShell';
+import { AppShell, BareShell } from '../components/shell/AppShell';
 import { EnvironmentBanner } from '../components/EnvironmentBanner';
 import { Skeleton, ToastProvider } from '../components/ui';
 import {
@@ -47,6 +47,7 @@ const AdminChangelogPage = lazy(() => adminReleases().then((m) => ({ default: m.
 const AdminAssistantPage = lazy(() => import('../pages/admin/AdminAssistant').then((m) => ({ default: m.AdminAssistantPage })));
 const AdminOutboxPage = lazy(() => import('../pages/admin/AdminAssistant').then((m) => ({ default: m.AdminOutboxPage })));
 const AdminAccountPage = lazy(() => import('../pages/admin/AdminAccount').then((m) => ({ default: m.AdminAccountPage })));
+const AdminAccessPage = lazy(() => import('../pages/admin/AdminAccess').then((m) => ({ default: m.AdminAccessPage })));
 const AdminSupportPage = lazy(() => adminPages().then((m) => ({ default: m.AdminSupportPage })));
 const AdminAuditPage = lazy(() => adminPages().then((m) => ({ default: m.AdminAuditPage })));
 const adminSupport = () => import('../pages/admin/AdminSupportPages');
@@ -60,6 +61,7 @@ const SettingsPage = lazy(() => import('../pages/settings/SettingsPage'));
 const CompanyProfilePage = lazy(() => import('../pages/company/CompanyProfilePage'));
 const IntegrationsCenterPage = lazy(() => import('../pages/integrations/IntegrationsCenterPage'));
 const BillingConfirmPage = lazy(() => import('../pages/settings/BillingConfirmPage'));
+const AccessGatePage = lazy(() => import('../pages/onboarding/AccessGatePage'));
 const InviteAcceptPage = lazy(() => import('../pages/auth/InviteAcceptPage'));
 const DevMailPage = lazy(() => import('../pages/DevMailPage'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
@@ -96,6 +98,17 @@ function RequireApp() {
   if (!session.activeTenantId) return <Navigate to="/onboarding/workspace" replace />;
   const active = session.memberships.find((m) => m.tenantId === session.activeTenantId);
   if (active && active.tenantStatus !== 'active') return <TenantInactivePage />;
+  // Zugang noch nicht freigeschaltet (Demo bzw. Tarif ausstehend): nur die Rückkehr von der Tarifbuchung
+  if (active?.tenantAccess === 'pending') {
+    if (location.pathname !== '/billing/confirm') return <Navigate to="/access" replace />;
+    return (
+      <BareShell>
+        <Suspense fallback={<div className="page"><Skeleton height={300} /></div>}>
+          <Outlet />
+        </Suspense>
+      </BareShell>
+    );
+  }
   return (
     <AppShell>
       <Suspense fallback={<div className="page"><Skeleton height={300} /></div>}>
@@ -148,6 +161,7 @@ const router = createBrowserRouter([
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/verify-pending', element: <RequireSession><VerifyPendingPage /></RequireSession> },
       { path: '/onboarding/workspace', element: <RequireSession><WorkspacePage /></RequireSession> },
+      { path: '/access', element: <RequireSession><Suspense fallback={<Splash />}><AccessGatePage /></Suspense></RequireSession> },
       { path: '/dev/mail', element: <DevMailPage /> },
       { path: '/auth/invite', element: <InviteAcceptPage /> },
       { path: '/legal/:doc', element: <LegalPage /> },
@@ -159,6 +173,7 @@ const router = createBrowserRouter([
           { index: true, element: <AdminOverviewPage /> },
           { path: 'tenants', element: <AdminTenantsPage /> },
           { path: 'tenants/:id', element: <AdminTenantDetailPage /> },
+          { path: 'access', element: <AdminAccessPage /> },
           { path: 'billing', element: <AdminBillingPage /> },
           { path: 'ai', element: <AdminAiPage /> },
           { path: 'system', element: <AdminSystemPage /> },

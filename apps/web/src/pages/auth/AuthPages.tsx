@@ -2,7 +2,7 @@
  * Registrierung, Anmeldung, E-Mail-Bestätigung, Passwort-Reset, MFA (O01–O08).
  * Meldungen bewusst generisch (Schutz vor Konto-Enumeration).
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MailCheck, ShieldCheck } from 'lucide-react';
@@ -207,7 +207,11 @@ export function VerifyEmailPage() {
   const [params] = useSearchParams();
   const { refresh, session } = useSession();
   const [state, setState] = useState<'pending' | 'ok' | 'error'>('pending');
+  const started = useRef(false);
   useEffect(() => {
+    // Den Einmal-Link nur einmal einlösen (StrictMode/Neuladen); ein Erfolg wird nie zum Fehler herabgestuft
+    if (started.current) return;
+    started.current = true;
     const token = params.get('token') ?? params.get('token_hash');
     if (!token) {
       setState('error');
@@ -215,10 +219,10 @@ export function VerifyEmailPage() {
     }
     apiPost<{ ok: boolean }>('/api/auth/verify', { token })
       .then(async (r) => {
-        setState(r.ok ? 'ok' : 'error');
+        setState((s) => (s === 'ok' || r.ok ? 'ok' : 'error'));
         await refresh();
       })
-      .catch(() => setState('error'));
+      .catch(() => setState((s) => (s === 'ok' ? s : 'error')));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (

@@ -20,12 +20,21 @@ export const tenants = pgTable(
     /** Globaler Not-Aus für eigene automatisierte Aktionen dieses Mandanten (A04, P39). */
     automationEmergencyStop: boolean('automation_emergency_stop').notNull().default(false),
     suspendedReason: text('suspended_reason'),
+    /**
+     * Produktzugang (Vorgabe OKUN): Selbst registrierte Unternehmen starten mit „pending“ und erhalten Zugang erst nach
+     * gebuchtem Tarif (sofort) oder nach einer Demo (Freischaltung durch OKUN). Bestehende und von OKUN angelegte
+     * Unternehmen sind freigeschaltet.
+     */
+    access: text('access').$type<'granted' | 'pending'>().notNull().default('granted'),
+    accessGrantedAt: ts('access_granted_at'),
+    accessGrantedVia: text('access_granted_via').$type<'subscription' | 'demo' | 'staff'>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     uniqueIndex('tenants_slug_uq').on(t.slug),
     check('tenants_status_ck', sql`${t.status} in ('pending','active','suspended','cancelled')`),
+    check('tenants_access_ck', sql`${t.access} in ('granted','pending')`),
   ],
 );
 

@@ -13,6 +13,7 @@ import {
   billingSettings,
   campaignPlatforms,
   campaigns,
+  demoRequests,
   companyProfiles,
   contacts,
   featureFlags,
@@ -258,6 +259,7 @@ export async function adminTenants(deps: CoreDeps, staff: StaffSession | null, f
       name: tenants.name,
       slug: tenants.slug,
       status: tenants.status,
+      access: tenants.access,
       createdAt: tenants.createdAt,
       tariff: activeContract,
       members: sql<number>`(select count(*) from ${memberships} where ${memberships.tenantId} = ${qcol(tenants.id)} and ${memberships.status} = 'active')::int`,
@@ -304,6 +306,7 @@ export async function adminTenantDetail(deps: CoreDeps, staff: StaffSession | nu
   const audit = await db.select({ id: auditLog.id, action: auditLog.action, actorType: auditLog.actorType, createdAt: auditLog.createdAt, targetType: auditLog.targetType }).from(auditLog).where(eq(auditLog.tenantId, tenantId)).orderBy(desc(auditLog.id)).limit(25);
   return {
     tenant: t,
+    demoRequests: await db.select().from(demoRequests).where(eq(demoRequests.tenantId, tenantId)).orderBy(desc(demoRequests.createdAt)).limit(5),
     profile: profile ?? null,
     members,
     contracts,

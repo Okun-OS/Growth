@@ -53,9 +53,9 @@ export function WorkspacePage() {
               setError(null);
               creating.current = true;
               try {
-                await apiPost('/api/workspaces', { name, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin' });
+                const created = await apiPost<{ tenantId: string; access?: 'granted' | 'pending' }>('/api/workspaces', { name, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin' });
                 await refresh();
-                navigate('/onboarding', { replace: true });
+                navigate(created.access === 'pending' ? '/access' : '/onboarding', { replace: true });
               } catch (err) {
                 creating.current = false;
                 setError(errorMessage(err));

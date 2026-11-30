@@ -64,6 +64,7 @@ import {
   profileStatus,
   resolveTenantPeriod,
   type CoreDeps,
+  accessOverview,
 } from '@okun/core';
 import { CONVERSION_PATHS, LEAD_PLATFORMS, LEAD_SOURCES, PERIOD_PRESETS, PIPELINE_STAGES, QUALIFICATION_STATUSES, roleHas, type Permission } from '@okun/shared';
 import { requireTenant, type TenantAuth } from '../server.js';
@@ -117,8 +118,11 @@ const READ_PERMISSIONS: Record<string, Permission> = {
   '/api/funnel/segments': 'campaign:read',
 };
 
+/** Lesende Endpunkte, die auch ohne Freischaltung nötig sind (Tarifbuchung auf der Zugangsseite) */
+const PENDING_READABLE = new Set(['/api/billing']);
+
 function scoped<T>(deps: CoreDeps, req: FastifyRequest, fn: (tx: Tx, auth: TenantAuth) => Promise<T>): Promise<T> {
-  const auth = requireTenant(req);
+  const auth = requireTenant(req, { allowPending: PENDING_READABLE.has(req.routeOptions.url ?? '') });
   const permission = READ_PERMISSIONS[req.routeOptions.url ?? ''];
   if (!permission) throw new AppError('forbidden', 'Für diesen Bereich ist keine Leseberechtigung definiert.');
   if (!roleHas(auth.role, permission)) throw new AppError('forbidden', 'Dafür fehlen dir die Berechtigungen.');
@@ -486,6 +490,12 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
         revenue: { cents: eur ? Number(eur.cents) : null, currency: 'EUR', deals: eur?.n ?? 0, otherCurrencies: revenueRows.filter((r) => (r.currency ?? 'EUR') !== 'EUR').map((r) => r.currency) },
       };
     });
+  });
+
+  // ------------------------------------------------------------ Zugang (Demo oder Tarif ausstehend)
+  app.get('/api/access', async (req) => {
+    const auth = requireTenant(req, { allowPending: true });
+    return withTenant(deps.db.app, { tenantId: auth.tenantId, userId: auth.userId }, (tx) => accessOverview(deps, tx, auth.tenantId));
   });
 
   // ------------------------------------------------------------ Abrechnung (B07–B08)

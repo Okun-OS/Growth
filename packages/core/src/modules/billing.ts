@@ -29,6 +29,7 @@ import { AppError, isExclusionViolation, notFound, precondition } from '../error
 import type { CoreDeps } from '../deps.js';
 import { writeAudit } from '../audit.js';
 import { notify } from './notifications.js';
+import { grantTenantAccess } from './access.js';
 
 export const TERMS_VERSION = 'tarifbedingungen-entwurf-2026-11';
 
@@ -196,6 +197,10 @@ export const confirmTariff = defineAction({
         })
         .returning();
       await writeAudit(ctx.tx, { tenantId: ctx.tenantId, actorType: 'user', actorId: ctx.actor.userId, action: 'billing.tariff_activated', targetType: 'tariff_contract', targetId: contract!.id, changes: { tariff: input.tariff, provider: payments.id } });
+      // Gebuchter Tarif schaltet den Produktzugang sofort frei (Vorgabe OKUN)
+      if (await grantTenantAccess(ctx.tx, ctx.tenantId, 'subscription')) {
+        await writeAudit(ctx.tx, { tenantId: ctx.tenantId, actorType: 'user', actorId: ctx.actor.userId, action: 'tenant.access_granted', targetType: 'tenant', targetId: ctx.tenantId, changes: { via: 'subscription' } });
+      }
       return {
         data: { contractId: contract!.id, tariff: input.tariff, isSandbox: payments.mode === 'sandbox' },
         summary: `Tarif ${input.tariff === 'subscription' ? 'Growth Subscription (199 € / Monat)' : 'Growth Performance (50 € je abrechenbarem Lead)'} aktiv${payments.mode === 'sandbox' ? ' – Testmodus, keine echte Zahlung' : ''}`,
