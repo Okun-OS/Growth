@@ -79,6 +79,8 @@ const envSchema = z.object({
 
   /** Testverbindungen (Sandbox-Adapter) im Integrationscenter zulassen. In Produktion standardmäßig aus. */
   SANDBOX_CONNECTIONS: z.enum(['enabled', 'disabled']).optional(),
+  /** Nur Entwicklung/Tests: Webhook-Ziele in privaten Netzen erlauben (in Produktion immer gesperrt) */
+  WEBHOOK_PRIVATE_TARGETS: z.enum(['allowed', 'blocked']).optional(),
 
   SENTRY_DSN: optional,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -88,6 +90,7 @@ export type AppConfig = z.infer<typeof envSchema> & {
   isProduction: boolean;
   /** Testverbindungen erlaubt (klar gekennzeichnet; nie als Produktiverfolg) */
   sandboxConnections: boolean;
+  webhookPrivateTargets: boolean;
   isTest: boolean;
   /** Liste der aktiven Adapter für transparente Kennzeichnung in UI und Superadmin */
   adapterModes: Record<string, 'live' | 'sandbox' | 'not_configured'>;
@@ -128,5 +131,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   };
 
   const sandboxConnections = c.SANDBOX_CONNECTIONS ? c.SANDBOX_CONNECTIONS === 'enabled' : !isProduction;
-  return { ...c, STORAGE_LOCAL_DIR: resolveFromRoot(c.STORAGE_LOCAL_DIR), isProduction, isTest: c.NODE_ENV === 'test', adapterModes, sandboxConnections };
+  const webhookPrivateTargets = !isProduction && c.WEBHOOK_PRIVATE_TARGETS === 'allowed';
+  return { ...c, STORAGE_LOCAL_DIR: resolveFromRoot(c.STORAGE_LOCAL_DIR), isProduction, isTest: c.NODE_ENV === 'test', adapterModes, sandboxConnections, webhookPrivateTargets };
 }

@@ -4909,3 +4909,24 @@ tr.is-changed td {
   align-items: flex-start;
   gap: 4px;
 }
+
+/* ------------------------------------------------------------------ API & Webhooks (I33, I34) */
+.api-endpoint {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-soft);
+  background: var(--surface-2);
+}
+.api-docs p {
+  margin: 8px 0;
+}
+.api-code {
+  margin: 8px 0;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+  border: 1px solid var(--border-soft);
+  font-size: 12px;
+  overflow-x: auto;
+  white-space: pre;
+}

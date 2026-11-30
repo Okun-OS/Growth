@@ -10,6 +10,7 @@ const AccountSettings = lazy(() => import('./AccountSettings'));
 const CompanySettings = lazy(() => import('./CompanySettings'));
 const BrandSettings = lazy(() => import('./BrandSettings'));
 const IntegrationsSettings = lazy(() => import('./IntegrationsSettings'));
+const ApiSettings = lazy(() => import('./ApiSettings'));
 const TeamSettings = lazy(() => import('./TeamSettings'));
 const BillingSettings = lazy(() => import('./BillingSettings'));
 const NotificationSettings = lazy(() => import('./NotificationSettings'));
@@ -20,6 +21,7 @@ const SECTIONS = [
   { key: 'company', label: 'Unternehmensprofil', el: CompanySettings },
   { key: 'brand', label: 'Markenidentität', el: BrandSettings },
   { key: 'integrations', label: 'Integrationen', el: IntegrationsSettings },
+  { key: 'api', label: 'API & Webhooks', el: ApiSettings },
   { key: 'team', label: 'Team & Berechtigungen', el: TeamSettings },
   { key: 'billing', label: 'Abrechnung & Preismodell', el: BillingSettings },
   { key: 'notifications', label: 'Benachrichtigungen', el: NotificationSettings },

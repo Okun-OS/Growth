@@ -28,6 +28,8 @@ import { conflict, notFound, precondition } from '../errors.js';
 import { enqueueJob } from '../jobs.js';
 import { registerJobHandlers } from '../worker/handlers.js';
 import { calendarFor } from './setter-runtime.js';
+import { eventActor } from './leads.js';
+import { appointmentPayload, emitWebhookEvent } from './api-access.js';
 
 // ---------------------------------------------------------------- Qualifizierung (LC08, U22)
 
@@ -137,8 +139,10 @@ export const createAppointment = defineAction({
       .values({ tenantId: ctx.tenantId, leadId: l.id, campaignId: l.campaignId, provider: 'manual', startsAt: start, endsAt: end, timezone: t?.tz ?? 'Europe/Berlin', status: 'confirmed', qualified: input.qualified ?? l.qualificationStatus === 'qualified', bookedBy: 'user' })
       .returning({ id: appointments.id });
     if (['new', 'qualifying', 'qualified'].includes(l.pipelineStage)) await ctx.tx.update(leads).set({ pipelineStage: 'appointment', updatedAt: new Date() }).where(eq(leads.id, l.id));
-    await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: l.id, type: 'appointment', actorType: ctx.actor.type === 'ai' ? 'ai' : 'user', actorId: ctx.actor.userId, summary: `Termin erfasst (manuell): ${start.toISOString()}${input.note ? ` – ${input.note}` : ''}`, payload: { appointmentId: a!.id } });
+    await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: l.id, type: 'appointment', actorType: eventActor(ctx.actor), actorId: ctx.actor.userId, summary: `Termin erfasst (manuell): ${start.toISOString()}${input.note ? ` – ${input.note}` : ''}`, payload: { appointmentId: a!.id } });
     await enqueueJob(ctx.tx, 'crm.syncLead', { tenantId: ctx.tenantId, payload: { leadId: l.id }, singletonKey: `crm-lead:${l.id}` });
+    const ap = await appointmentPayload(ctx.tx, a!.id);
+    if (ap) await emitWebhookEvent(ctx.tx, ctx.tenantId, 'appointment.booked', ap);
     return { data: { appointmentId: a!.id }, summary: 'Termin erfasst (manueller Termin, kein Kalendereintrag)', object: { type: 'appointment', id: a!.id, linkPath: '/leads/appointments' } };
   },
 });
@@ -160,8 +164,10 @@ export const setAppointmentStatus = defineAction({
     if (input.status === 'cancelled' && a.externalEventId && a.connectionId) {
       await enqueueJob(ctx.tx, 'appointments.cancelExternal', { tenantId: ctx.tenantId, payload: { appointmentId: a.id }, singletonKey: `appt-cancel:${a.id}` });
     }
-    await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: a.leadId, type: 'appointment', actorType: ctx.actor.type === 'ai' ? 'ai' : 'user', actorId: ctx.actor.userId, summary: `Termin ${APPT_STATUS_LABEL[input.status]}${input.note ? ` – ${input.note}` : ''}`, payload: { appointmentId: a.id, status: input.status } });
+    await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: a.leadId, type: 'appointment', actorType: eventActor(ctx.actor), actorId: ctx.actor.userId, summary: `Termin ${APPT_STATUS_LABEL[input.status]}${input.note ? ` – ${input.note}` : ''}`, payload: { appointmentId: a.id, status: input.status } });
     await enqueueJob(ctx.tx, 'crm.syncLead', { tenantId: ctx.tenantId, payload: { leadId: a.leadId }, singletonKey: `crm-lead:${a.leadId}` });
+    const ap = await appointmentPayload(ctx.tx, a.id);
+    if (ap) await emitWebhookEvent(ctx.tx, ctx.tenantId, 'appointment.updated', ap);
     return { data: input, summary: `Termin als ${APPT_STATUS_LABEL[input.status]} markiert${input.status === 'cancelled' && a.externalEventId ? ' – Kalenderstornierung beauftragt' : ''}`, object: { type: 'appointment', id: a.id, linkPath: '/leads/appointments' } };
   },
 });
@@ -189,6 +195,8 @@ export const rescheduleAppointment = defineAction({
       .returning({ id: appointments.id });
     await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: a.leadId, type: 'appointment', actorType: 'user', actorId: ctx.actor.userId, summary: `Termin umgebucht auf ${start.toISOString()}`, payload: { from: a.id, to: n!.id } });
     await enqueueJob(ctx.tx, 'crm.syncLead', { tenantId: ctx.tenantId, payload: { leadId: a.leadId }, singletonKey: `crm-lead:${a.leadId}` });
+    const ap = await appointmentPayload(ctx.tx, n!.id);
+    if (ap) await emitWebhookEvent(ctx.tx, ctx.tenantId, 'appointment.updated', { ...ap, rescheduled: true });
     return { data: { appointmentId: n!.id }, summary: 'Termin umgebucht', object: { type: 'appointment', id: n!.id, linkPath: '/leads/appointments' } };
   },
 });

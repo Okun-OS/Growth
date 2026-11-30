@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 306 · 🟡 teilweise: 125 · 🧪 Testadapter: 21 · ⬜ offen: 79 · ⛔ blockiert: 13 · 📄 dokumentiert: 3
+547 Funktions-IDs erkannt. ✅ umgesetzt: 309 · 🟡 teilweise: 125 · 🧪 Testadapter: 21 · ⬜ offen: 76 · ⛔ blockiert: 13 · 📄 dokumentiert: 3
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -25,7 +25,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 31 · 🟡 teilweise: 8 · 🧪 Testadapter: 1 |
 | KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 28 · 🟡 teilweise: 8 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
 | Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 19 · ⬜ offen: 14 · 🟡 teilweise: 7 |
-| Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 14 · ⬜ offen: 11 · ⛔ blockiert: 4 · 🟡 teilweise: 10 · 🧪 Testadapter: 1 |
+| Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 17 · ⬜ offen: 8 · ⛔ blockiert: 4 · 🟡 teilweise: 10 · 🧪 Testadapter: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 9 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 21 · ⛔ blockiert: 3 · 🟡 teilweise: 7 · 🧪 Testadapter: 4 · ⬜ offen: 5 |
 | Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 22 · 🟡 teilweise: 7 · ⬜ offen: 11 |
@@ -491,7 +491,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 |---|---|---|---|---|---|---|---|
 | I01 | Integrationen | 92 | Integrationen | ✅ umgesetzt | IntegrationsSettings | settings-api.test.ts |  |
 | I02 | Daten-Synchronisation | 92 | Sync, API, Rechte, Einstellungen | ⬜ offen | — | — |  |
-| I03 | API & Webhooks | 92 | Sync, API, Rechte, Einstellungen | ⬜ offen | — | — |  |
+| I03 | API & Webhooks | 92 | API & Webhooks | ✅ umgesetzt | Einstellungen › API & Webhooks (ApiSettings), nur Inhaber/Admin | apps/api/test/public-api.test.ts |  |
 | I04 | Zugriffsrechte | 92 | Sync, API, Rechte, Einstellungen | ⬜ offen | — | — |  |
 | I05 | Einstellungen | 93 | Sync, API, Rechte, Einstellungen | ⬜ offen | — | — |  |
 | I06 | Kennzahlen | 93 | Kennzahlen, Protokoll, Bibliothek, Details | ✅ umgesetzt | integrations.ts, IntegrationsSettings | settings-api.test.ts | Nur produktiv konfigurierte Adapter als live verfügbar |
@@ -521,8 +521,8 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | I30 | Fehlererkennung | 96 | Import, Feedback, Sync | 🟡 teilweise | Worker-Jobs | — |  |
 | I31 | Wiederholung und Abgleich | 96 | Wiederholung & Abgleich | ✅ umgesetzt | Job-Queue, externe Referenzen | lead-followups.test.ts, publishing.test.ts |  |
 | I32 | Benachrichtigungen | 96 | Benachrichtigungen | 🟡 teilweise | notify() | — |  |
-| I33 | API-Zugang | 96 | API-Zugang & Webhooks | ⬜ offen | — | — |  |
-| I34 | Webhooks | 96 | API-Zugang & Webhooks | ⬜ offen | — | — |  |
+| I33 | API-Zugang | 96 | API-Zugang | ✅ umgesetzt | api-access.ts (Schlüssel mit Rechten, Ablauf, Rotation, Widerruf, Testschlüssel), REST-API v1 (public-api.ts), Dokumentation | apps/api/test/public-api.test.ts | Klartext nur einmal angezeigt; Hash gespeichert; externe/kostenpflichtige Aktionen über API gesperrt |
+| I34 | Webhooks | 96 | Webhooks | ✅ umgesetzt | Ereignisse lead.created/updated, appointment.booked/updated; HMAC-Signatur mit Zeitstempel, Testereignis, Zustellprotokoll, Wiederholung, Schutz vor internen Zielen | apps/api/test/public-api.test.ts |  |
 | I35 | Aktivitätsprotokoll | 96 | Aktivitätsprotokoll | ✅ umgesetzt | integrationLogs | — |  |
 | I36 | Growth AI Optimierung | 97 | Growth AI Optimierung | ⬜ offen | — | — |  |
 | I37 | Rollen und Zugriffsrechte | 97 | Rollen & Geheimnisse | ✅ umgesetzt | Leserechte fail-closed, AES-GCM | settings-api.test.ts |  |

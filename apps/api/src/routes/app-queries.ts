@@ -23,6 +23,7 @@ import {
   billingOverview,
   campaignOptions,
   campaignOptimization,
+  apiAccessOverview,
   campaignSeries,
   campaignCostBreakdown,
   computeKpis,
@@ -93,6 +94,7 @@ const READ_PERMISSIONS: Record<string, Permission> = {
   '/api/billing': 'billing:read',
   '/api/integrations': 'integration:read',
   '/api/integrations/logs': 'integration:read',
+  '/api/integrations/api-access': 'integration:manage',
   '/api/billing/records': 'billing:read',
 };
 
@@ -349,6 +351,7 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
 
   // ------------------------------------------------------------ Integrationscenter (I01–I40)
   app.get('/api/integrations', async (req) => scoped(deps, req, (tx) => integrationOverview(tx, deps.config)));
+  app.get('/api/integrations/api-access', async (req) => scoped(deps, req, async (tx) => ({ ...(await apiAccessOverview(tx)), apiBaseUrl: `${deps.config.API_BASE_URL}/api/v1` })));
   app.get('/api/integrations/logs', async (req) => {
     const q = z.object({ connectionId: z.string().uuid().optional() }).parse(req.query);
     return scoped(deps, req, (tx) => integrationLog(tx, q.connectionId));

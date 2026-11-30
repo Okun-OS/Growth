@@ -37,6 +37,7 @@ import { enqueueJob } from '../jobs.js';
 import { decideBilling, normalizeEmail, normalizePhone } from './billing-rules.js';
 import { notify } from './notifications.js';
 import { writeAudit } from '../audit.js';
+import { emitWebhookEvent, leadPayload } from './api-access.js';
 
 /** Kennung in utm_campaign, die OKUN Growth an Ziel-URLs verwalteter Anzeigen anhängt. */
 export function trackingCampaignTag(campaignId: string) {
@@ -90,6 +91,11 @@ async function activeTariffAt(tx: Tx, at: Date): Promise<{ tariff: Tariff | 'non
     .where(and(inArray(tariffContracts.status, ['active', 'ended']), lte(tariffContracts.effectiveFrom, at), or(isNull(tariffContracts.effectiveTo), gt(tariffContracts.effectiveTo, at))))
     .limit(1);
   return c ? { tariff: c.tariff, contractId: c.id } : { tariff: 'none', contractId: null };
+}
+
+/** Akteur für Lead-Aktivitäten: Mensch, KI, System oder Integration (API-Schlüssel). */
+export function eventActor(actor: { type: string }): 'user' | 'ai' | 'system' | 'integration' {
+  return actor.type === 'ai' ? 'ai' : actor.type === 'integration' ? 'integration' : actor.type === 'system' ? 'system' : 'user';
 }
 
 /** Rundlauf-Zuweisung unter Zeilensperre; überspringt inaktive Mitglieder und Betrachter. */
@@ -346,6 +352,8 @@ export async function ingestLead(tx: Tx, tenantId: string, input: LeadIngestInpu
     await notify(tx, { tenantId, type: 'lead_new', title: `Neuer Lead: ${who}`, body: duplicateOf ? 'Dublette eines bestehenden Kontakts' : '', linkPath: `/leads?lead=${l.id}`, dedupeKey: `lead:${l.id}`, email: false });
   }
   await enqueueJob(tx, 'setter.leadReceived', { tenantId, payload: { leadId: l.id }, singletonKey: `setter-lead:${l.id}` });
+  const payload = await leadPayload(tx, l.id);
+  if (payload) await emitWebhookEvent(tx, tenantId, 'lead.created', payload);
   await enqueueJob(tx, 'crm.syncLead', { tenantId, payload: { leadId: l.id }, singletonKey: `crm-lead:${l.id}`, runAt: new Date(Date.now() + 5_000) });
 
   return { leadId: l.id, contactId: c.id, created: true, duplicateOfLeadId: duplicateOf, billingStatus: decision.status };
@@ -476,7 +484,7 @@ export const updateLead = defineAction({
     if (fields.phone !== undefined) set.phoneNormalized = normalizePhone(fields.phone).e164;
     if (tags) set.tags = tags;
     await ctx.tx.update(contacts).set(set).where(eq(contacts.id, l.contactId));
-    await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId, type: 'edited', actorType: ctx.actor.type === 'ai' ? 'ai' : 'user', actorId: ctx.actor.userId, summary: 'Kontaktdaten bearbeitet', payload: { fields: Object.keys(fields) } });
+    await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId, type: 'edited', actorType: eventActor(ctx.actor), actorId: ctx.actor.userId, summary: 'Kontaktdaten bearbeitet', payload: { fields: Object.keys(fields) } });
     return { data: { leadId }, summary: 'Lead gespeichert', object: { type: 'lead', id: leadId, linkPath: `/leads?lead=${leadId}` } };
   },
 });
@@ -505,8 +513,10 @@ export const setLeadStage = defineAction({
       set.wonAt = null;
     }
     await ctx.tx.update(leads).set(set).where(eq(leads.id, l.id));
-    await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: l.id, type: 'stage_changed', actorType: ctx.actor.type === 'ai' ? 'ai' : 'user', actorId: ctx.actor.userId, summary: `Status: ${l.pipelineStage} → ${input.stage}`, payload: { from: l.pipelineStage, to: input.stage } });
+    await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: l.id, type: 'stage_changed', actorType: eventActor(ctx.actor), actorId: ctx.actor.userId, summary: `Status: ${l.pipelineStage} → ${input.stage}`, payload: { from: l.pipelineStage, to: input.stage } });
     await enqueueJob(ctx.tx, 'crm.syncLead', { tenantId: ctx.tenantId, payload: { leadId: l.id }, singletonKey: `crm-lead:${l.id}`, runAt: new Date(Date.now() + 5_000) });
+    const payload = await leadPayload(ctx.tx, l.id);
+    if (payload) await emitWebhookEvent(ctx.tx, ctx.tenantId, 'lead.updated', { ...payload, change: { stage: { from: l.pipelineStage, to: input.stage } } });
     return { data: { leadId: l.id, stage: input.stage }, summary: `Lead in „${input.stage}“ verschoben`, object: { type: 'lead', id: l.id, linkPath: `/leads?lead=${l.id}` } };
   },
 });
@@ -523,7 +533,9 @@ export const setLeadQualification = defineAction({
     const l = await loadLead(ctx.tx, input.leadId);
     const details = [...l.scoreDetails, { criterion: `Manuelle Korrektur: ${input.reason}`, points: 0, source: (ctx.actor.type === 'ai' ? 'ai' : 'manual') as 'ai' | 'manual', hypothesis: ctx.actor.type === 'ai' }];
     await ctx.tx.update(leads).set({ qualificationStatus: input.status, score: input.score === undefined ? l.score : input.score, scoreDetails: details, updatedAt: new Date() }).where(eq(leads.id, l.id));
-    await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: l.id, type: 'qualification_changed', actorType: ctx.actor.type === 'ai' ? 'ai' : 'user', actorId: ctx.actor.userId, summary: `Qualifizierung: ${l.qualificationStatus} → ${input.status}`, payload: { reason: input.reason } });
+    await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: l.id, type: 'qualification_changed', actorType: eventActor(ctx.actor), actorId: ctx.actor.userId, summary: `Qualifizierung: ${l.qualificationStatus} → ${input.status}`, payload: { reason: input.reason } });
+    const payload = await leadPayload(ctx.tx, l.id);
+    if (payload) await emitWebhookEvent(ctx.tx, ctx.tenantId, 'lead.updated', { ...payload, change: { qualificationStatus: { from: l.qualificationStatus, to: input.status } } });
     return { data: { leadId: l.id }, summary: 'Qualifizierung aktualisiert (Abrechnung unverändert)' };
   },
 });
@@ -543,7 +555,7 @@ export const assignLead = defineAction({
       if (!u) throw notFound('Teammitglied');
     }
     await ctx.tx.update(leads).set({ assigneeUserId: input.userId, updatedAt: new Date() }).where(eq(leads.id, l.id));
-    await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: l.id, type: 'assignment', actorType: ctx.actor.type === 'ai' ? 'ai' : 'user', actorId: ctx.actor.userId, summary: input.userId ? 'Zuständigkeit zugewiesen' : 'Zuständigkeit entfernt', payload: { userId: input.userId } });
+    await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: l.id, type: 'assignment', actorType: eventActor(ctx.actor), actorId: ctx.actor.userId, summary: input.userId ? 'Zuständigkeit zugewiesen' : 'Zuständigkeit entfernt', payload: { userId: input.userId } });
     return { data: { leadId: l.id }, summary: 'Zuständigkeit gespeichert' };
   },
 });
@@ -559,7 +571,7 @@ export const addLeadNote = defineAction({
   async handler(ctx, input) {
     await loadLead(ctx.tx, input.leadId);
     const [n] = await ctx.tx.insert(leadNotes).values({ tenantId: ctx.tenantId, leadId: input.leadId, body: input.body, authorId: ctx.actor.userId, authorType: ctx.actor.type === 'ai' ? 'ai' : 'user' }).returning();
-    await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: input.leadId, type: 'note', actorType: ctx.actor.type === 'ai' ? 'ai' : 'user', actorId: ctx.actor.userId, summary: 'Notiz hinzugefügt', payload: { noteId: n!.id } });
+    await ctx.tx.insert(leadEvents).values({ tenantId: ctx.tenantId, leadId: input.leadId, type: 'note', actorType: eventActor(ctx.actor), actorId: ctx.actor.userId, summary: 'Notiz hinzugefügt', payload: { noteId: n!.id } });
     return { data: n!, summary: 'Notiz gespeichert', object: { type: 'lead', id: input.leadId, linkPath: `/leads?lead=${input.leadId}` } };
   },
 });

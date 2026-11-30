@@ -28,6 +28,8 @@ export interface ActionResult<T = unknown> {
   data: T;
   summary: string;
   object?: { type: string; id: string; linkPath?: string };
+  /** Einmalig angezeigte Geheimnisse (z. B. API-Schlüssel) – werden nicht gespeichert */
+  ephemeral?: Record<string, string>;
 }
 
 async function parse<T>(res: Response): Promise<T> {

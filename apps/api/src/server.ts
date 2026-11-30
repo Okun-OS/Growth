@@ -16,6 +16,7 @@ import { registerActionRoutes } from './routes/actions.js';
 import { registerDevRoutes } from './routes/dev.js';
 import { registerAppRoutes } from './routes/index.js';
 import { registerAdminRoutes } from './routes/admin.js';
+import { registerPublicApiRoutes } from './routes/public-api.js';
 
 export const SESSION_COOKIE = 'okun_session';
 
@@ -75,7 +76,8 @@ export async function buildServer(deps: CoreDeps): Promise<FastifyInstance> {
     // CSRF-Schutz für API-Aufrufe der Web-App
     const url = req.url;
     const isApi = url.startsWith('/api/');
-    const exempt = url.startsWith('/api/webhooks/') || url.startsWith('/api/public/');
+    // Server-zu-Server: Webhooks (Signatur), öffentliche Formulare (Token) und API v1 (Bearer-Schlüssel, keine Cookies)
+    const exempt = url.startsWith('/api/webhooks/') || url.startsWith('/api/public/') || url.startsWith('/api/v1/');
     if (isApi && !exempt && !SAFE_METHODS.has(req.method)) {
       if (req.headers['x-okun-request'] !== '1') {
         return reply.code(403).send({ error: { code: 'forbidden', message: 'Anfrage ohne gültigen Sicherheits-Header.' } });
@@ -85,7 +87,7 @@ export async function buildServer(deps: CoreDeps): Promise<FastifyInstance> {
         return reply.code(403).send({ error: { code: 'forbidden', message: 'Unzulässige Herkunft der Anfrage.' } });
       }
     }
-    const token = req.cookies[SESSION_COOKIE];
+    const token = url.startsWith('/api/v1/') ? undefined : req.cookies[SESSION_COOKIE];
     if (token) {
       const session = await resolveSession(deps, token);
       if (session) {
@@ -117,6 +119,7 @@ export async function buildServer(deps: CoreDeps): Promise<FastifyInstance> {
   await registerActionRoutes(app, deps);
   await registerAppRoutes(app, deps);
   await registerAdminRoutes(app, deps);
+  await registerPublicApiRoutes(app, deps);
   if (!deps.config.isProduction) await registerDevRoutes(app, deps);
 
   return app;

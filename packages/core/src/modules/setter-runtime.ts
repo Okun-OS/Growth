@@ -59,6 +59,7 @@ import { registerJobHandlers } from '../worker/handlers.js';
 import { applyContactStop } from './leads.js';
 import { notify } from './notifications.js';
 import { searchKnowledge } from './knowledge.js';
+import { appointmentPayload, emitWebhookEvent } from './api-access.js';
 import { composeReply, handoverText, planReply, slotListText, toSlotOffers, type ReplyContext, type SlotOffer } from './setter-ai.js';
 
 type ConversationRow = typeof conversations.$inferSelect;
@@ -939,6 +940,8 @@ export async function processReply(deps: CoreDeps, tenantId: string, conversatio
         await tx.insert(leadEvents).values({ tenantId, leadId, type: 'appointment', actorType: 'ai', summary: `Termin gebucht: ${booking.slot.label}${booking.mode === 'sandbox' ? ' (Testkalender – kein echter Termin)' : ''}`, payload: { appointmentId, conversationId: cur.id } });
         await notify(tx, { tenantId, userId: cur.humanOwnerUserId, type: 'appointment_booked', title: 'Neuer Termin über WhatsApp gebucht', body: booking.slot.label, linkPath: `/leads/setter?c=${cur.id}`, dedupeKey: `wa-appt:${appointmentId}` });
         await enqueueJob(tx, 'crm.syncLead', { tenantId, payload: { leadId }, singletonKey: `crm-lead:${leadId}` });
+        const ap = await appointmentPayload(tx, appointmentId);
+        if (ap) await emitWebhookEvent(tx, tenantId, 'appointment.booked', ap);
         await cancelQueuedAiMessages(tx, [cur.id], 'booked', ['followup']);
         if (def.booking.reminderHoursBefore && def.booking.reminderTemplateId) {
           const runAt = new Date(new Date(booking.slot.start).getTime() - def.booking.reminderHoursBefore * 3600_000);

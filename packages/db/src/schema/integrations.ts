@@ -152,6 +152,7 @@ export const apiKeys = pgTable(
 export const webhookEndpoints = pgTable('webhook_endpoints', {
   id: pk(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
+  name: text('name').notNull().default(''),
   url: text('url').notNull(),
   events: jsonb('events').$type<string[]>().notNull(),
   secretEncrypted: text('secret_encrypted').notNull(),
@@ -172,6 +173,10 @@ export const webhookDeliveries = pgTable(
     attempts: integer('attempts').notNull().default(0),
     responseCode: integer('response_code'),
     nextRetryAt: ts('next_retry_at'),
+    /** Nutzdaten bis zur endgültigen Zustellung; danach entfernt (Datensparsamkeit) */
+    payload: jsonb('payload').$type<Record<string, unknown> | null>(),
+    lastError: text('last_error'),
+    deliveredAt: ts('delivered_at'),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('webhook_deliveries_uq').on(t.endpointId, t.eventId), index('webhook_deliveries_pending_idx').on(t.status).where(sql`${t.status} = 'pending'`)],

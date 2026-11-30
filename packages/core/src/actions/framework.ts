@@ -25,6 +25,11 @@ export interface Actor {
   userId: string | null;
   role: TenantRole | null;
   staffId?: string | null;
+  /** Nur bei API-Schlüsseln (type „integration“): ausdrücklich gewährte Rechte (I33, I37) */
+  apiPermissions?: Permission[];
+  apiKeyId?: string | null;
+  /** Testschlüssel: erzeugt und sieht nur Testleads */
+  apiTest?: boolean;
 }
 
 export interface ActionContext {
@@ -48,6 +53,11 @@ export interface ActionOutcome<O> {
   /** Verständliche Bestätigung dessen, was tatsächlich gespeichert wurde */
   summary: string;
   object?: ActionObjectRef;
+  /**
+   * Einmalig anzuzeigende Werte (z. B. neuer API-Schlüssel, Webhook-Geheimnis). Werden an den Aufrufer
+   * zurückgegeben, aber weder im Ausführungsprotokoll noch im Audit-Log gespeichert (I38).
+   */
+  ephemeral?: Record<string, string>;
 }
 
 export interface ActionDefinition<S extends z.ZodType = z.ZodType, O = unknown> {
@@ -134,6 +144,12 @@ export interface RunActionResult<O = unknown> {
 
 function assertPermitted(def: AnyAction, actor: Actor): void {
   if (actor.type === 'system') return;
+  if (actor.type === 'integration') {
+    // API-Schlüssel: nur ausdrücklich gewährte Rechte, keine externen oder kostenpflichtigen Aktionen
+    if (!actor.apiPermissions?.includes(def.permission)) throw forbidden(`Der API-Schlüssel hat keine Berechtigung für „${def.title}“.`);
+    if (def.effect === 'external' || def.effect === 'cost') throw forbidden(`„${def.title}“ ist über die API nicht verfügbar.`);
+    return;
+  }
   if (actor.type === 'staff') {
     throw forbidden('Supportzugriffe nutzen den gesonderten, protokollierten Supportweg.');
   }
@@ -224,9 +240,11 @@ export async function runAction<O = unknown>(deps: CoreDeps, registry: ActionReg
         { deps, tx, tenantId: req.tenantId, actor: req.actor, requestId, aiConversationId: req.aiConversationId ?? null, executionId },
         input,
       );
+      // Einmalige Geheimnisse nie persistieren
+      const { ephemeral: _secret, ...stored } = outcome;
       await tx
         .update(actionExecutions)
-        .set({ status: 'succeeded', result: outcome as never, finishedAt: new Date() })
+        .set({ status: 'succeeded', result: stored as never, finishedAt: new Date() })
         .where(eq(actionExecutions.id, executionId));
       await writeAudit(tx, {
         tenantId: req.tenantId,

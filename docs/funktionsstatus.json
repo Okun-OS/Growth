@@ -1023,13 +1023,6 @@
       "tests": "—",
       "note": ""
     },
-    "I33-I34": {
-      "module": "API-Zugang & Webhooks",
-      "status": "offen",
-      "impl": "—",
-      "tests": "—",
-      "note": ""
-    },
     "I35": {
       "module": "Aktivitätsprotokoll",
       "status": "umgesetzt",
@@ -2015,6 +2008,27 @@
       "status": "umgesetzt",
       "impl": "qualification.saveProfile/deleteProfile (qualification_profiles)",
       "tests": "packages/core/test/lead-center.test.ts",
+      "note": ""
+    },
+    "I03": {
+      "module": "API & Webhooks",
+      "status": "umgesetzt",
+      "impl": "Einstellungen › API & Webhooks (ApiSettings), nur Inhaber/Admin",
+      "tests": "apps/api/test/public-api.test.ts",
+      "note": ""
+    },
+    "I33": {
+      "module": "API-Zugang",
+      "status": "umgesetzt",
+      "impl": "api-access.ts (Schlüssel mit Rechten, Ablauf, Rotation, Widerruf, Testschlüssel), REST-API v1 (public-api.ts), Dokumentation",
+      "tests": "apps/api/test/public-api.test.ts",
+      "note": "Klartext nur einmal angezeigt; Hash gespeichert; externe/kostenpflichtige Aktionen über API gesperrt"
+    },
+    "I34": {
+      "module": "Webhooks",
+      "status": "umgesetzt",
+      "impl": "Ereignisse lead.created/updated, appointment.booked/updated; HMAC-Signatur mit Zeitstempel, Testereignis, Zustellprotokoll, Wiederholung, Schutz vor internen Zielen",
+      "tests": "apps/api/test/public-api.test.ts",
       "note": ""
     }
   }
