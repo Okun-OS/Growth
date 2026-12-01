@@ -8,7 +8,8 @@
     "./forms": "./src/forms.ts",
     "./pages": "./src/pages.ts",
     "./setter": "./src/setter.ts",
-    "./knowledge": "./src/knowledge.ts"
+    "./knowledge": "./src/knowledge.ts",
+    "./tracking": "./src/tracking.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

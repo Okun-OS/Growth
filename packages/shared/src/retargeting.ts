@@ -5,14 +5,17 @@
  */
 import { z } from 'zod';
 
-export const RETARGETING_SOURCES = ['lead_form', 'facebook_page', 'instagram'] as const;
+export const RETARGETING_SOURCES = ['lead_form', 'facebook_page', 'instagram', 'website'] as const;
 export type RetargetingSource = (typeof RETARGETING_SOURCES)[number];
 
 export const RETARGETING_SOURCE_LABEL: Record<RetargetingSource, string> = {
   lead_form: 'Formular geöffnet, aber nicht abgeschickt',
   facebook_page: 'Interaktion mit deiner Facebook-Seite oder deinen Anzeigen',
   instagram: 'Interaktion mit deinem Instagram-Profil oder deinen Anzeigen',
+  website: 'Besuch deiner OKUN-Landingpage ohne Anfrage (Meta-Pixel, nur mit Einwilligung)',
 };
+/** Meta: Website-Besucher (Pixel) höchstens 180 Tage */
+export const META_WEBSITE_MAX_DAYS = 180;
 
 export interface RetargetingSettings {
   enabled: boolean;
@@ -36,7 +39,7 @@ export const retargetingInput = z.object({
   enabled: z.boolean(),
   sharePercent: z.number().int().min(5).max(50),
   windowDays: z.number().int().min(1).max(180),
-  sources: z.array(z.enum(RETARGETING_SOURCES)).min(1).max(3),
+  sources: z.array(z.enum(RETARGETING_SOURCES)).min(1).max(4),
 });
 export type RetargetingInput = z.infer<typeof retargetingInput>;
 
@@ -81,6 +84,8 @@ export interface RetargetingAppliedState {
   sources: RetargetingSource[];
   mainCents: number;
   retargetingCents: number;
+  /** Pixel und Seitenpfade der Quelle „Website-Besucher“ beim Übertragen (Änderung → Regel aktualisieren) */
+  websiteKey?: string;
   appliedAt: string;
   audience?: RetargetingAudienceState | null;
 }

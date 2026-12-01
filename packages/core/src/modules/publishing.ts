@@ -28,6 +28,7 @@ import {
   integrationResources,
   platformMetricsDaily,
   tenants,
+  landingPages,
   publishJobs,
   publishRequests,
   tariffContracts,
@@ -51,6 +52,7 @@ import { trackingCampaignTag } from './leads.js';
 import { connectionUsageAllowed } from './integrations.js';
 import { markLiveConnectionExpired } from './live-connect.js';
 import { googleLeadWebhookKey, googleLeadWebhookUrl } from './lead-webhooks.js';
+import { trackingRow } from './tracking.js';
 
 const NAME: Record<Platform, string> = { meta: 'Meta', google: 'Google' };
 
@@ -169,15 +171,29 @@ export interface RetargetingPlan {
   applied: RetargetingAppliedState | null;
   existing: Record<string, string>;
   missingRtAds: (typeof ads.$inferSelect)[];
+  /** Website-Besucher (Meta-Pixel) als Quelle: Pixel und Pfade der veröffentlichten OKUN-Seiten der Kampagne */
+  website: { pixelId: string; paths: string[] } | null;
   /** Es gibt Retargeting-Änderungen zu übertragen, auch ohne neue Anzeigen */
   pending: boolean;
+}
+
+/** Pixel und Seitenpfade für die Quelle „Website-Besucher“ (nur mit eingerichtetem Tracking) */
+async function retargetingWebsite(tx: Tx, c: CampaignRow): Promise<RetargetingPlan['website']> {
+  if (!c.retargeting?.enabled || !c.retargeting.sources.includes('website')) return null;
+  const t = await trackingRow(tx);
+  if (!t?.enabled || !t.metaPixelId) return null;
+  const [tenant] = await tx.select({ slug: tenants.slug }).from(tenants).limit(1);
+  const pages = await tx.select({ slug: landingPages.slug }).from(landingPages).where(and(eq(landingPages.campaignId, c.id), eq(landingPages.status, 'published')));
+  const webForms = await tx.select({ id: forms.id }).from(forms).where(and(eq(forms.campaignId, c.id), eq(forms.channel, 'web'), eq(forms.status, 'ready')));
+  const paths = [...pages.map((p) => `/p/${tenant?.slug}/${p.slug}`), ...webForms.map((f) => `/p/f/${f.id}`)];
+  return paths.length && tenant ? { pixelId: t.metaPixelId, paths } : null;
 }
 
 /**
  * Retargeting-Plan einer Meta-Kampagne: Was soll laufen, was läuft bereits bei Meta, was ist zu übertragen
  * (Zielgruppe, Anzeigengruppe, Budgetaufteilung, Retargeting-Varianten bereits laufender Anzeigen)?
  */
-export function retargetingPlan(c: CampaignRow, row: { externalIds: Record<string, string>; retargetingState: RetargetingAppliedState | null } | null, budgetCents: number, missingRtAds: AdRow[]): RetargetingPlan | null {
+export function retargetingPlan(c: CampaignRow, row: { externalIds: Record<string, string>; retargetingState: RetargetingAppliedState | null } | null, budgetCents: number, missingRtAds: AdRow[], website: RetargetingPlan['website'] = null): RetargetingPlan | null {
   if (!c.platforms.includes('meta')) return null;
   const settings = retargetingOf(c.retargeting);
   const applied = row?.retargetingState ?? null;
@@ -194,7 +210,7 @@ export function retargetingPlan(c: CampaignRow, row: { externalIds: Record<strin
       applied.retargetingCents !== split?.retargetingCents ||
       missingRtAds.length > 0
     : Boolean(applied?.enabled);
-  return { settings, active, split, applied, existing: row?.externalIds ?? {}, missingRtAds: active ? missingRtAds : [], pending };
+  return { settings, active, split, applied, existing: row?.externalIds ?? {}, missingRtAds: active ? missingRtAds : [], website: active ? website : null, pending };
 }
 
 export async function preflightCampaign(deps: CoreDeps, tx: Tx, campaignId: string, onlyPlatforms?: Platform[]) {
@@ -234,7 +250,7 @@ export async function preflightCampaign(deps: CoreDeps, tx: Tx, campaignId: stri
     const list = await adsToPublish(tx, c.id, platform);
     const adRows = list.map((a) => ({ id: a.id, name: a.name, revision: a.revision, publishedRevision: a.publishedRevision, status: a.status, issues: validateAd(a) }));
     const [platformRow] = platform === 'meta' ? await tx.select({ externalIds: campaignPlatforms.externalIds, retargetingState: campaignPlatforms.retargetingState }).from(campaignPlatforms).where(and(eq(campaignPlatforms.campaignId, c.id), eq(campaignPlatforms.platform, 'meta'))) : [];
-    const rt = platform === 'meta' ? retargetingPlan(c, platformRow ?? null, budgetCents ?? 0, await liveAdsWithoutRetargeting(tx, c.id, list.map((a) => a.id))) : null;
+    const rt = platform === 'meta' ? retargetingPlan(c, platformRow ?? null, budgetCents ?? 0, await liveAdsWithoutRetargeting(tx, c.id, list.map((a) => a.id)), await retargetingWebsite(tx, c)) : null;
     if (rt?.active) issues.push(...retargetingIssues(c, rt));
     if (!adRows.length && !rt?.pending) {
       const anyLive = (await tx.select({ id: ads.id }).from(ads).where(and(eq(ads.campaignId, c.id), eq(ads.platform, platform), isNotNull(ads.publishedRevision))).limit(1)).length > 0;
@@ -280,6 +296,9 @@ function retargetingIssues(c: CampaignRow, rt: RetargetingPlan): PreflightIssue[
   }
   if (perDay(rt.split.mainCents) < RETARGETING_MIN_DAILY_CENTS) {
     issues.push({ code: 'rt_budget_main', severity: 'blocker', message: `Retargeting: Für die Neukunden-Anzeigengruppe blieben ${euro(Math.floor(perDay(rt.split.mainCents)))} ${unit} – zu wenig. Bitte Anteil senken oder Budget erhöhen.`, fixPath: `/campaigns/${c.id}/settings` });
+  }
+  if (rt.settings.sources.includes('website') && !rt.website) {
+    issues.push({ code: 'rt_website', severity: 'warning', message: 'Retargeting: Für Website-Besucher fehlt der Meta-Pixel (Einstellungen → Tracking & Einwilligung) oder eine veröffentlichte OKUN-Landingpage dieser Kampagne – diese Quelle bleibt vorerst leer.', fixPath: '/settings/tracking' });
   }
   issues.push({
     code: 'rt_info',
@@ -351,7 +370,9 @@ function retargetingSteps(c: CampaignRow, rt: RetargetingPlan, list: AdRow[], bu
   }
   const s = rt.settings;
   const sourcesKey = [...s.sources].sort().join('+');
-  const audienceChanged = !rt.applied?.enabled || rt.applied.windowDays !== s.windowDays || [...rt.applied.sources].sort().join('+') !== sourcesKey;
+  // Website-Pfade (neue Landingpages) ändern die Regel ebenfalls
+  const websiteKey = rt.website ? `${rt.website.pixelId}:${rt.website.paths.join(',')}` : '';
+  const audienceChanged = !rt.applied?.enabled || rt.applied.windowDays !== s.windowDays || [...rt.applied.sources].sort().join('+') !== sourcesKey || (rt.applied.websiteKey ?? '') !== websiteKey;
   // Zielgruppe nur anlegen bzw. ihre Regel aktualisieren, wenn sie fehlt oder sich Quellen/Zeitfenster geändert haben
   let audienceKey = 'audience_rt';
   if (!ex.audience_rt || audienceChanged) {
@@ -360,7 +381,7 @@ function retargetingSteps(c: CampaignRow, rt: RetargetingPlan, list: AdRow[], bu
       key: audienceKey,
       kind: 'custom_audience',
       idempotencyLabel: L('aud-rt'),
-      payload: { name: `${c.name} – Retargeting`, sources: s.sources, windowDays: s.windowDays, formStep, existingId: ex.audience_rt ?? null },
+      payload: { name: `${c.name} – Retargeting`, sources: s.sources, windowDays: s.windowDays, formStep, website: rt.website, existingId: ex.audience_rt ?? null },
       dependsOn: formStep ? [formStep] : [],
     });
   }
@@ -693,15 +714,16 @@ export async function runPublishJob(deps: CoreDeps, tenantId: string, publishJob
     const list = await adsToPublish(tx, job.campaignId, job.platform);
     const form = await nativeFormFor(tx, job.campaignId);
     const missingRt = job.platform === 'meta' ? await liveAdsWithoutRetargeting(tx, job.campaignId, list.map((a) => a.id)) : [];
+    const website = job.platform === 'meta' && c ? await retargetingWebsite(tx, c) : null;
     const versionIds = list.flatMap((a) => a.creativeVersionIds);
     const versions = versionIds.length ? await tx.select({ id: creativeVersions.id, render: creativeVersions.renderAssetId, base: creativeVersions.baseAssetId }).from(creativeVersions).where(inArray(creativeVersions.id, versionIds)) : [];
     await tx.update(publishJobs).set({ status: 'submitting', attempt: job.attempt + 1, startedAt: job.startedAt ?? new Date(), updatedAt: new Date() }).where(eq(publishJobs.id, job.id));
-    return { done: false as const, job, c: c!, row: row ?? null, acc, list, form, missingRt, creativeAssets: Object.fromEntries(versions.map((v) => [v.id, v.render ?? v.base ?? ''])), advertiserName: await advertiserNameOf(tx) };
+    return { done: false as const, job, c: c!, row: row ?? null, acc, list, form, missingRt, website, creativeAssets: Object.fromEntries(versions.map((v) => [v.id, v.render ?? v.base ?? ''])), advertiserName: await advertiserNameOf(tx) };
   });
   if (!loaded) return { skipped: 'job_not_found' };
   if (loaded.done) return { skipped: 'already_submitted' };
   const { job, c, row, acc, list, form, missingRt, creativeAssets, advertiserName } = loaded;
-  const rt = job.platform === 'meta' ? retargetingPlan(c, row, row?.budgetCents ?? 0, missingRt) : null;
+  const rt = job.platform === 'meta' ? retargetingPlan(c, row, row?.budgetCents ?? 0, missingRt, loaded.website) : null;
 
   const fail = async (code: string, message: string, retryable: boolean, blocked = false) => {
     await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
@@ -767,7 +789,7 @@ export async function runPublishJob(deps: CoreDeps, tenantId: string, publishJob
     // Umgesetzte Retargeting-Einstellung festhalten (Grundlage für Folgeveröffentlichungen und Budgetänderungen)
     const retargetingState: RetargetingAppliedState | null = rt
       ? rt.active && rt.split
-        ? { enabled: true, sharePercent: rt.settings.sharePercent, windowDays: rt.settings.windowDays, sources: rt.settings.sources, mainCents: rt.split.mainCents, retargetingCents: rt.split.retargetingCents, appliedAt: new Date().toISOString(), audience: rt.applied?.audience ?? null }
+        ? { enabled: true, sharePercent: rt.settings.sharePercent, windowDays: rt.settings.windowDays, sources: rt.settings.sources, mainCents: rt.split.mainCents, retargetingCents: rt.split.retargetingCents, websiteKey: rt.website ? `${rt.website.pixelId}:${rt.website.paths.join(',')}` : '', appliedAt: new Date().toISOString(), audience: rt.applied?.audience ?? null }
         : { ...rt.applied!, enabled: false, mainCents: row?.budgetCents ?? 0, retargetingCents: 0, appliedAt: new Date().toISOString() }
       : (row?.retargetingState ?? null);
     await tx.update(publishJobs).set({ status: 'in_review', finishedAt: new Date(), lastError: null, updatedAt: new Date() }).where(eq(publishJobs.id, job.id));

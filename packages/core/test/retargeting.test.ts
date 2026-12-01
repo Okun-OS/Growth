@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
-import { assets, campaignPlatforms, creatives, creativeVersions, featureFlagAssignments, featureFlags, jobs, platformMetricsDaily, ads as adsTable, withTenant } from '@okun/db';
+import { assets, campaignPlatforms, creatives, creativeVersions, featureFlagAssignments, featureFlags, jobs, landingPages, platformMetricsDaily, ads as adsTable, withTenant } from '@okun/db';
 import { SandboxPayments } from '@okun/integrations';
 import { resolvePeriod } from '@okun/shared';
 import { buildJobHandlers, campaignRetargeting, createCore, JobWorker, loadConfig, runAction, silentLogger, type Actor, type CoreDeps } from '../src/index.js';
@@ -232,6 +232,22 @@ describe('Retargeting auf Meta', () => {
     fake.customAudienceTos = true;
     const req = await w.run<{ warnings: { code: string; message: string }[] }>('campaign.requestPublish', { campaignId: w.id, platforms: ['meta'] });
     expect(req.data.warnings.map((x) => x.code)).toEqual(expect.arrayContaining(['meta_rt_form', 'rt_info']));
+  });
+
+  it('Website-Besucher: mit Meta-Pixel fließen Besucher der Landingpage ein, Anfragen per Pixel ausgeschlossen', async () => {
+    const t = await liveCampaign();
+    await t.run('tracking.save', { enabled: true, metaPixelId: '123456789012345', googleTagId: null });
+    const p = await t.run<{ pageId: string; slug: string }>('page.create', { campaignId: t.id, pageType: 'landing', name: 'Solar-Check Seite' });
+    // Als veröffentlicht markieren (die Veröffentlichung selbst testen die Seiten-Tests)
+    await t.tx((x) => x.update(landingPages).set({ status: 'published' }).where(eq(landingPages.id, p.data.pageId)));
+    const [tenant] = await t.tx((x) => x.query.tenants.findMany());
+    await t.run('campaign.updateDraft', { campaignId: t.id, retargeting: { ...RT, sources: ['website', 'facebook_page'] } });
+    await t.publish();
+    const rule = JSON.parse(posts('act_111/customaudiences')[0]!.params.rule!);
+    const pixelRule = rule.inclusions.rules.find((r: any) => r.event_sources[0].type === 'pixel');
+    expect(pixelRule.event_sources[0].id).toBe('123456789012345');
+    expect(pixelRule.filter.filters.map((f: any) => f.value)).toContain(`/p/${tenant!.slug}/${p.data.slug}`);
+    expect(rule.exclusions.rules.map((r: any) => [r.event_sources[0].type, r.filter.filters[0].value])).toEqual(expect.arrayContaining([['pixel', 'Lead'], ['lead', 'lead_generation_submitted']]));
   });
 
   it('Retargeting nur mit Meta; Kopie übernimmt die Einstellung', async () => {

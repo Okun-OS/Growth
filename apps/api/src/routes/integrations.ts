@@ -6,7 +6,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { withTenant, type Tx } from '@okun/db';
 import { createHash, randomBytes } from 'node:crypto';
-import { AppError, fieldMappingView, integrationCenterOverview, integrationSettingsFor, isAppError, LIVE_PROVIDERS, listSyncRuns, readOauthState, runAction, type CoreDeps, type LiveProvider } from '@okun/core';
+import { AppError, fieldMappingView, integrationCenterOverview, integrationSettingsFor, isAppError, LIVE_PROVIDERS, listSyncRuns, readOauthState, runAction, trackingView, type CoreDeps, type LiveProvider } from '@okun/core';
 import { roleHas, type Permission } from '@okun/shared';
 import { requireTenant, type TenantAuth } from '../server.js';
 
@@ -23,6 +23,8 @@ export async function registerIntegrationRoutes(app: FastifyInstance, deps: Core
     return scoped(deps, req, 'integration:read', (tx) => listSyncRuns(tx, q.connectionId ?? null));
   });
   app.get('/api/integrations/settings', async (req) => scoped(deps, req, 'integration:read', (tx) => integrationSettingsFor(tx)));
+  // Tracking auf OKUN-Seiten (Meta-Pixel/Conversions API, Google-Tag) – ohne Schlüssel
+  app.get('/api/tracking/settings', async (req) => scoped(deps, req, 'integration:read', (tx) => trackingView(tx)));
   /**
    * Rückleitung nach der Anmeldung beim Anbieter (OAuth). Als Browser-Navigation ohne CSRF-Header – geschützt durch den
    * signierten, befristeten state, der an Unternehmen und Person der angemeldeten Sitzung gebunden ist. Der Code wird

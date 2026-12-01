@@ -98,13 +98,19 @@ export function RetargetingCard({ d, canEdit = true }: { d: WorkspaceData; canEd
                 Wen erneut ansprechen?
               </legend>
               {RETARGETING_SOURCES.map((s) => {
-                const unavailable = s === 'lead_form' && !native;
+                const unavailable = (s === 'lead_form' && !native) || (s === 'website' && !r.websiteAvailable);
                 return (
                   <label key={s} className="row small" style={{ gap: 8, alignItems: 'center' }}>
                     <input type="checkbox" checked={draft.sources.includes(s) && !unavailable} disabled={!canEdit || unavailable || (draft.sources.length === 1 && draft.sources.includes(s))} onChange={(e) => toggleSource(s, e.target.checked)} />
                     <span>
                       {RETARGETING_SOURCE_LABEL[s]}
-                      {unavailable ? <span className="muted"> – nur mit Meta-Sofortformular</span> : null}
+                      {s === 'lead_form' && !native ? <span className="muted"> – nur mit Meta-Sofortformular</span> : null}
+                      {s === 'website' && !r.websiteAvailable ? (
+                        <span className="muted">
+                          {' '}
+                          – erst mit Meta-Pixel (<Link to="/settings/tracking">Tracking & Einwilligung</Link>)
+                        </span>
+                      ) : null}
                     </span>
                   </label>
                 );

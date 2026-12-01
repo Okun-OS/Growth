@@ -1,13 +1,18 @@
 /**
  * Browser-Skript veröffentlichter Landingpages: anonyme Funnel-Ereignisse (Aufruf, CTA-Klick), Höhe
  * eingebetteter OKUN-Formulare, Video erst nach Klick (Datenübertragung an Anbieter), Countdown.
- * Keine Fremdskripte, keine Cookies; Sitzungs-ID nur in sessionStorage.
+ * Ohne Einwilligung keine Fremdskripte und keine Cookies; Sitzungs-ID nur in sessionStorage. Hat das Unternehmen
+ * Tracking eingerichtet, fragt der Einwilligungsbanner zuerst (Meta-Pixel/Google-Tag erst danach).
  */
+import type { PublicTrackingConfig } from '@okun/shared/tracking';
+import { initTracking } from './consent';
+
 interface PageConfig {
   pageId: string;
   versionId: string;
   eventUrl: string;
   testToken?: string | null;
+  tracking?: PublicTrackingConfig | null;
 }
 
 const cfgEl = document.getElementById('okun-page-config');
@@ -24,6 +29,7 @@ function init(cfg: PageConfig | null) {
   const oa = query.get('oa');
   const adRef = oa && /^[0-9a-f-]{36}$/i.test(oa) ? oa : undefined;
   const session = cfg ? sessionId(cfg.pageId) : '';
+  const tracking = cfg?.tracking ? initTracking(cfg.tracking, { banner: true }) : null;
   // Ereignisse nur auf veröffentlichten Seiten (nicht in der Vorschau)
   const send = (type: 'page_view' | 'cta_click', stepKey?: string) => {
     if (!cfg) return;
@@ -41,10 +47,15 @@ function init(cfg: PageConfig | null) {
     if (load) loadVideo(load.closest('[data-video-src]') as HTMLElement | null);
   });
 
-  // Höhe eingebetteter Formulare (nur eigene Formulare desselben Ursprungs)
+  // Höhe eingebetteter Formulare (nur eigene Formulare desselben Ursprungs); abgeschickte Anfrage → Tracking-Ereignis
   window.addEventListener('message', (ev) => {
     if (ev.origin !== location.origin) return;
-    const d = ev.data as { type?: string; formId?: string; height?: number };
+    const d = ev.data as { type?: string; formId?: string; height?: number; eventId?: string };
+    if (d?.type === 'okun-form:lead' && tracking && typeof d.eventId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(d.eventId)) {
+      const fromOwnForm = Array.from(document.querySelectorAll<HTMLIFrameElement>('iframe.embed-form')).some((f) => ev.source === f.contentWindow);
+      if (fromOwnForm) tracking.lead(d.eventId);
+      return;
+    }
     if (d?.type !== 'okun-form:height' || typeof d.height !== 'number' || !d.formId) return;
     document.querySelectorAll<HTMLIFrameElement>('iframe.embed-form').forEach((f) => {
       if (f.dataset.formId === d.formId && ev.source === f.contentWindow) {

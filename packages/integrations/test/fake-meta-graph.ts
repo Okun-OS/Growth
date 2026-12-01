@@ -12,6 +12,8 @@ export const FAKE_PAGE_TOKEN = 'PAGE_TOKEN_TEST';
 /** Business-Token aus dem WhatsApp Embedded Signup (Code „wa-code-gueltig“) */
 export const FAKE_WA_TOKEN = 'WA_BUSINESS_TOKEN_TEST';
 export const FAKE_WABA = { id: '4400000001', phoneId: '1060000001', phoneDisplay: '+49 30 1234567' };
+/** Zugriffsschlüssel der Conversions API (vom Kunden im Events Manager erzeugt – gehört nicht zur OKUN-App) */
+export const FAKE_CAPI_TOKEN = 'CAPI_TOKEN_TEST_abcdefghijklmnop';
 
 export interface FakeCall {
   method: string;
@@ -31,6 +33,8 @@ export interface FakeMetaGraph {
   url: string;
   calls: FakeCall[];
   objects: Map<string, Obj>;
+  /** Empfangene Conversions-API-Anfragen (JSON) */
+  capi: { pixelId: string; body: any }[];
   /** Nächsten Aufruf auf diesen Pfad mit Graph-Fehler beantworten */
   failNext(path: string, error: { code: number; message: string; status?: number; is_transient?: boolean }): void;
   /** Kontodaten überschreiben (z. B. Währung, Status) */
@@ -52,6 +56,7 @@ export interface FakeMetaGraph {
 export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
   const calls: FakeCall[] = [];
   const objects = new Map<string, Obj>();
+  const capi: { pixelId: string; body: any }[] = [];
   const failures = new Map<string, { code: number; message: string; status?: number; is_transient?: boolean }>();
   let seq = 0;
   const state = { account: { currency: 'EUR', account_status: 1 }, adStatus: 'PENDING_REVIEW', systemUserId: 'su_100', businessId: '880000111', waSubscribed: false, waPhoneStatus: 'PENDING', customAudienceTos: true, audience: { lower: 1200, upper: 1400, deliveryCode: 200 } };
@@ -74,6 +79,15 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
       if (fail) {
         failures.delete(path);
         return graphError(fail.code, fail.message, fail.status ?? 400, fail.is_transient ? { is_transient: true } : {});
+      }
+      // ---- Conversions API: JSON, Schlüssel des Kunden, ohne appsecret_proof
+      if (req.method === 'POST' && /^\d{5,20}\/events$/.test(path)) {
+        const body = raw ? JSON.parse(raw) : {};
+        capi.push({ pixelId: path.split('/')[0]!, body });
+        if (body.access_token !== FAKE_CAPI_TOKEN) return graphError(190, 'Invalid OAuth access token - Cannot parse access token');
+        if (params.appsecret_proof || body.appsecret_proof) return graphError(100, 'Invalid appsecret_proof provided in the API argument');
+        if (!Array.isArray(body.data) || !body.data.every((e: any) => e.event_name && e.event_time && e.action_source && e.user_data)) return graphError(100, 'Invalid parameter');
+        return send(200, { events_received: body.data.length, messages: [], fbtrace_id: 'TRACE_TEST' });
       }
       if (params.access_token && !params.access_token.includes('|') && params.appsecret_proof !== proof(params.access_token)) {
         return graphError(100, 'Invalid appsecret_proof provided in the API argument');
@@ -236,6 +250,7 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
     url: `http://127.0.0.1:${port}`,
     calls,
     objects,
+    capi,
     failNext: (path, error) => failures.set(path, error),
     get account() {
       return state.account;
@@ -284,6 +299,7 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
     },
     reset() {
       calls.length = 0;
+      capi.length = 0;
       objects.clear();
       failures.clear();
       state.account = { currency: 'EUR', account_status: 1 };

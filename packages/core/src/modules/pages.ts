@@ -30,6 +30,7 @@ import { defineAction } from '../actions/framework.js';
 import { AppError, conflict, notFound, precondition } from '../errors.js';
 import type { CoreDeps } from '../deps.js';
 import { aiJson } from '../ai/gateway.js';
+import { publicTrackingFor } from './tracking.js';
 import { previewToken } from './forms.js';
 import { roleSystemPrompt } from './ai-profiles.js';
 import { campaignAdId, funnelSegments } from './funnel-segments.js';
@@ -613,7 +614,9 @@ export async function publishedPage(deps: CoreDeps, tenantSlugValue: string, pag
     const [c] = await tx.select({ name: companyProfiles.legalName }).from(companyProfiles).limit(1);
     return c?.name ?? '';
   });
-  return { ...row, company };
+  // Tracking des Unternehmens (Einwilligungsbanner, Pixel, Google-Tag) – nur mit Datenschutz-Link der Seite
+  const tracking = await publicTrackingFor(deps, row.tenantId, { privacyUrl: row.document.legal.privacyUrl, company });
+  return { ...row, company, tracking };
 }
 
 export async function publicPageAsset(deps: CoreDeps, tenantSlugValue: string, pageSlug: string, assetId: string) {

@@ -39,6 +39,7 @@ import {
   validateFormDefinition,
   type FormAnswers,
   type Platform,
+  submissionTrackingSchema,
 } from '@okun/shared';
 import { defineAction } from '../actions/framework.js';
 import { AppError, conflict, notFound, precondition } from '../errors.js';
@@ -47,6 +48,7 @@ import { aiJson } from '../ai/gateway.js';
 import { ingestLead } from './leads.js';
 import { roleSystemPrompt } from './ai-profiles.js';
 import { campaignAdId, funnelSegments } from './funnel-segments.js';
+import { publicTrackingFor, scheduleLeadConversion, trackingConsentRecord, trackingRow } from './tracking.js';
 
 export { validateFormDefinition };
 
@@ -530,7 +532,9 @@ export async function publicFormView(deps: CoreDeps, formId: string) {
     const [c] = await tx.select({ name: companyProfiles.legalName }).from(companyProfiles).limit(1);
     return c?.name ?? '';
   });
-  return { formId: row.formId, versionId: row.versionId, type: row.type, company, renderToken: issueRenderToken(deps, row.versionId), definition: publicDefinition(row.definition) };
+  // Tracking des Unternehmens (Einwilligungsbanner, Pixel, Google-Tag) – nur mit Datenschutz-Link des Formulars
+  const tracking = await publicTrackingFor(deps, row.tenantId, { privacyUrl: row.definition.settings.privacyUrl, company });
+  return { formId: row.formId, versionId: row.versionId, type: row.type, company, renderToken: issueRenderToken(deps, row.versionId), definition: publicDefinition(row.definition), tracking };
 }
 
 /** Öffentlich ausgelieferte Bilder: nur solche, die die veröffentlichte Version referenziert. */
@@ -558,11 +562,13 @@ export const submissionSchema = z.object({
   hp: z.string().max(200).optional(),
   testToken: z.string().max(200).optional(),
   device: z.enum(['mobile', 'tablet', 'desktop', 'unknown']).default('unknown'),
+  /** Einwilligung im Banner und Ereignis-ID (Pixel/Conversions API) – nur gesetzt, wenn eingewilligt wurde */
+  tracking: submissionTrackingSchema.optional(),
 });
 
 export type PublicSubmission = z.infer<typeof submissionSchema>;
 
-export async function submitPublicForm(deps: CoreDeps, formId: string, input: PublicSubmission) {
+export async function submitPublicForm(deps: CoreDeps, formId: string, input: PublicSubmission, request: { ip: string | null; userAgent: string | null } = { ip: null, userAgent: null }) {
   const row = await publishedForm(deps, formId);
   if (!row) throw notFound('Formular');
   const def = row.definition;
@@ -606,6 +612,8 @@ export async function submitPublicForm(deps: CoreDeps, formId: string, input: Pu
     // Anzeigenbezug: `oa`-Parameter der Ziel-URL (Anzeigen-ID) → nur Anzeigen dieser Kampagne
     const page = input.pageRef ? await embeddingPage(tx, input.pageRef, row.formId) : null;
     const adId = await campaignAdId(tx, input.adRef, row.campaignId);
+    const trk = await trackingRow(tx);
+    const trackingConsent = trackingConsentRecord(input.tracking, trk?.enabled ? trk.consentVersion : null);
     const lead = await ingestLead(tx, row.tenantId, {
       platform: 'okun',
       source: page ? 'okun_page' : 'okun_form',
@@ -623,6 +631,7 @@ export async function submitPublicForm(deps: CoreDeps, formId: string, input: Pu
       consent: {
         privacy: { accepted: true, textVersion: `form-version:${row.versionId}`, at: now.toISOString() },
         ...(def.settings.whatsappOptInEnabled && input.consent.whatsapp ? { whatsapp: { granted: true, at: now.toISOString(), source: `okun_form:${row.formId}`, scope: 'Kontaktaufnahme zur Anfrage', text: def.settings.whatsappOptInText } } : {}),
+        ...(trackingConsent ? { tracking: trackingConsent } : {}),
       },
       utm: Object.fromEntries(Object.entries(input.utm).filter((e): e is [string, string] => Boolean(e[1]))),
       clickIds: Object.fromEntries(Object.entries(input.clickIds).filter((e): e is [string, string] => Boolean(e[1]))),
@@ -648,6 +657,8 @@ export async function submitPublicForm(deps: CoreDeps, formId: string, input: Pu
         source: { ...(input.utm.utm_source ? { utm_source: input.utm.utm_source } : {}), ...(input.utm.utm_campaign ? { utm_campaign: input.utm.utm_campaign } : {}), fbclid: Boolean(input.clickIds.fbclid), gclid: Boolean(input.clickIds.gclid || input.clickIds.wbraid || input.clickIds.gbraid), ...(adId ? { oa: adId } : {}) },
       })
       .onConflictDoNothing();
+    // Anfrage-Ereignis für die Meta Conversions API (nur mit Marketing-Einwilligung, Testleads und Spam nie)
+    await scheduleLeadConversion(deps, tx, row.tenantId, { leadId: lead.leadId, tracking: input.tracking, ip: request.ip, userAgent: request.userAgent, created: lead.created, isTest, spam: spamSignals.length > 0 });
     return lead;
   });
   return { ok: true as const, test: isTest, duplicate: !result.created, ending: { key: ending.key, title: ending.title, text: ending.text, ctaLabel: ending.ctaLabel ?? null, ctaUrl: ending.ctaUrl ?? null } };

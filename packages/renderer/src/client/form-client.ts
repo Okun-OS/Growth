@@ -5,8 +5,12 @@
  * Links nur mit https; Vorschau-Nachrichten nur vom eigenen Ursprung.
  */
 import { contactStepIndex, nextTransition, resolveEnding, stepAnswerErrors, type FormAnswers, type FormDefinition, type FormEndKey, type FormQuestion, type FormStep } from '@okun/shared/forms';
+import type { PublicTrackingConfig } from '@okun/shared/tracking';
+import { initTracking, newEventId, passiveTracking } from './consent';
 
 interface Config {
+  /** Tracking des Unternehmens (Einwilligungsbanner, Pixel, Google-Tag); null = keins */
+  tracking?: PublicTrackingConfig | null;
   mode: 'live' | 'preview';
   formId: string;
   definition: FormDefinition;
@@ -58,6 +62,18 @@ function start(cfg: Config, root: HTMLElement) {
   const pg = params.get('pg');
   const pageRef = pg && /^[0-9a-f-]{36}$/i.test(pg) ? pg : undefined;
   const device = deviceClass();
+  // Eingebettet (Landingpage): Banner und Ereignis übernimmt die Seite; eigenständig: Banner hier
+  const embedded = document.documentElement.dataset.embed === '1';
+  const ownTracking = live && cfg.tracking && !embedded ? initTracking(cfg.tracking, { banner: true }) : null;
+  const tracking = ownTracking ?? (live && cfg.tracking && embedded ? passiveTracking(cfg.tracking) : null);
+  const pageUrl = () => {
+    if (!embedded) return location.href;
+    try {
+      return document.referrer && new URL(document.referrer).origin === location.origin ? document.referrer : undefined;
+    } catch {
+      return undefined;
+    }
+  };
 
   applyDesign(def, cfg.assetBase);
   render(false);
@@ -85,18 +101,26 @@ function start(cfg: Config, root: HTMLElement) {
   async function submit() {
     phase = 'sending';
     render(false);
+    // Gemeinsame Ereignis-ID für Pixel und Conversions API (Meta zählt die Anfrage einmal)
+    const eventId = newEventId();
+    const trackingInfo = tracking?.submission(eventId, pageUrl());
     try {
       const res = await fetch(cfg.submitUrl!, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'omit',
-        body: JSON.stringify({ renderToken: cfg.renderToken, sessionId: session, answers, consent, utm: compact(utm), clickIds: compact(clickIds), adRef, pageRef, hp: honeypot || undefined, testToken: cfg.testToken ?? undefined, device }),
+        body: JSON.stringify({ renderToken: cfg.renderToken, sessionId: session, answers, consent, utm: compact(utm), clickIds: compact(clickIds), adRef, pageRef, hp: honeypot || undefined, testToken: cfg.testToken ?? undefined, device, ...(trackingInfo ? { tracking: trackingInfo } : {}) }),
       });
-      const data = (await res.json().catch(() => null)) as { ending?: EndingView; error?: { code: string; message: string; details?: { fields?: Record<string, string> } } } | null;
+      const data = (await res.json().catch(() => null)) as { ending?: EndingView; test?: boolean; duplicate?: boolean; error?: { code: string; message: string; details?: { fields?: Record<string, string> } } } | null;
       if (res.ok && data?.ending) {
         ending = data.ending;
         phase = 'done';
         render(true);
+        // Nur echte, neue Anfragen zählen als Conversion (keine Test- oder Doppeleinreichungen)
+        if (trackingInfo && !data.test && !data.duplicate) {
+          if (embedded) window.parent.postMessage({ type: 'okun-form:lead', formId: cfg.formId, eventId }, location.origin);
+          else ownTracking?.lead(eventId);
+        }
         return;
       }
       const fields = data?.error?.details?.fields;

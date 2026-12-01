@@ -1137,10 +1137,10 @@
     },
     "L04": {
       "module": "KI-Landingpage",
-      "status": "teilweise",
-      "impl": "Versionen/Rollback, Nonce-CSP, UTM/Klick-ID/oa-Weitergabe, Impressum/Datenschutz Pflicht",
-      "tests": "pages.test.ts, public-pages-api.test.ts",
-      "note": "Meta Pixel/CAPI und Google-Tag erst nach Consent-Freigabe"
+      "status": "umgesetzt",
+      "impl": "Versionen/Rollback, Nonce-CSP, UTM/Klick-ID/oa-Weitergabe, Impressum/Datenschutz Pflicht; Einwilligungsbanner (gleichwertige Buttons, Kategorien, Widerruf), Meta-Pixel und Google-Tag (Consent Mode v2) erst nach Einwilligung, CSP-Freigaben nur bei eingerichtetem Tracking",
+      "tests": "pages.test.ts, public-pages-api.test.ts, tracking-api.test.ts, e2e/tracking.spec.ts",
+      "note": "Banner-Text vor Livebetrieb rechtlich prüfen (OFFENE_PUNKTE)"
     },
     "L05-L08": {
       "module": "Navigation & Builder",
@@ -2103,10 +2103,10 @@
     },
     "I22": {
       "module": "Tracking",
-      "status": "offen",
-      "impl": "Katalog: Google Tag Manager, GA4 als „nicht verfügbar“",
-      "tests": "—",
-      "note": "Erst nach freigegebenem Consent-Konzept"
+      "status": "teilweise",
+      "impl": "Einstellungen → Tracking & Einwilligung: Meta-Pixel + Conversions API (Schlüssel verschlüsselt, nur schreibbar, gemeinsame Ereignis-ID, gehashte Kontaktdaten), Google-Tag GA4/Google Ads mit Consent Mode v2, Einwilligungs-Version; Katalogeinträge GTM/GA4 Data API weiterhin nicht verfügbar",
+      "tests": "tracking-api.test.ts, e2e/tracking.spec.ts",
+      "note": "GTM und GA4-Berichte (Data API) offen; Banner-Text rechtlich prüfen"
     },
     "I23": {
       "module": "Automatisierung",

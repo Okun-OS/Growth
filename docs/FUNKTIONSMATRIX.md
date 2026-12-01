@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 365 · 🟡 teilweise: 118 · 🧪 Testadapter: 13 · ⬜ offen: 36 · 📄 dokumentiert: 3 · ⛔ blockiert: 12
+547 Funktions-IDs erkannt. ✅ umgesetzt: 366 · 🟡 teilweise: 118 · 🧪 Testadapter: 13 · ⬜ offen: 35 · 📄 dokumentiert: 3 · ⛔ blockiert: 12
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -19,13 +19,13 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Kampagnenplattform, Anzeigenmanager & Publishing (S. 34–35, 64–70) | 40 | ✅ umgesetzt: 13 · 🟡 teilweise: 14 · ⬜ offen: 10 · 🧪 Testadapter: 1 · 📄 dokumentiert: 1 · ⛔ blockiert: 1 |
 | Creative Studio (S. 36, 41–47) | 40 | ✅ umgesetzt: 20 · 🟡 teilweise: 16 · ⬜ offen: 4 |
 | Leadformular- & Quiz-Builder (S. 37, 48–54) | 36 | ✅ umgesetzt: 24 · 🟡 teilweise: 12 |
-| KI-Landingpage-Builder (S. 38, 55–61) | 40 | 🟡 teilweise: 14 · ✅ umgesetzt: 24 · ⬜ offen: 2 |
+| KI-Landingpage-Builder (S. 38, 55–61) | 40 | 🟡 teilweise: 13 · ✅ umgesetzt: 25 · ⬜ offen: 2 |
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ✅ umgesetzt: 6 · 🟡 teilweise: 6 |
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 32 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 |
 | KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 36 · 🟡 teilweise: 2 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 36 · 🟡 teilweise: 3 · ⛔ blockiert: 1 |
-| Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · 🟡 teilweise: 8 · ⛔ blockiert: 3 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
+| Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · 🟡 teilweise: 9 · ⛔ blockiert: 3 · 🧪 Testadapter: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 10 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 |
 | Kunden-Onboarding (S. 102–107) | 40 | ✅ umgesetzt: 25 · ⛔ blockiert: 3 · 🟡 teilweise: 8 · 🧪 Testadapter: 4 |
 | Superadmin (S. 108–113) | 40 | ✅ umgesetzt: 30 · 🟡 teilweise: 9 · ⬜ offen: 1 |
@@ -287,7 +287,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | L01 | Generierung | 38 | KI-Landingpage | 🟡 teilweise | page.generate (core/modules/pages.ts), strukturierte Abschnitte (shared/pages.ts) | pages.test.ts | Entwurf aus Strategie/Angebot/Profil ohne erfundene Belege; echte KI-Texte nur mit verbundenem Sprachmodell (sonst gekennzeichneter Testmodus) |
 | L02 | Visueller Editor | 38 | KI-Landingpage | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageBuilderPage.tsx, PageCanvas.tsx, SectionEditor.tsx | visuelle Prüfung per Browser-Skript (nicht automatisiert) | Abschnitte hinzufügen/verschieben/ändern, Bilder, CTA, Desktop/Mobil, Formular/Quiz eingebettet |
 | L03 | Hosting und URL | 38 | KI-Landingpage | 🟡 teilweise | /p/<firma>/<seite> (public-pages.ts), stabile Slugs | public-pages-api.test.ts | Stabile URL, HTTPS über Hosting; eigene Domains und Hosting-Anbieter offen (OFFENE_PUNKTE) |
-| L04 | Tracking und Betrieb | 38 | KI-Landingpage | 🟡 teilweise | Versionen/Rollback, Nonce-CSP, UTM/Klick-ID/oa-Weitergabe, Impressum/Datenschutz Pflicht | pages.test.ts, public-pages-api.test.ts | Meta Pixel/CAPI und Google-Tag erst nach Consent-Freigabe |
+| L04 | Tracking und Betrieb | 38 | KI-Landingpage | ✅ umgesetzt | Versionen/Rollback, Nonce-CSP, UTM/Klick-ID/oa-Weitergabe, Impressum/Datenschutz Pflicht; Einwilligungsbanner (gleichwertige Buttons, Kategorien, Widerruf), Meta-Pixel und Google-Tag (Consent Mode v2) erst nach Einwilligung, CSP-Freigaben nur bei eingerichtetem Tracking | pages.test.ts, public-pages-api.test.ts, tracking-api.test.ts, e2e/tracking.spec.ts | Banner-Text vor Livebetrieb rechtlich prüfen (OFFENE_PUNKTE) |
 | L05 | Zurück-Navigation | 56 | Navigation & Builder | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageBuilderPage.tsx (Brotkrumen, Kennzahlen, Builder), workspace/PagesSection.tsx | visuelle Prüfung per Browser-Skript (nicht automatisiert) | Kennzahlen nur gemessen; Termine 'nicht verfügbar' bis Kalenderintegration |
 | L06 | Kennzahlen | 56 | Navigation & Builder | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageBuilderPage.tsx (Brotkrumen, Kennzahlen, Builder), workspace/PagesSection.tsx | visuelle Prüfung per Browser-Skript (nicht automatisiert) | Kennzahlen nur gemessen; Termine 'nicht verfügbar' bis Kalenderintegration |
 | L07 | Performance | 56 | Navigation & Builder | ✅ umgesetzt | apps/web/src/pages/campaigns/pages/PageBuilderPage.tsx (Brotkrumen, Kennzahlen, Builder), workspace/PagesSection.tsx | visuelle Prüfung per Browser-Skript (nicht automatisiert) | Kennzahlen nur gemessen; Termine 'nicht verfügbar' bis Kalenderintegration |
@@ -510,7 +510,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | I19 | WhatsApp Business | 94 | Meta, Google, WhatsApp | ⛔ blockiert | Testadapter | publishing.test.ts | Live-Zugänge fehlen |
 | I20 | CRM-Anbindung | 94 | CRM | 🧪 Testadapter | lead-followups.ts | lead-followups.test.ts |  |
 | I21 | Kalender | 95 | Kalender | 🟡 teilweise | Google Kalender live (Verfügbarkeit, Buchung, Stornierung, Widerruf beim Trennen); Testkalender mit Verfügbarkeitsprüfung, Buchung nur in freien Zeiten, Nutzung je Verbindung | setter.test.ts, integrations.test.ts, google-calendar.test.ts | Outlook (Microsoft Graph) folgt; Cal.com nach OAuth-Freigabe |
-| I22 | Tracking | 95 | Tracking | ⬜ offen | Katalog: Google Tag Manager, GA4 als „nicht verfügbar“ | — | Erst nach freigegebenem Consent-Konzept |
+| I22 | Tracking | 95 | Tracking | 🟡 teilweise | Einstellungen → Tracking & Einwilligung: Meta-Pixel + Conversions API (Schlüssel verschlüsselt, nur schreibbar, gemeinsame Ereignis-ID, gehashte Kontaktdaten), Google-Tag GA4/Google Ads mit Consent Mode v2, Einwilligungs-Version; Katalogeinträge GTM/GA4 Data API weiterhin nicht verfügbar | tracking-api.test.ts, e2e/tracking.spec.ts | GTM und GA4-Berichte (Data API) offen; Banner-Text rechtlich prüfen |
 | I23 | Automatisierung | 95 | Automatisierung | ✅ umgesetzt | Make, Zapier und eigene Systeme über signierte Webhooks (freigegebene Ereignisse) und REST-API mit eingeschränkten Schlüsseln | public-api.test.ts |  |
 | I24 | Feldzuordnung | 95 | Feldzuordnung | ✅ umgesetzt | Editor: Quell-/Zielfelder, Pflichtfelder, Statusmapping, führendes System, Vorschau mit Testlead bzw. gekennzeichneten Beispieldaten; Validierung (Dubletten-Schlüssel, doppelte Ziele); Pflichtfelder blockieren unvollständige Übertragung | packages/core/test/integrations.test.ts |  |
 | I25 | Synchronisierungsrichtung | 95 | Synchronisierungsrichtung | 🟡 teilweise | Richtung je Datenart und Konfliktregel festlegbar; „nur eingehend“ sendet nichts | packages/core/test/integrations.test.ts | Eingehende Synchronisierung (CRM → OKUN) mit den Live-Adaptern |

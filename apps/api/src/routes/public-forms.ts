@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { and, eq } from 'drizzle-orm';
 import { forms, withTenant, companyProfiles } from '@okun/db';
 import { AppError, formEventSchema, publicFormAsset, publicFormView, recordFormEvent, submissionSchema, submitPublicForm, type CoreDeps } from '@okun/core';
-import { formClientBundle, formCsp, pageClientBundle, renderFormDocument, renderMessagePage } from '@okun/renderer';
+import { formClientBundle, formCsp, pageClientBundle, renderFormDocument, renderMessagePage, trackingCsp } from '@okun/renderer';
 import { roleHas } from '@okun/shared';
 import { requireTenant } from '../server.js';
 
@@ -61,6 +61,7 @@ export async function registerPublicFormRoutes(app: FastifyInstance, deps: CoreD
     if (!view) return sendHtml(reply, renderMessagePage({ title: 'Formular nicht verfügbar', message: 'Dieses Formular ist nicht (mehr) online. Bitte wende dich direkt an das Unternehmen.', nonce: n }), csp, { embeddable: true, status: 404 });
     const q = z.object({ okun_test: z.string().max(200).optional(), embed: z.enum(['1']).optional() }).safeParse(req.query);
     const testToken = q.success && q.data.okun_test && deps.crypto.verifySignature(`form-test:${view.formId}`, q.data.okun_test) ? q.data.okun_test : null;
+    const embed = q.success && q.data.embed === '1';
     const html = renderFormDocument({
       mode: 'live',
       formId: view.formId,
@@ -73,9 +74,11 @@ export async function registerPublicFormRoutes(app: FastifyInstance, deps: CoreD
       scriptSrc,
       nonce: n,
       testToken,
-      embed: q.success && q.data.embed === '1',
+      embed,
+      tracking: view.tracking,
     });
-    return sendHtml(reply, html, csp, { embeddable: true });
+    // Eingebettet lädt das Formular keine Dienste (das übernimmt die Seite); eigenständig nach Einwilligung
+    return sendHtml(reply, html, embed ? csp : trackingCsp(csp, view.tracking), { embeddable: true });
   });
 
   app.get<{ Params: { formId: string; assetId: string } }>('/p/f/:formId/a/:assetId', { config: { rateLimit: { max: 300, timeWindow: '1 minute' } } }, async (req, reply) => {
@@ -92,7 +95,8 @@ export async function registerPublicFormRoutes(app: FastifyInstance, deps: CoreD
     assertOrigin(req, deps);
     const { formId } = formParams.parse(req.params);
     const input = submissionSchema.parse(req.body);
-    return submitPublicForm(deps, formId, input);
+    const ua = req.headers['user-agent'];
+    return submitPublicForm(deps, formId, input, { ip: req.ip ?? null, userAgent: typeof ua === 'string' ? ua.slice(0, 500) : null });
   });
 
   app.post<{ Params: { formId: string } }>('/p/f/:formId/event', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } }, bodyLimit: 4 * 1024 }, async (req, reply) => {

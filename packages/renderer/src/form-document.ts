@@ -4,6 +4,8 @@
  * Nutzertexte außer dem maskierten Seitentitel. CSP mit Nonce, keine Inline-Skripte.
  */
 import type { FormDefinition } from '@okun/shared/forms';
+import type { PublicTrackingConfig } from '@okun/shared/tracking';
+import { CONSENT_CSS } from './tracking.js';
 
 export interface FormDocumentInput {
   mode: 'live' | 'preview';
@@ -19,6 +21,8 @@ export interface FormDocumentInput {
   nonce: string;
   testToken?: string | null;
   embed?: boolean;
+  /** Tracking des Unternehmens (nur live); eingebettet zeigt die umgebende Seite den Banner */
+  tracking?: PublicTrackingConfig | null;
 }
 
 export function escapeHtml(s: string) {
@@ -62,6 +66,7 @@ export function renderFormDocument(i: FormDocumentInput) {
     eventUrl: i.eventUrl,
     assetBase: i.assetBase,
     testToken: i.testToken ?? null,
+    tracking: i.mode === 'live' ? (i.tracking ?? null) : null,
   };
   const theme = def.design.theme === 'dark' ? 'dark' : 'light';
   return `<!doctype html>
@@ -72,7 +77,7 @@ export function renderFormDocument(i: FormDocumentInput) {
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${escapeHtml(i.company ? `${title} – ${i.company}` : title)}</title>
-<style nonce="${escapeHtml(i.nonce)}">:root{--primary:${primaryOf(def)};--on-primary:#111114}${FORM_CSS}</style>
+<style nonce="${escapeHtml(i.nonce)}">:root{--primary:${primaryOf(def)};--on-primary:#111114}${FORM_CSS}${config.tracking && !i.embed ? CONSENT_CSS : ''}</style>
 </head>
 <body>
 <div id="okun-form" class="wrap"><main class="card"><p class="desc">Formular wird geladen …</p></main></div>

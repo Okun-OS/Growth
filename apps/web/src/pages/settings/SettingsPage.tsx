@@ -12,6 +12,7 @@ const BillingSettings = lazy(() => import('./BillingSettings'));
 const NotificationSettings = lazy(() => import('./NotificationSettings'));
 const HelpPage = lazy(() => import('./HelpPage'));
 const PrivacySettings = lazy(() => import('./PrivacySettings'));
+const TrackingSettings = lazy(() => import('./TrackingSettings'));
 
 /** Bereiche mit eigener Seite (Unternehmensprofil, Integrationscenter) verlinken direkt dorthin. */
 const SECTIONS: { key: string; label: string; el?: LazyExoticComponent<() => ReactElement | null>; to?: string }[] = [
@@ -20,6 +21,7 @@ const SECTIONS: { key: string; label: string; el?: LazyExoticComponent<() => Rea
   { key: 'brand', label: 'Markenidentität', to: '/settings/company/brand' },
   { key: 'integrations', label: 'Integrationscenter', to: '/settings/integrations' },
   { key: 'api', label: 'API & Webhooks', to: '/settings/integrations/api' },
+  { key: 'tracking', label: 'Tracking & Einwilligung', el: TrackingSettings },
   { key: 'team', label: 'Team & Berechtigungen', el: TeamSettings },
   { key: 'billing', label: 'Abrechnung & Preismodell', el: BillingSettings },
   { key: 'privacy', label: 'Datenschutz & Aufbewahrung', el: PrivacySettings },

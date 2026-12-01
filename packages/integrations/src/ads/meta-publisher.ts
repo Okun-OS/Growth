@@ -12,7 +12,7 @@
  * - EU-DSA: Begünstigter und Zahler = rechtlicher Unternehmensname aus dem Unternehmensprofil.
  * - Automatische Creative-Anpassungen durch Meta werden abgewählt, damit die freigegebene Anzeige unverändert läuft.
  */
-import { META_LEAD_FORM_MAX_DAYS, retargetingSplit, type RetargetingSource } from '@okun/shared';
+import { META_LEAD_FORM_MAX_DAYS, META_WEBSITE_MAX_DAYS, retargetingSplit, type RetargetingSource } from '@okun/shared';
 import { ExternalServiceError } from '../types.js';
 import type { AdsConnectionContext, AdsPublisher, AudienceStatus, CampaignTarget, PlatformMetricRow, PlatformStatusSnapshot, PreflightIssue, PublishStepSpec } from './types.js';
 import type { MetaGraph } from './meta-graph.js';
@@ -250,7 +250,8 @@ export class MetaAdsPublisher implements AdsPublisher {
     }
     const sources = p.sources ?? [];
     if (sources.includes('instagram') && !ctx.instagramActorId) issues.push({ code: 'meta_rt_instagram', severity: 'warning', message: 'Meta: Kein Instagram-Konto mit der Seite verbunden – Instagram-Interaktionen fließen nicht in die Retargeting-Zielgruppe ein.', fixPath: '/settings/integrations?provider=meta_ads' });
-    if (sources.includes('lead_form') && !p.formStep) issues.push({ code: 'meta_rt_form', severity: 'warning', message: 'Meta: Formular-Interaktionen gibt es nur mit Sofortformular. Ohne Sofortformular können bereits gewonnene Leads nicht automatisch ausgeschlossen werden.' });
+    const web = (step.payload as { website?: { pixelId: string; paths: string[] } | null }).website;
+    if (sources.includes('lead_form') && !p.formStep && !web) issues.push({ code: 'meta_rt_form', severity: 'warning', message: 'Meta: Formular-Interaktionen gibt es nur mit Sofortformular. Ohne Sofortformular können bereits gewonnene Leads nicht automatisch ausgeschlossen werden – mit Meta-Pixel auf der Landingpage schon (Einstellungen → Tracking & Einwilligung).' });
     return issues;
   }
 
@@ -381,7 +382,7 @@ export class MetaAdsPublisher implements AdsPublisher {
       }
       case 'custom_audience': {
         const formId = p.formStep ? need(String(p.formStep)) : null;
-        const rule = metaRetargetingRule({ sources: (p.sources as RetargetingSource[]) ?? [], windowDays: Number(p.windowDays ?? 30), pageId: ctx.pageId ?? null, instagramId: ctx.instagramActorId ?? null, formId });
+        const rule = metaRetargetingRule({ sources: (p.sources as RetargetingSource[]) ?? [], windowDays: Number(p.windowDays ?? 30), pageId: ctx.pageId ?? null, instagramId: ctx.instagramActorId ?? null, formId, website: (p.website as { pixelId: string; paths: string[] } | null | undefined) ?? null });
         if (!rule.inclusions.rules.length) throw new ExternalServiceError('meta', 'audience_empty', 'Für die Retargeting-Zielgruppe ist keine Quelle verfügbar (Facebook-Seite, Instagram-Konto oder Sofortformular).', false);
         const name = withLabel(String(p.name ?? 'Retargeting'), step.idempotencyLabel);
         const existing = p.existingId ? String(p.existingId) : null;
@@ -621,20 +622,30 @@ export function metaLeadForm(def: FormDefinitionLike | null, name: string) {
  * interagiert haben – ohne Personen, die das Formular abgeschickt haben (bereits Leads). Messaging-Ereignisse werden
  * bewusst nicht genutzt (in Europa teils nicht verfügbar).
  */
-export function metaRetargetingRule(i: { sources: RetargetingSource[]; windowDays: number; pageId: string | null; instagramId: string | null; formId: string | null }) {
+export function metaRetargetingRule(i: { sources: RetargetingSource[]; windowDays: number; pageId: string | null; instagramId: string | null; formId: string | null; website?: { pixelId: string; paths: string[] } | null }) {
   const days = Math.max(1, Math.min(730, Math.round(i.windowDays)));
-  const rule = (id: string, type: string, event: string, maxDays = 730) => ({
+  type Rule = { event_sources: { id: string; type: string }[]; retention_seconds: number; filter: { operator: string; filters: { field: string; operator: string; value: string }[] } };
+  const rule = (id: string, type: string, event: string, maxDays = 730): Rule => ({
     event_sources: [{ id, type }],
     retention_seconds: Math.min(days, maxDays) * 86_400,
     filter: { operator: 'and', filters: [{ field: 'event', operator: 'eq', value: event }] },
   });
-  const rules: ReturnType<typeof rule>[] = [];
+  const rules: Rule[] = [];
+  const exclusions: Rule[] = [];
   if (i.sources.includes('lead_form') && i.formId) rules.push(rule(i.formId, 'lead', 'lead_generation_dropoff', META_LEAD_FORM_MAX_DAYS));
   if (i.sources.includes('facebook_page') && i.pageId) rules.push(rule(i.pageId, 'page', 'page_engaged'));
   if (i.sources.includes('instagram') && i.instagramId) rules.push(rule(i.instagramId, 'ig_business', 'ig_business_profile_engaged'));
+  // Website-Besucher der OKUN-Landingpages (Meta-Pixel, nur nach Einwilligung erfasst)
+  const web = i.sources.includes('website') && i.website?.pixelId && i.website.paths.length ? i.website : null;
+  if (web) {
+    rules.push({ event_sources: [{ id: web.pixelId, type: 'pixel' }], retention_seconds: Math.min(days, META_WEBSITE_MAX_DAYS) * 86_400, filter: { operator: 'or', filters: web.paths.slice(0, 20).map((p) => ({ field: 'url', operator: 'i_contains', value: p })) } });
+  }
+  // Wer bereits angefragt hat, wird ausgeschlossen (Sofortformular bzw. Pixel-Ereignis „Lead“)
+  if (i.formId) exclusions.push({ ...rule(i.formId, 'lead', 'lead_generation_submitted', META_LEAD_FORM_MAX_DAYS), retention_seconds: META_LEAD_FORM_MAX_DAYS * 86_400 });
+  if (web) exclusions.push({ ...rule(web.pixelId, 'pixel', 'Lead', META_WEBSITE_MAX_DAYS), retention_seconds: META_WEBSITE_MAX_DAYS * 86_400 });
   return {
     inclusions: { operator: 'or', rules },
-    ...(i.formId ? { exclusions: { operator: 'or', rules: [{ ...rule(i.formId, 'lead', 'lead_generation_submitted', META_LEAD_FORM_MAX_DAYS), retention_seconds: META_LEAD_FORM_MAX_DAYS * 86_400 }] } } : {}),
+    ...(exclusions.length ? { exclusions: { operator: 'or', rules: exclusions } } : {}),
   };
 }
 

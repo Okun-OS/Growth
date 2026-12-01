@@ -123,6 +123,31 @@ export const integrationSettings = pgTable('integration_settings', {
   updatedAt: updatedAt(),
 });
 
+/**
+ * Tracking auf OKUN-Seiten und -Formularen (L04, L33, I22, API02): Meta-Pixel + Conversions API, Google-Tag (GA4 bzw.
+ * Google Ads) – ausschließlich nach Einwilligung der Besucher. Der Conversions-API-Schlüssel liegt nur verschlüsselt vor.
+ */
+export const trackingSettings = pgTable('tracking_settings', {
+  tenantId: uuid('tenant_id').primaryKey().references(() => tenants.id),
+  enabled: boolean('enabled').notNull().default(false),
+  /** Meta-Pixel (Datensatz-ID) */
+  metaPixelId: text('meta_pixel_id'),
+  /** Zugriffsschlüssel der Conversions API aus dem Events Manager (verschlüsselt) */
+  metaCapiTokenEncrypted: text('meta_capi_token_encrypted'),
+  /** Test-Code aus dem Events Manager (Ereignisse erscheinen nur unter „Test-Ereignisse“) */
+  metaTestEventCode: text('meta_test_event_code'),
+  /** Google-Tag-ID (G-… für Google Analytics 4 bzw. AW-… für Google Ads) */
+  googleTagId: text('google_tag_id'),
+  /** Google-Ads-Conversion für Anfragen (AW-…/Label) */
+  googleAdsSendTo: text('google_ads_send_to'),
+  /** Steigt, wenn sich die eingesetzten Dienste ändern – Besucher werden dann erneut gefragt */
+  consentVersion: integer('consent_version').notNull().default(1),
+  lastCapiAt: ts('last_capi_at'),
+  lastCapiError: jsonb('last_capi_error').$type<{ message: string; at: string } | null>(),
+  updatedBy: uuid('updated_by'),
+  updatedAt: updatedAt(),
+});
+
 /** Externe IDs und letzter Sync-Hash → keine Dubletten, keine Sync-Schleifen (API15). */
 export const externalRefs = pgTable(
   'external_refs',

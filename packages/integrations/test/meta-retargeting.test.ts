@@ -26,6 +26,18 @@ describe('Regel der Retargeting-Zielgruppe', () => {
   });
 });
 
+describe('Website-Besucher (Meta-Pixel)', () => {
+  it('Besucher der OKUN-Seiten höchstens 180 Tage, Pixel-Ereignis „Lead“ ausgeschlossen', () => {
+    const rule = metaRetargetingRule({ sources: ['website'], windowDays: 365, pageId: '9001', instagramId: null, formId: null, website: { pixelId: '123456789012345', paths: ['/p/sommer/solar', '/p/f/abc'] } });
+    expect(rule.inclusions.rules).toEqual([
+      { event_sources: [{ id: '123456789012345', type: 'pixel' }], retention_seconds: 180 * 86400, filter: { operator: 'or', filters: [{ field: 'url', operator: 'i_contains', value: '/p/sommer/solar' }, { field: 'url', operator: 'i_contains', value: '/p/f/abc' }] } },
+    ]);
+    expect(rule.exclusions!.rules[0]).toMatchObject({ event_sources: [{ id: '123456789012345', type: 'pixel' }], filter: { filters: [{ field: 'event', operator: 'eq', value: 'Lead' }] } });
+    // Ohne Pixel bzw. ohne Seiten bleibt die Quelle leer
+    expect(metaRetargetingRule({ sources: ['website'], windowDays: 30, pageId: '9001', instagramId: null, formId: null, website: null }).inclusions.rules).toHaveLength(0);
+  });
+});
+
 describe('Zustand der Zielgruppe', () => {
   it('200 bereit, 300 zu klein, ab 400 nicht nutzbar, 441 wird befüllt; unbekannte Größe bleibt leer', () => {
     expect(metaAudienceStatus({ approximate_count_lower_bound: 1200, approximate_count_upper_bound: 1400, delivery_status: { code: 200 } })).toMatchObject({ status: 'ready', sizeLower: 1200, sizeUpper: 1400 });

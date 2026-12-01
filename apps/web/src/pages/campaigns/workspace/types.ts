@@ -71,6 +71,7 @@ export interface WorkspaceData extends CampaignDetail {
     applied: RetargetingAppliedState | null;
     pending: boolean;
     sandbox: boolean;
+    websiteAvailable: boolean;
     metrics: { spendCents: number; impressions: number; clicks: number; platformLeads: number; days: number } | null;
   } | null;
 }

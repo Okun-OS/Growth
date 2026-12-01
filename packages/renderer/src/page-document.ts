@@ -2,15 +2,17 @@
  * Vollständiges HTML-Dokument einer veröffentlichten Landingpage (bzw. geschützten Vorschau) mit CSP-Nonce.
  */
 import type { PageDocument } from '@okun/shared/pages';
+import type { PublicTrackingConfig } from '@okun/shared/tracking';
 import { embedJson, escapeHtml } from './form-document.js';
 import { renderPageBody, renderPageCss, type PageRenderOptions } from './page-render.js';
+import { CONSENT_CSS } from './tracking.js';
 
 export interface PageDocumentInput {
   doc: PageDocument;
   render: PageRenderOptions;
   nonce: string;
   scriptSrc: string | null;
-  config: { pageId: string; versionId: string; eventUrl: string; testToken?: string | null } | null;
+  config: { pageId: string; versionId: string; eventUrl: string; testToken?: string | null; tracking?: PublicTrackingConfig | null } | null;
   canonicalUrl?: string | null;
   noindex: boolean;
   banner?: string | null;
@@ -46,7 +48,7 @@ ${doc.meta.description ? `<meta name="description" content="${escapeHtml(doc.met
 ${i.canonicalUrl ? `<link rel="canonical" href="${escapeHtml(i.canonicalUrl)}">` : ''}
 <meta property="og:title" content="${escapeHtml(title)}">
 ${doc.meta.description ? `<meta property="og:description" content="${escapeHtml(doc.meta.description.slice(0, 300))}">` : ''}
-<style nonce="${escapeHtml(i.nonce)}">${renderPageCss(doc, i.render.mode)}${i.banner ? '.okun-banner{position:sticky;top:0;z-index:50;padding:8px 16px;background:#FFF4E5;color:#7A3E00;font:600 14px/1.4 var(--font);text-align:center;border-bottom:1px solid #F5C58A}' : ''}</style>
+<style nonce="${escapeHtml(i.nonce)}">${renderPageCss(doc, i.render.mode)}${i.banner ? '.okun-banner{position:sticky;top:0;z-index:50;padding:8px 16px;background:#FFF4E5;color:#7A3E00;font:600 14px/1.4 var(--font);text-align:center;border-bottom:1px solid #F5C58A}' : ''}${i.config?.tracking ? CONSENT_CSS : ''}</style>
 </head>
 <body>
 ${i.banner ? `<div class="okun-banner" role="note">${escapeHtml(i.banner)}</div>` : ''}

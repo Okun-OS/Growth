@@ -4,7 +4,7 @@
  * Kennzahlen ausschließlich aus Plattformdaten (Testmodus liefert keine – es werden keine Werte erfunden).
  */
 import { and, eq, sql } from 'drizzle-orm';
-import { campaignPlatforms, campaigns, platformMetricsDaily, type Tx } from '@okun/db';
+import { campaignPlatforms, campaigns, platformMetricsDaily, trackingSettings, type Tx } from '@okun/db';
 import { retargetingOf, retargetingSplit, type ResolvedPeriod } from '@okun/shared';
 
 export async function campaignRetargeting(tx: Tx, campaignId: string, period: ResolvedPeriod) {
@@ -25,6 +25,7 @@ export async function campaignRetargeting(tx: Tx, campaignId: string, period: Re
     .from(platformMetricsDaily)
     .where(and(eq(platformMetricsDaily.campaignId, campaignId), eq(platformMetricsDaily.segment, 'retargeting'), sql`${platformMetricsDaily.source} <> 'sandbox'`, sql`${platformMetricsDaily.date} between ${period.current.from}::date and ${period.current.to}::date`));
   const settings = retargetingOf(c.retargeting);
+  const [trk] = await tx.select({ enabled: trackingSettings.enabled, pixel: trackingSettings.metaPixelId }).from(trackingSettings).limit(1);
   const metaBudget = row?.budgetCents ?? (c.platforms.length <= 1 ? c.budgetAmountCents : (c.budgetSplit.meta ?? null));
   const applied = row?.state ?? null;
   const pending = settings.enabled ? !applied?.enabled || applied.sharePercent !== settings.sharePercent || applied.windowDays !== settings.windowDays || [...applied.sources].sort().join() !== [...settings.sources].sort().join() : Boolean(applied?.enabled);
@@ -37,6 +38,8 @@ export async function campaignRetargeting(tx: Tx, campaignId: string, period: Re
     /** Einstellung weicht vom bei Meta umgesetzten Stand ab → wirkt mit der nächsten Veröffentlichung */
     pending: pending && Boolean(applied || settings.enabled),
     sandbox: row?.mode === 'sandbox',
+    /** Website-Besucher als Quelle nur mit eingerichtetem Meta-Pixel */
+    websiteAvailable: Boolean(trk?.enabled && trk.pixel),
     metrics: m && m.days > 0 ? { spendCents: Number(m.spend), impressions: Number(m.impressions), clicks: Number(m.clicks), platformLeads: Number(m.leads), days: m.days } : null,
   };
 }

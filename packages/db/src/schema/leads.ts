@@ -43,6 +43,8 @@ export interface LeadConsent {
   privacy?: { accepted: boolean; textVersion: string; at: string };
   whatsapp?: { granted: boolean; at: string; source: string; scope: string; text: string };
   marketing?: { granted: boolean; at: string; source: string };
+  /** Einwilligung im Cookie-Banner der OKUN-Seite zum Zeitpunkt der Anfrage (Statistik, Marketing inkl. Conversions API) */
+  tracking?: { statistics: boolean; marketing: boolean; version: number; at: string; source: string };
 }
 
 export interface LeadAnswer {

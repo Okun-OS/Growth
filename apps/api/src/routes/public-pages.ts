@@ -8,7 +8,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError, pageEventSchema, pagePreviewData, publicPageAsset, publishedPage, recordPageEvent, type CoreDeps } from '@okun/core';
 import { withTenant } from '@okun/db';
-import { pageClientBundle, pageCsp, renderPageDocument, renderMessagePage, formCsp } from '@okun/renderer';
+import { pageClientBundle, pageCsp, renderPageDocument, renderMessagePage, formCsp, trackingCsp } from '@okun/renderer';
 import { roleHas } from '@okun/shared';
 import { requireTenant } from '../server.js';
 
@@ -42,12 +42,13 @@ export async function registerPublicPageRoutes(app: FastifyInstance, deps: CoreD
       },
       nonce,
       scriptSrc,
-      config: { pageId: row.pageId, versionId: row.versionId, eventUrl: `${base}/event` },
+      config: { pageId: row.pageId, versionId: row.versionId, eventUrl: `${base}/event`, tracking: row.tracking },
       canonicalUrl: `${deps.config.PAGES_BASE_URL.replace(/\/$/, '')}/${tenant}/${page}`,
       noindex: !row.document.meta.indexable,
     });
     reply.header('Content-Type', 'text/html; charset=utf-8');
-    reply.header('Content-Security-Policy', pageCsp(nonce, { preview: false }));
+    // Ziele von Meta-Pixel/Google-Tag nur, wenn das Unternehmen Tracking eingerichtet hat (Laden erst nach Einwilligung)
+    reply.header('Content-Security-Policy', trackingCsp(pageCsp(nonce, { preview: false }), row.tracking));
     reply.header('Cache-Control', 'no-store');
     if (!row.document.meta.indexable) reply.header('X-Robots-Tag', 'noindex, nofollow');
     return reply.send(html);
