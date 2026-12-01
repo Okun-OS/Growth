@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30",
+  "updated": "2026-12-01",
   "items": {
     "D01-D04": {
       "module": "Web-Shell",
@@ -1578,10 +1578,10 @@
     },
     "WA22": {
       "module": "Kalender verbinden",
-      "status": "simuliert",
-      "impl": "calendarFor, Testkalender",
-      "tests": "setter.test.ts",
-      "note": "Live-Adapter Google/Microsoft/Cal.com folgen (OAuth-Apps fehlen)"
+      "status": "teilweise",
+      "impl": "calendarFor; Google Kalender live: OAuth mit Offline-Zugriff (gleicher Client wie Google Ads), Kalenderliste (beschreibbar, Hauptkalender vorausgewählt), Auswahl im Integrationscenter und im Setter; Testkalender",
+      "tests": "google-calendar.test.ts (integrations, core), google-calendar-api.test.ts, setter.test.ts",
+      "note": "Google gegen API-Nachbau getestet; Outlook (Microsoft Graph) folgt, Cal.com nur Testkalender"
     },
     "WA23": {
       "module": "Buchungsregeln",
@@ -1592,10 +1592,10 @@
     },
     "WA24": {
       "module": "Termin anbieten & buchen",
-      "status": "simuliert",
-      "impl": "Nur geprüfte Slots, erneute Prüfung vor Buchung, Alternativen bei Konflikt",
-      "tests": "setter.test.ts (Kalenderkonflikt)",
-      "note": "Mit Testkalender getestet"
+      "status": "umgesetzt",
+      "impl": "Nur geprüfte Slots (freeBusy), erneute Prüfung vor Buchung, Alternativen bei Konflikt, idempotente Anlage (feste Termin-ID), einmalige Wiederholung bei kurzer Störung, Einladung an den Lead per E-Mail (abschaltbar), Erfolg erst nach Bestätigung des Kalenders; sonst Übergabe",
+      "tests": "setter.test.ts (Kalenderkonflikt), google-calendar.test.ts",
+      "note": "Live mit Google Kalender; echte Abnahme nach Bestätigung der Kalender-Berechtigungen bei Google"
     },
     "WA25": {
       "module": "Erinnerungen & Umbuchung",
@@ -2097,9 +2097,9 @@
     "I21": {
       "module": "Kalender",
       "status": "teilweise",
-      "impl": "Testkalender mit Verfügbarkeitsprüfung, Buchung nur in freien Zeiten, Nutzung je Verbindung",
-      "tests": "setter.test.ts, integrations.test.ts",
-      "note": "Live-Adapter Google/Microsoft/Cal.com nach OAuth-Freigabe"
+      "impl": "Google Kalender live (Verfügbarkeit, Buchung, Stornierung, Widerruf beim Trennen); Testkalender mit Verfügbarkeitsprüfung, Buchung nur in freien Zeiten, Nutzung je Verbindung",
+      "tests": "setter.test.ts, integrations.test.ts, google-calendar.test.ts",
+      "note": "Outlook (Microsoft Graph) folgt; Cal.com nach OAuth-Freigabe"
     },
     "I22": {
       "module": "Tracking",

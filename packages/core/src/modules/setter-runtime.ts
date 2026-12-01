@@ -122,13 +122,17 @@ export async function resolveSetter(tx: Tx, campaignId: string | null): Promise<
 
 // ---------------------------------------------------------------- Verbindungen
 
-function decryptToken(deps: CoreDeps, encrypted: string | null): string | null {
+function decryptCredentials(deps: CoreDeps, encrypted: string | null): { accessToken?: string; refreshToken?: string } | null {
   if (!encrypted) return null;
   try {
-    return (JSON.parse(deps.crypto.decrypt(encrypted)) as { accessToken?: string }).accessToken ?? null;
+    return JSON.parse(deps.crypto.decrypt(encrypted)) as { accessToken?: string; refreshToken?: string };
   } catch {
     return null;
   }
+}
+
+function decryptToken(deps: CoreDeps, encrypted: string | null): string | null {
+  return decryptCredentials(deps, encrypted)?.accessToken ?? null;
 }
 
 export interface WaConnection {
@@ -178,7 +182,10 @@ export async function calendarFor(deps: CoreDeps, tx: Tx, connectionId: string |
   if (!provider) return null;
   return {
     provider,
-    ctx: { connectionId: conn.id, provider: conn.mode === 'sandbox' ? 'sandbox' : (conn.provider as CalendarContext['provider']), mode: conn.mode === 'sandbox' ? 'sandbox' : 'live', accessToken: decryptToken(deps, conn.credentialsEncrypted), calendarId: cal?.externalId ?? 'primary' },
+    ctx: (() => {
+      const creds = decryptCredentials(deps, conn.credentialsEncrypted);
+      return { connectionId: conn.id, provider: conn.mode === 'sandbox' ? 'sandbox' : (conn.provider as CalendarContext['provider']), mode: conn.mode === 'sandbox' ? ('sandbox' as const) : ('live' as const), accessToken: creds?.accessToken ?? null, refreshToken: creds?.refreshToken ?? null, calendarId: cal?.externalId ?? 'primary' };
+    })(),
   };
 }
 
@@ -929,6 +936,8 @@ export interface ReplySnapshot {
   ctx: ReplyContext;
   lastInbound: MessageRow;
   calendarConnectionId: string | null;
+  /** E-Mail des Leads für die Kalendereinladung (falls vorhanden und gewünscht) */
+  attendeeEmail: string | null;
   /** Nächster bestätigter künftiger Termin */
   upcoming: ApptRef | null;
   /** Termin, dessen Umbuchung gerade läuft (neue Zeiten angeboten) */
@@ -994,6 +1003,7 @@ async function loadReplySnapshot(deps: CoreDeps, tx: Tx, tenantId: string, conve
     lastInbound: last,
     // Für eine laufende Umbuchung ist der Buchungskalender auch ohne erneute Qualifizierung nötig
     calendarConnectionId: eligible || rs ? def.booking.connectionId : null,
+    attendeeEmail: def.booking.inviteLead !== false && contact?.email && !contact.erasedAt ? String(contact.email) : null,
     upcoming: up ? apptRef(up, def.timing.timezone) : null,
     reschedule: rs ? apptRef(rs, def.timing.timezone) : null,
   };
@@ -1109,15 +1119,23 @@ async function availableSlots(cal: { ctx: CalendarContext; provider: CalendarPro
 type BookResult = { ok: true; externalEventId: string; slot: SlotOffer; mode: 'live' | 'sandbox' } | { ok: false; alternatives: SlotOffer[]; error?: string };
 
 /** Vor der Buchung erneut prüfen, dann buchen; Erfolg erst nach Kalenderbestätigung (WA24). */
-async function bookSlot(cal: { ctx: CalendarContext; provider: CalendarProvider } | null, def: SetterDefinition, conversationId: string, slot: SlotOffer, summary: string): Promise<BookResult> {
+async function bookSlot(cal: { ctx: CalendarContext; provider: CalendarProvider } | null, def: SetterDefinition, conversationId: string, slot: SlotOffer, summary: string, attendeeEmail: string | null = null): Promise<BookResult> {
   if (!cal) return { ok: false, alternatives: [], error: 'Kein verbundener Kalender' };
   const buf = def.booking.bufferMinutes * 60_000;
   const recheck = await cal.provider.freeBusy(cal.ctx, { from: new Date(new Date(slot.start).getTime() - buf).toISOString(), to: new Date(new Date(slot.end).getTime() + buf).toISOString() });
   let conflict = recheck.length > 0;
   let externalEventId: string | null = null;
   if (!conflict) {
+    const create = () => cal.provider.createEvent(cal.ctx, { start: slot.start, end: slot.end, timezone: def.timing.timezone, summary, description: 'Vereinbart per WhatsApp über OKUN Growth.', attendeeEmail, idempotencyKey: `setter-book:${conversationId}:${slot.start}` });
     try {
-      const res = await cal.provider.createEvent(cal.ctx, { start: slot.start, end: slot.end, timezone: def.timing.timezone, summary, description: 'Gebucht über den OKUN Growth WhatsApp-Setter.', idempotencyKey: `setter-book:${conversationId}:${slot.start}` });
+      let res: { externalEventId: string };
+      try {
+        res = await create();
+      } catch (err) {
+        // Kurzzeitige Störung beim Kalender: einmal wiederholen – gefahrlos, da die Termin-ID aus dem Buchungsschlüssel folgt
+        if (!(err instanceof ExternalServiceError) || !err.retryable) throw err;
+        res = await create();
+      }
       externalEventId = res.externalEventId;
     } catch (err) {
       if ((err as { code?: string }).code === 'slot_taken' || (err instanceof ExternalServiceError && err.httpStatus === 409)) conflict = true;
@@ -1146,7 +1164,7 @@ export async function processReply(deps: CoreDeps, tenantId: string, conversatio
 
   let booking: BookResult | null = null;
   if (plan.kind === 'book' && plan.bookSlot) {
-    booking = await bookSlot(cal, def, conv.id, plan.bookSlot, `Termin mit ${ctx.lead.firstName ?? 'Lead'}${ctx.lead.company ? ` (${ctx.lead.company})` : ''}`);
+    booking = await bookSlot(cal, def, conv.id, plan.bookSlot, `${ctx.companyName}: Termin mit ${ctx.lead.firstName ?? 'Lead'}${ctx.lead.company ? ` (${ctx.lead.company})` : ''}`, snap.attendeeEmail);
   }
   // Umbuchung: alten Kalendertermin erst nach erfolgreicher neuer Buchung stornieren
   const oldCancel = booking?.ok && snap.reschedule ? await cancelCalendarEvent(deps, tenantId, snap.reschedule) : null;

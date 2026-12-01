@@ -20,12 +20,12 @@ import { notify } from './notifications.js';
 import { enqueueJob } from '../jobs.js';
 import { registerJobHandlers } from '../worker/handlers.js';
 
-export const LIVE_PROVIDERS = ['meta_ads', 'google_ads'] as const;
+export const LIVE_PROVIDERS = ['meta_ads', 'google_ads', 'google_calendar', 'microsoft_calendar'] as const;
 export type LiveProvider = (typeof LIVE_PROVIDERS)[number];
 /** Anbieter mit signiertem Anmeldestatus (OAuth-Rückleitung bzw. WhatsApp Embedded Signup) */
 export const STATE_PROVIDERS = [...LIVE_PROVIDERS, 'whatsapp'] as const;
 export type StateProvider = (typeof STATE_PROVIDERS)[number];
-const PROVIDER_NAME: Record<LiveProvider, string> = { meta_ads: 'Meta', google_ads: 'Google Ads' };
+const PROVIDER_NAME: Record<LiveProvider, string> = { meta_ads: 'Meta', google_ads: 'Google Ads', google_calendar: 'Google Kalender', microsoft_calendar: 'Outlook-Kalender' };
 const STATE_TTL_SEC = 15 * 60;
 
 export function oauthRedirectUri(deps: CoreDeps, provider: LiveProvider) {
@@ -145,10 +145,13 @@ export async function applyConnectResult(tx: Tx, deps: CoreDeps, tenantId: strin
     pages: result.resources.filter((r) => r.resourceType === 'meta_page').length,
     instagram: result.resources.filter((r) => r.resourceType === 'instagram_account').length,
     phoneNumbers: result.resources.filter((r) => r.resourceType === 'wa_phone_number').length,
+    calendars: result.resources.filter((r) => r.resourceType === 'calendar').length,
   };
   const found =
     provider === 'whatsapp'
       ? `${counts.phoneNumbers} WhatsApp-Rufnummer(n)`
+      : provider === 'google_calendar' || provider === 'microsoft_calendar'
+        ? `${counts.calendars} Kalender`
       : `${counts.adAccounts} Werbekonto/-konten${counts.pages ? `, ${counts.pages} Seite(n)` : ''}${counts.instagram ? `, ${counts.instagram} Instagram-Konto/-Konten` : ''}`;
   const message = `${opts.refresh ? 'Konten aktualisiert' : 'Live-Verbindung hergestellt'}: ${found}${stale.length ? `, ${stale.length} entzogen` : ''}`;
   await tx.insert(integrationLogs).values({ tenantId, connectionId: conn!.id, provider, level: result.warnings.length ? 'warn' : 'info', action: opts.refresh ? 'sync' : 'connect', status: 'success', message: [message, ...result.warnings].join(' · ').slice(0, 1000), actorType: opts.refresh ? 'system' : 'user' });

@@ -24,6 +24,10 @@ import {
   StripePayments,
   WhatsAppCloudApi,
   WhatsAppSignup,
+  GoogleCalendarApi,
+  GoogleCalendarConnector,
+  GoogleCalendarProvider,
+  GoogleOAuth,
   type AdsConnectionContext,
   type AdsPublisher,
   type CalendarProvider,
@@ -51,8 +55,8 @@ export interface ExternalAdapters {
   sandboxScenarios: Map<string, SandboxAdsScenario>;
   /** Schadsoftware-Prüfung (ClamAV); null = nicht konfiguriert, Dateien gelten dann als „nicht geprüft“ */
   scanner: MalwareScanner | null;
-  /** Live-Anmeldung je Werbeplattform (nur mit vollständigen Zugängen) */
-  connectors: Partial<Record<'meta_ads' | 'google_ads', LiveConnector>>;
+  /** Live-Anmeldung je Anbieter (Werbeplattformen, Kalender) – nur mit vollständigen Zugängen */
+  connectors: Partial<Record<'meta_ads' | 'google_ads' | 'google_calendar' | 'microsoft_calendar', LiveConnector>>;
   /** Meta Graph API (Seiten-Token, Deautorisierung); nur mit App-Zugängen */
   metaGraph?: MetaGraph;
   /** WhatsApp Embedded Signup (Tech Provider); nur mit App-Zugängen und Signup-Konfiguration */
@@ -83,9 +87,15 @@ export function createExternalAdapters(config: AppConfig): ExternalAdapters {
     config.GOOGLE_OAUTH_CLIENT_ID && config.GOOGLE_OAUTH_CLIENT_SECRET
       ? new GoogleAdsApi({ clientId: config.GOOGLE_OAUTH_CLIENT_ID, clientSecret: config.GOOGLE_OAUTH_CLIENT_SECRET, version: config.GOOGLE_ADS_API_VERSION, apiBase: config.GOOGLE_ADS_API_BASE_URL, authUrl: config.GOOGLE_OAUTH_AUTH_URL, tokenUrl: config.GOOGLE_OAUTH_TOKEN_URL })
       : undefined;
+  // Google Kalender nutzt denselben OAuth-Client wie Google Ads (eigene Berechtigungen, eigener Refresh-Token)
+  const googleCalendar =
+    config.GOOGLE_OAUTH_CLIENT_ID && config.GOOGLE_OAUTH_CLIENT_SECRET
+      ? new GoogleCalendarApi(new GoogleOAuth({ clientId: config.GOOGLE_OAUTH_CLIENT_ID, clientSecret: config.GOOGLE_OAUTH_CLIENT_SECRET, authUrl: config.GOOGLE_OAUTH_AUTH_URL, tokenUrl: config.GOOGLE_OAUTH_TOKEN_URL }), { apiBase: config.GOOGLE_CALENDAR_API_BASE_URL })
+      : undefined;
   const connectors: ExternalAdapters['connectors'] = {};
   if (metaGraph && config.META_LOGIN_CONFIG_ID) connectors.meta_ads = new MetaConnector(metaGraph, config.META_LOGIN_CONFIG_ID);
   if (googleAds) connectors.google_ads = new GoogleConnector(googleAds);
+  if (googleCalendar) connectors.google_calendar = new GoogleCalendarConnector(googleCalendar);
   return {
     connectors,
     ...(metaGraph ? { metaGraph } : {}),
@@ -102,7 +112,7 @@ export function createExternalAdapters(config: AppConfig): ExternalAdapters {
       ...(config.META_APP_ID && config.META_GRAPH_VERSION ? { live: new WhatsAppCloudApi(config.META_GRAPH_VERSION, { appSecret: config.META_APP_SECRET, graphBase: config.META_GRAPH_BASE_URL }) } : {}),
       sandbox: new SandboxWhatsApp(),
     },
-    calendar: { live: {}, sandbox: new SandboxCalendar() },
+    calendar: { live: { ...(googleCalendar ? { google_calendar: new GoogleCalendarProvider(googleCalendar) } : {}) }, sandbox: new SandboxCalendar() },
     crm: { live: {}, sandbox: new SandboxCrm() },
     domains: config.CLOUDFLARE_API_TOKEN && config.CLOUDFLARE_ZONE_ID ? new CloudflareDomains(config.CLOUDFLARE_API_TOKEN, config.CLOUDFLARE_ZONE_ID) : new SandboxDomains(),
     sandboxScenarios,

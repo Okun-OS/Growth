@@ -9,6 +9,8 @@ export interface CalendarContext {
   provider: 'google_calendar' | 'microsoft_calendar' | 'calcom' | 'sandbox';
   mode: AdapterMode;
   accessToken: string | null;
+  /** Google/Microsoft: dauerhafter Zugriff (Refresh-Token), aus dem kurzlebige Zugriffs-Token erzeugt werden */
+  refreshToken?: string | null;
   calendarId: string;
 }
 

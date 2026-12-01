@@ -6,7 +6,7 @@ import { ExternalServiceError } from '../types.js';
 import { metaAccountPaymentStatus, type MetaGraph } from './meta-graph.js';
 
 export interface DiscoveredResource {
-  resourceType: 'meta_ad_account' | 'meta_page' | 'instagram_account' | 'google_customer' | 'waba' | 'wa_phone_number';
+  resourceType: 'meta_ad_account' | 'meta_page' | 'instagram_account' | 'google_customer' | 'waba' | 'wa_phone_number' | 'calendar';
   externalId: string;
   name: string;
   currency: string | null;
@@ -32,7 +32,7 @@ export interface LiveConnectResult {
 }
 
 export interface LiveConnector {
-  readonly provider: 'meta_ads' | 'google_ads';
+  readonly provider: 'meta_ads' | 'google_ads' | 'google_calendar' | 'microsoft_calendar';
   authorizeUrl(input: { redirectUri: string; state: string }): string;
   complete(input: { code: string; redirectUri: string }): Promise<LiveConnectResult>;
   /** Konten mit gespeicherten Zugangsdaten neu einlesen (z. B. nach geänderten Freigaben beim Anbieter) */

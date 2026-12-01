@@ -70,6 +70,8 @@ export interface SetterDefinition {
     confirmationTemplateId?: string | null;
     reminderHoursBefore?: number | null;
     reminderTemplateId?: string | null;
+    /** Lead erhält eine Kalendereinladung per E-Mail (Standard: ja, sofern eine E-Mail-Adresse vorliegt) */
+    inviteLead?: boolean;
   };
   /**
    * Übergabe an den Vertrieb (Closer): ab welchem Score ein Mensch übernimmt und ob Hot Leads (qualifiziert, aber noch

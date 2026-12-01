@@ -106,6 +106,8 @@ const envSchema = z.object({
   GOOGLE_ADS_API_BASE_URL: optional,
   GOOGLE_OAUTH_AUTH_URL: optional,
   GOOGLE_OAUTH_TOKEN_URL: optional,
+  /** Nur Tests: abweichende Basis-URL der Google Calendar API */
+  GOOGLE_CALENDAR_API_BASE_URL: optional,
   GOOGLE_LEAD_FORM_WEBHOOK_KEY: optional,
   MICROSOFT_CLIENT_ID: optional,
   MICROSOFT_CLIENT_SECRET: optional,

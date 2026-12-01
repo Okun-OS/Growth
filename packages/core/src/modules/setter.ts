@@ -99,6 +99,7 @@ export const setterDefinitionSchema = z.object({
     confirmationTemplateId: z.uuid().nullable().optional(),
     reminderHoursBefore: z.number().int().min(1).max(72).nullable().optional(),
     reminderTemplateId: z.uuid().nullable().optional(),
+    inviteLead: z.boolean().optional(),
   }),
 }) satisfies z.ZodType<SetterDefinition>;
 

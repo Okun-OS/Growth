@@ -486,11 +486,39 @@ Lead-Formulare setzen voraus, dass der Kunde die Lead-Formular-Bedingungen einma
 Veröffentlichung meldet das verständlich); enthält das Konto Kampagnen ohne Angabe zur politischen Werbung, blockiert
 Google neue Kampagnen (die Vorprüfung nennt sie). Getestet gegen einen Nachbau der API, noch nicht gegen ein echtes Konto.
 
+### Google Kalender live einrichten (KI-Setter bucht echte Termine)
+
+Nutzt **denselben OAuth-Client** wie Google Ads (`GOOGLE_OAUTH_CLIENT_ID`/`GOOGLE_OAUTH_CLIENT_SECRET`) – keine neuen
+Variablen. Kunden verbinden ihren Kalender selbst im Integrationscenter („Google Kalender → Verbinden“) und wählen ihn im
+KI-Setter unter *Einstellungen → Terminbuchung*.
+
+In der Google Cloud Console (gleiches Projekt wie Google Ads):
+
+1. Unter *APIs & Dienste → Bibliothek* die **Google Calendar API** aktivieren.
+2. **OAuth-Client** (Webanwendung) um die Weiterleitungs-URI
+   `https://okun-growth.com/api/integrations/google_calendar/callback` ergänzen.
+3. **Zustimmungsbildschirm → Datenzugriff**: die Berechtigungen `https://www.googleapis.com/auth/calendar.readonly`
+   (freie Zeiten, Kalenderliste) und `https://www.googleapis.com/auth/calendar.events` (Termine anlegen und absagen)
+   hinzufügen. Beide gelten bei Google als *sensibel* → bei der App-Bestätigung begründen (Terminbuchung durch den
+   WhatsApp-Assistenten im Auftrag des Unternehmens) und ein kurzes Video des Ablaufs beilegen. Bis zur Bestätigung
+   können sich nur eingetragene Testnutzer anmelden.
+
+**Ablauf beim Kunden:** Anmeldung mit Offline-Zugriff → OKUN übernimmt alle Kalender, in die das Konto Termine eintragen
+darf (Hauptkalender vorausgewählt) und speichert nur den Refresh-Token verschlüsselt. Der Setter bietet ausschließlich
+Zeiten an, die laut Google frei sind, prüft vor der Buchung erneut und meldet den Termin erst nach Bestätigung durch
+Google. Auf Wunsch (Standard: an) erhält der Lead eine Kalendereinladung an seine E-Mail-Adresse. Absage im Chat
+storniert den Google-Termin (mit Benachrichtigung), Umbuchung storniert den alten erst nach der neuen Buchung. Kurze
+Störungen bei Google werden einmal wiederholt (ohne Doppeltermin, die Termin-ID ist fest); bleibt Google gestört,
+übernimmt ein Mensch das Gespräch. Trennen widerruft den Zugriff bei Google. Getestet gegen einen Nachbau der API, noch
+nicht gegen ein echtes Konto.
+
 ### Was live erst nach Freigaben der Plattformen geht
 
 - **Meta**: umgesetzt (siehe oben); live nutzbar nach App-Prüfung, Live-Modus der App und Freischaltung je Kunde.
 - **Google Ads**: umgesetzt (siehe oben); live nutzbar mit Cloud-Projekt (Explorer), bestätigtem Zustimmungsbildschirm und
   Freischaltung je Kunde.
+- **Google Kalender**: umgesetzt (siehe oben); live nutzbar mit aktivierter Calendar API, Weiterleitungs-URI und
+  bestätigten Kalender-Berechtigungen im Zustimmungsbildschirm.
 - **WhatsApp**: umgesetzt (siehe oben); live nutzbar mit Tech-Provider-Registrierung, App-Prüfung und
   `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID`. Eigene Formulare, Landingpages, Lead Center, Growth AI und Abrechnung funktionieren
   unabhängig davon.

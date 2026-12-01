@@ -536,7 +536,7 @@ function DetailCard({ entry, canManage, mobileOpen, onMobileOpenChange }: { entr
               {c.health.affects.length ? <span style={{ display: 'block' }}>Betroffen: {c.health.affects.join(', ')}.</span> : null}
             </Notice>
           ))}
-          {c.resources.length && entry.category === 'ads' ? <ResourcePicker connection={c} canManage={canManage} /> : null}
+          {c.resources.length && (entry.category === 'ads' || entry.category === 'calendar') ? <ResourcePicker connection={c} canManage={canManage} /> : null}
           {c.health.campaigns.length ? (
             <p className="small muted" style={{ margin: 0 }}>
               Kampagnen über diese Verbindung: {c.health.campaigns.map((x) => x.name).join(', ')}
@@ -636,7 +636,9 @@ function DetailCard({ entry, canManage, mobileOpen, onMobileOpenChange }: { entr
   );
 }
 
-const RESOURCE_LABEL: Record<string, string> = { meta_ad_account: 'Werbekonto', meta_page: 'Facebook-Seite', instagram_account: 'Instagram-Konto', google_customer: 'Google-Ads-Konto' };
+const RESOURCE_LABEL: Record<string, string> = { meta_ad_account: 'Werbekonto', meta_page: 'Facebook-Seite', instagram_account: 'Instagram-Konto', google_customer: 'Google-Ads-Konto', calendar: 'Kalender' };
+/** Wofür die Auswahl gilt */
+const RESOURCE_USE: Record<string, string> = { calendar: 'für Terminbuchungen des KI-Setters' };
 const PAYMENT_LABEL: Record<string, [string, 'success' | 'error' | 'neutral']> = { ok: ['Zahlung ok', 'success'], failed: ['Zahlungsproblem', 'error'], missing: ['Keine Zahlungsmethode', 'error'], unknown: ['Zahlung unbekannt', 'neutral'] };
 
 /** Auswahl, welches Werbekonto, welche Seite bzw. welches Instagram-Konto neue Kampagnen nutzen (I02, I04) */
@@ -651,7 +653,7 @@ function ResourcePicker({ connection, canManage }: { connection: Connection; can
         return (
           <div key={type} className="stack" style={{ gap: 4 }}>
             <label className="small" htmlFor={`res-${connection.id}-${type}`}>
-              <strong>{RESOURCE_LABEL[type]}</strong> {list.length > 1 ? <span className="muted">· für neue Kampagnen</span> : null}
+              <strong>{RESOURCE_LABEL[type]}</strong> {list.length > 1 ? <span className="muted">· {RESOURCE_USE[type] ?? 'für neue Kampagnen'}</span> : null}
             </label>
             {list.length > 1 && canManage ? (
               <Select id={`res-${connection.id}-${type}`} value={current.id} disabled={choose.isPending} onChange={(e) => choose.mutate({ resourceId: e.target.value })}>
@@ -689,6 +691,8 @@ const CONNECT_REASON: Record<string, string> = {
   waba_mismatch: 'Das gemeldete WhatsApp-Business-Konto passte nicht zur Anmeldung. Bitte erneut verbinden.',
   phone_mismatch: 'Die gemeldete Rufnummer passte nicht zum WhatsApp-Business-Konto. Bitte erneut verbinden.',
   graph_100: 'Der Anmeldecode war ungültig oder abgelaufen (gültig 5 Minuten). Bitte starte die Verbindung erneut.',
+  refresh_token_missing: 'Google hat keinen dauerhaften Zugriff erteilt. Bitte erneut verbinden und den Zugriff bestätigen.',
+  no_calendar: 'In diesem Konto gibt es keinen Kalender, in den Termine eingetragen werden dürfen.',
 };
 
 /** Ergebnis der Rückleitung vom Anbieter (?connect=ok|failed|cancelled) */
@@ -716,7 +720,9 @@ function ConnectResult({ library }: { library: LibraryEntry[] }) {
       <Notice tone="info" title={`${name} ist verbunden`}>
         {shown.provider === 'whatsapp'
           ? 'WhatsApp-Business-Konto und Rufnummer wurden übernommen; der KI-Setter sendet ab jetzt über diese Nummer, sobald er aktiv ist. Reiche deine Vorlagen zur Prüfung bei Meta ein. Hinweise stehen im Aktivitätsprotokoll.'
-          : 'Werbekonten und Seiten wurden übernommen. Prüfe in den Details, welches Konto und welche Seite neue Kampagnen nutzen. Hinweise zur Verbindung stehen im Aktivitätsprotokoll.'}{' '}
+          : shown.provider === 'google_calendar' || shown.provider === 'microsoft_calendar'
+            ? 'Deine Kalender wurden übernommen. Prüfe in den Details, in welchen Kalender Termine eingetragen werden, und wähle ihn im KI-Setter unter Einstellungen → Terminbuchung aus.'
+            : 'Werbekonten und Seiten wurden übernommen. Prüfe in den Details, welches Konto und welche Seite neue Kampagnen nutzen. Hinweise zur Verbindung stehen im Aktivitätsprotokoll.'}{' '}
         {close}
       </Notice>
     );

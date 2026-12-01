@@ -85,6 +85,8 @@ function IdentitySection({ api }: { api: DraftApi }) {
   );
 }
 
+const CALENDAR_NAME: Record<string, string> = { google_calendar: 'Google Kalender', microsoft_calendar: 'Outlook-Kalender', calcom: 'Cal.com' };
+
 function BookingSection({ api, overview }: { api: DraftApi; overview: SetterOverview }) {
   const { def, update, canEdit } = api;
   const b = def.booking;
@@ -101,7 +103,7 @@ function BookingSection({ api, overview }: { api: DraftApi; overview: SetterOver
               <option value="">Kein Kalender</option>
               {overview.calendarConnections.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.label}
+                  {CALENDAR_NAME[c.provider] ?? c.provider} · {c.label}
                   {c.mode === 'sandbox' ? ' (Testkalender)' : ''}
                 </option>
               ))}
@@ -127,6 +129,13 @@ function BookingSection({ api, overview }: { api: DraftApi; overview: SetterOver
         </div>
         <HoursEditor label="Buchbare Zeiten" value={b.businessHours} disabled={!canEdit} onChange={(v) => set({ businessHours: v })} />
         <SwitchRow label="Nur für qualifizierte Leads" disabled={!canEdit} checked={b.requireQualified} onChange={(v) => set({ requireQualified: v })} />
+        <SwitchRow
+          label="Lead erhält eine Kalendereinladung per E-Mail"
+          hint="Nur wenn eine E-Mail-Adresse vorliegt und ein echter Kalender verbunden ist."
+          disabled={!canEdit}
+          checked={b.inviteLead !== false}
+          onChange={(v) => set({ inviteLead: v })}
+        />
         <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
           <Field label="Erinnerung (Std. vorher, optional)">
             {(p) => (

@@ -17,6 +17,7 @@ export * from './whatsapp/cloud.js';
 export * from './whatsapp/signup.js';
 export * from './calendar/types.js';
 export * from './calendar/sandbox.js';
+export * from './calendar/google.js';
 export * from './crm/types.js';
 export * from './crm/sandbox.js';
 export * from './hosting/types.js';

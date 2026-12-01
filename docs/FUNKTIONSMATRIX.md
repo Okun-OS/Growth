@@ -1,6 +1,6 @@
 # Funktionsmatrix OKUN Growth
 
-Automatisch erzeugt aus dem Textauszug des Masterkonzepts V0.25 und `docs/funktionsstatus.json` (`pnpm matrix`). Stand: 2026-11-30.
+Automatisch erzeugt aus dem Textauszug des Masterkonzepts V0.25 und `docs/funktionsstatus.json` (`pnpm matrix`). Stand: 2026-12-01.
 
 **Statuslegende:** ✅ umgesetzt (Daten, Logik, UI bzw. API und Tests vorhanden) · 🟡 teilweise (Kern vorhanden, Lücken in „Hinweis“) · 🧪 Testadapter (vollständige Kette, externe Anbindung nur simuliert bzw. ohne Live-Zugang) · ⛔ blockiert (externer Zugang/Entscheidung fehlt) · 📄 dokumentiert (Prozess-/Freigabepunkt, keine Software) · ⬜ offen (noch nicht umgesetzt).
 
@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 364 · 🟡 teilweise: 117 · 🧪 Testadapter: 15 · ⬜ offen: 36 · 📄 dokumentiert: 3 · ⛔ blockiert: 12
+547 Funktions-IDs erkannt. ✅ umgesetzt: 365 · 🟡 teilweise: 118 · 🧪 Testadapter: 13 · ⬜ offen: 36 · 📄 dokumentiert: 3 · ⛔ blockiert: 12
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -23,7 +23,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ✅ umgesetzt: 6 · 🟡 teilweise: 6 |
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 32 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 |
-| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 35 · 🟡 teilweise: 1 · 🧪 Testadapter: 3 · ⬜ offen: 1 |
+| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 36 · 🟡 teilweise: 2 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 36 · 🟡 teilweise: 3 · ⛔ blockiert: 1 |
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · 🟡 teilweise: 8 · ⛔ blockiert: 3 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 10 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 |
@@ -420,9 +420,9 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | WA19 | Unsicherheit & Übergabe | 80 | Unsicherheit & Übergabe | ✅ umgesetzt | planReply/handOver (KI pausiert, Benachrichtigung); Übergabepunkt an den Vertrieb ab einstellbarem Score (handoff.atScore), KI pausiert | setter.test.ts, setter-vertrieb.test.ts |  |
 | WA20 | Follow-up-Sequenzen | 81 | Follow-up-Sequenzen | ✅ umgesetzt | runFollowup, scheduleFollowup (bis 5 Stufen) | setter.test.ts |  |
 | WA21 | Stopp & Ruhezeiten | 81 | Stopp & Ruhezeiten | ✅ umgesetzt | Antwort/Opt-out/Buchung/Übernahme stoppen Sequenz; Sperrliste, Widerruf; No-Show-Nachfassen (noShow) und Reaktivierung zählen auf das Tageslimit; keine Follow-up-Sequenz danach | setter.test.ts, setter-vertrieb.test.ts |  |
-| WA22 | Kalender verbinden | 81 | Kalender verbinden | 🧪 Testadapter | calendarFor, Testkalender | setter.test.ts | Live-Adapter Google/Microsoft/Cal.com folgen (OAuth-Apps fehlen) |
+| WA22 | Kalender verbinden | 81 | Kalender verbinden | 🟡 teilweise | calendarFor; Google Kalender live: OAuth mit Offline-Zugriff (gleicher Client wie Google Ads), Kalenderliste (beschreibbar, Hauptkalender vorausgewählt), Auswahl im Integrationscenter und im Setter; Testkalender | google-calendar.test.ts (integrations, core), google-calendar-api.test.ts, setter.test.ts | Google gegen API-Nachbau getestet; Outlook (Microsoft Graph) folgt, Cal.com nur Testkalender |
 | WA23 | Buchungsregeln | 81 | Buchungsregeln | ✅ umgesetzt | computeFreeSlots (Dauer, Puffer, Vorlauf, Zeiten, Qualifizierungspflicht) | shared setter.test.ts |  |
-| WA24 | Termin anbieten & buchen | 81 | Termin anbieten & buchen | 🧪 Testadapter | Nur geprüfte Slots, erneute Prüfung vor Buchung, Alternativen bei Konflikt | setter.test.ts (Kalenderkonflikt) | Mit Testkalender getestet |
+| WA24 | Termin anbieten & buchen | 81 | Termin anbieten & buchen | ✅ umgesetzt | Nur geprüfte Slots (freeBusy), erneute Prüfung vor Buchung, Alternativen bei Konflikt, idempotente Anlage (feste Termin-ID), einmalige Wiederholung bei kurzer Störung, Einladung an den Lead per E-Mail (abschaltbar), Erfolg erst nach Bestätigung des Kalenders; sonst Übergabe | setter.test.ts (Kalenderkonflikt), google-calendar.test.ts | Live mit Google Kalender; echte Abnahme nach Bestätigung der Kalender-Berechtigungen bei Google |
 | WA25 | Erinnerungen & Umbuchung | 81 | Erinnerungen & Umbuchung | ✅ umgesetzt | Terminbestätigung, Erinnerung per Vorlage; Absage und Umbuchung im Chat bei bestätigtem Termin: Kalenderstornierung vor Bestätigung, Umbuchung mit Alternativen (alter Termin bleibt bis zur neuen Buchung), Erinnerungen werden gestoppt, CRM/Webhooks informiert; ohne Kalender oder bei Fehlern Übergabe; No-show im Lead Center; No-Show-Nachfassen: nach Markierung „nicht erschienen“ genehmigte Vorlage, neuer Termin im Chat (Reterminierung) | setter.test.ts, setter-vertrieb.test.ts | Erkennung der Absage-/Umbuchungswünsche regelbasiert (OFFENE_PUNKTE) |
 | WA26 | Leadstatus & CRM | 81 | Leadstatus & CRM | ✅ umgesetzt | Antworten, Score, Termin und Status strukturiert am Lead; bei Übergabe strukturierte Zusammenfassung (erfasste Angaben, offene Kriterien, Qualifizierung, Termin, letzte Nachrichten) im Chat und als Lead-Notiz; Reaktivierung von Bestandsleads (nie erreicht, ohne Termin, No-Show) nur mit Opt-in und genehmigter Vorlage, Vorschau ohne Versand, Läufe protokolliert (setter.startReactivation) | setter.test.ts, setter-vertrieb.test.ts | Zusammenfassung deterministisch aus Gesprächsdaten, keine KI-Interpretation |
 | WA27 | Konversationsliste | 82 | Konversationsliste | ✅ umgesetzt | listSetterConversations (Suche, Filter, Seiten); Filter „Hot Leads“ und Kennzeichnung in Liste und Chat | setter-api.test.ts, setter-vertrieb.test.ts, e2e/setter.spec.ts |  |
@@ -509,7 +509,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | I18 | Google Ads | 94 | Meta, Google, WhatsApp | ⛔ blockiert | Testadapter | publishing.test.ts | Live-Zugänge fehlen |
 | I19 | WhatsApp Business | 94 | Meta, Google, WhatsApp | ⛔ blockiert | Testadapter | publishing.test.ts | Live-Zugänge fehlen |
 | I20 | CRM-Anbindung | 94 | CRM | 🧪 Testadapter | lead-followups.ts | lead-followups.test.ts |  |
-| I21 | Kalender | 95 | Kalender | 🟡 teilweise | Testkalender mit Verfügbarkeitsprüfung, Buchung nur in freien Zeiten, Nutzung je Verbindung | setter.test.ts, integrations.test.ts | Live-Adapter Google/Microsoft/Cal.com nach OAuth-Freigabe |
+| I21 | Kalender | 95 | Kalender | 🟡 teilweise | Google Kalender live (Verfügbarkeit, Buchung, Stornierung, Widerruf beim Trennen); Testkalender mit Verfügbarkeitsprüfung, Buchung nur in freien Zeiten, Nutzung je Verbindung | setter.test.ts, integrations.test.ts, google-calendar.test.ts | Outlook (Microsoft Graph) folgt; Cal.com nach OAuth-Freigabe |
 | I22 | Tracking | 95 | Tracking | ⬜ offen | Katalog: Google Tag Manager, GA4 als „nicht verfügbar“ | — | Erst nach freigegebenem Consent-Konzept |
 | I23 | Automatisierung | 95 | Automatisierung | ✅ umgesetzt | Make, Zapier und eigene Systeme über signierte Webhooks (freigegebene Ereignisse) und REST-API mit eingeschränkten Schlüsseln | public-api.test.ts |  |
 | I24 | Feldzuordnung | 95 | Feldzuordnung | ✅ umgesetzt | Editor: Quell-/Zielfelder, Pflichtfelder, Statusmapping, führendes System, Vorschau mit Testlead bzw. gekennzeichneten Beispieldaten; Validierung (Dubletten-Schlüssel, doppelte Ziele); Pflichtfelder blockieren unvollständige Übertragung | packages/core/test/integrations.test.ts |  |
