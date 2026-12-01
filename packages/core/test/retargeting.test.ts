@@ -250,6 +250,26 @@ describe('Retargeting auf Meta', () => {
     expect(rule.exclusions.rules.map((r: any) => [r.event_sources[0].type, r.filter.filters[0].value])).toEqual(expect.arrayContaining([['pixel', 'Lead'], ['lead', 'lead_generation_submitted']]));
   });
 
+  it('Kundenliste (Werbe-Einwilligung) wird von neuen Anzeigengruppen ausgeschlossen – abschaltbar', async () => {
+    const t = await liveCampaign();
+    const list = await t.run<{ listId: string }>('customerList.enable', { platform: 'meta' });
+    const listAudience = [...fake.objects.values()].find((o) => o.edge === 'act_111/customaudiences')!.id;
+    await t.run('campaign.updateDraft', { campaignId: t.id, retargeting: RT });
+    const req = await t.run<{ warnings: { code: string }[] }>('campaign.requestPublish', { campaignId: t.id, platforms: ['meta'] });
+    expect(req.data.warnings.map((w) => w.code)).toContain('customer_list_exclusion');
+    await t.publish();
+    for (const a of posts('act_111/adsets')) expect(JSON.parse(a.params.targeting!).excluded_custom_audiences).toEqual([{ id: listAudience }]);
+
+    // Ausgeschaltet: neue Anzeigengruppen ohne Ausschluss
+    const t2 = await liveCampaign();
+    const list2 = await t2.run<{ listId: string }>('customerList.enable', { platform: 'meta' });
+    await t2.run('customerList.update', { listId: list2.data.listId, excludeFromAds: false });
+    fake.calls.length = 0;
+    await t2.publish();
+    expect(JSON.parse(posts('act_111/adsets')[0]!.params.targeting!).excluded_custom_audiences).toBeUndefined();
+    expect(list.data.listId).not.toBe(list2.data.listId);
+  });
+
   it('Retargeting nur mit Meta; Kopie übernimmt die Einstellung', async () => {
     const u = await createUserWithTenant(deps);
     const run = <T = any>(name: string, input: unknown) => runAction<T>(deps, deps.registry, { tenantId: u.tenantId, actor: { type: 'user', userId: u.userId, role: 'owner' }, name, input });

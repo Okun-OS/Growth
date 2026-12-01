@@ -67,6 +67,9 @@ export interface FormDefinition {
     consentText: string;
     whatsappOptInText: string;
     whatsappOptInEnabled: boolean;
+    /** Freiwillige Werbe-Einwilligung (Kundenlisten bei Meta/Google), nicht vorausgewählt */
+    adConsentEnabled?: boolean;
+    adConsentText?: string;
     ownerUserId?: string;
   };
 }
@@ -309,6 +312,7 @@ export function validateFormDefinition(def: FormDefinition): FormIssue[] {
   if (!/^https:\/\/[^\s/]+\.[^\s]+/.test(def.settings.privacyUrl)) issues.push({ severity: 'blocker', message: 'Datenschutz-URL fehlt oder ist keine https-Adresse (Einstellungen).' });
   if (!def.settings.consentText.trim()) issues.push({ severity: 'blocker', message: 'Der Hinweis zur Einwilligung/Datenschutz fehlt (Einstellungen).' });
   if (def.settings.whatsappOptInEnabled && !def.settings.whatsappOptInText.trim()) issues.push({ severity: 'blocker', message: 'Für das WhatsApp-Opt-in fehlt der Einwilligungstext.' });
+  if (def.settings.adConsentEnabled && !def.settings.adConsentText?.trim()) issues.push({ severity: 'blocker', message: 'Für die Werbe-Einwilligung fehlt der Einwilligungstext.' });
   if (!def.endings.some((e) => e.key === 'default') && !(def.endings.some((e) => e.key === 'qualified') && def.endings.some((e) => e.key === 'not_qualified'))) issues.push({ severity: 'blocker', message: 'Es fehlt eine Standard-Endseite.' });
   if (hasScoring(def)) {
     if (def.scoring.qualifiedThreshold <= 0) issues.push({ severity: 'warning', message: 'Scoring ist aktiv, aber die Schwelle für „qualifiziert“ liegt bei 0 – jede Eintragung gilt als qualifiziert.' });
@@ -334,6 +338,9 @@ export function formElementId(prefix: string) {
 
 export const DEFAULT_FORM_CONSENT_TEXT = 'Ich habe die Datenschutzhinweise gelesen und bin einverstanden, dass meine Angaben zur Bearbeitung meiner Anfrage verwendet werden.';
 export const DEFAULT_WHATSAPP_OPTIN_TEXT = 'Ich möchte zu meiner Anfrage auch per WhatsApp kontaktiert werden. Diese Einwilligung kann ich jederzeit widerrufen.';
+/** Vorschlag – vor dem Livebetrieb rechtlich prüfen (OFFENE_PUNKTE) */
+export const DEFAULT_AD_CONSENT_TEXT =
+  'Ich bin einverstanden, dass meine E-Mail-Adresse und Telefonnummer verschlüsselt (gehasht) an Meta und Google übermittelt werden, um mir dort passende Werbung zu zeigen bzw. mich von Werbung auszunehmen. Diese Einwilligung kann ich jederzeit widerrufen.';
 
 export function defaultFormDefinition(type: FormType, name: string, opts: { primaryColor?: string; privacyUrl?: string; logoAssetId?: string } = {}): FormDefinition {
   const contact: FormQuestion[] = [

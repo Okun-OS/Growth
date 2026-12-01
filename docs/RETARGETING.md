@@ -7,7 +7,7 @@ erfundene Kennzahlen, mit ehrlicher Darstellung und nur auf zulässiger Rechtsgr
 |---|---|---|---|
 | 1 | Meta-Interaktionszielgruppen + eigene Retargeting-Anzeigengruppe | Interaktionen auf Facebook/Instagram verarbeitet Meta; OKUN überträgt keine personenbezogenen Daten | umgesetzt |
 | 2 | Einwilligungsbanner, Meta-Pixel + Conversions API, Google-Tag (Consent Mode v2) auf OKUN-Seiten und -Formularen; Website-Besucher als Retargeting-Quelle | Einwilligung nach § 25 TDDDG / Art. 6 Abs. 1 lit. a DSGVO, vorab blockiert | umgesetzt |
-| 3 | Kundenlisten (Meta Custom Audiences, Google Customer Match) | nur Leads mit ausdrücklicher Werbe-Einwilligung | siehe unten |
+| 3 | Kundenlisten (Meta Custom Audience aus Kundendaten; Google Customer Match folgt) | nur Leads mit ausdrücklicher Werbe-Einwilligung | Meta umgesetzt, Google offen |
 
 ## Stufe 1 – Retargeting auf Meta
 
@@ -99,3 +99,33 @@ Livebetrieb rechtlich zu prüfen (siehe `OFFENE_PUNKTE.md`).
 Tests: `apps/api/test/tracking-api.test.ts` (CSP, Banner, Schlüssel nie in Ausgaben, Conversions API gegen den
 Graph-Nachbau inkl. Hashes, Einwilligungs-Versionen, Fehler), `e2e/tracking.spec.ts` (kein Laden vor Einwilligung,
 Ablehnen, Ändern, Widerruf, Einwilligung in der Anfrage).
+
+## Stufe 3 – Kundenlisten nur mit Werbe-Einwilligung
+
+**Einwilligung:** Im OKUN-Formular (Einstellungen → „Werbe-Einwilligung anbieten“) erscheint ein eigenes, freiwilliges,
+nicht vorausgewähltes Häkchen mit Text (Vorschlag von OKUN, rechtlich zu prüfen). Am Lead gespeichert:
+`consent.marketing = { granted, at, source, text }`. Ohne Häkchen keine Aufnahme in Kundenlisten. Widerruf im Lead
+Center („Widerruf vermerken“) gilt für alle Anfragen der Person (`granted: false`, `revokedAt`).
+
+**Meta** (Einstellungen → Tracking & Einwilligung → „Kundenliste bei Meta einrichten“, nur Menschen mit Recht
+`integration:manage`, nicht Growth AI): Custom Audience im verbundenen Werbekonto (`subtype CUSTOM`,
+`customer_file_source USER_PROVIDED_ONLY`). Abgleich stündlich und nach jedem Widerruf: übertragen werden nur
+SHA-256-Hashes von E-Mail (klein, getrimmt) und Telefon (nur Ziffern mit Ländervorwahl) aller Kontakte mit gültiger
+Werbe-Einwilligung – keine Testleads, keine gelöschten Kontakte. Entfernt wird zuerst (Widerruf hat Vorrang), dann
+hinzugefügt. OKUN speichert je Listeneintrag nur die Hashes, damit Personen auch nach Löschung ihrer Kontaktdaten
+entfernt werden können; die Zeile verschwindet mit der Entfernung. „Liste löschen“ löscht die Custom Audience bei Meta
+und alle Hashes bei OKUN. Testverbindung: nur simuliert, gekennzeichnet.
+
+**Nutzung:** Standardmäßig werden Personen der Liste von neuen Meta-Anzeigengruppen (Neukunden und Retargeting)
+ausgeschlossen (`excluded_custom_audiences`) – kein Werbebudget für bereits gewonnene Interessenten; abschaltbar.
+Bestehende Anzeigengruppen werden nicht nachträglich geändert. Im Werbekonto steht die Liste zusätzlich für eigene
+Zwecke (z. B. Lookalikes) zur Verfügung – im Rahmen der erteilten Einwilligung.
+
+**Google Customer Match – offen:** Upload über die Data Manager API (`audienceMembers:ingest/remove`, Scope
+`https://www.googleapis.com/auth/datamanager`, Einwilligungssignale `adUserData`/`adPersonalization`) ist recherchiert.
+Fehlend: zusätzliche Google-Berechtigung im Zustimmungsbildschirm (Bestätigung durch Google), Zulassung des
+Google-Ads-Kontos für Kundenlisten, Anlage der Liste (CONTACT_ID-Liste) und mindestens 100 Personen für die Nutzung.
+
+Tests: `packages/core/test/customer-lists.test.ts` (nur mit Einwilligung, Hashes, Widerruf, Löschung, Liste löschen,
+Testmodus, Rechte), `retargeting.test.ts` (Ausschluss bei Veröffentlichung), `apps/api/test/tracking-api.test.ts`
+(Einwilligung im Formular mit Wortlaut).

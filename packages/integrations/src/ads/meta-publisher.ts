@@ -304,6 +304,8 @@ export class MetaAdsPublisher implements AdsPublisher {
             age_min: 18,
             // Retargeting-Anzeigengruppe: nur die Interaktionszielgruppe (ohne Erweiterung durch Meta)
             ...(p.audienceStep ? { custom_audiences: [{ id: need(String(p.audienceStep)) }] } : {}),
+            // Kundenliste (Leads mit Werbe-Einwilligung) ausschließen
+            ...(Array.isArray(p.excludedAudiences) && p.excludedAudiences.length ? { excluded_custom_audiences: (p.excludedAudiences as string[]).map((id) => ({ id })) } : {}),
             targeting_automation: { advantage_audience: 0 },
           },
           ...(advertiser ? { dsa_beneficiary: advertiser.slice(0, 200), dsa_payor: advertiser.slice(0, 200) } : {}),

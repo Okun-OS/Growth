@@ -27,6 +27,8 @@ import {
   GoogleCalendarApi,
   GoogleCalendarConnector,
   MetaConversionsApi,
+  MetaCustomerLists,
+  SandboxCustomerLists,
   GoogleCalendarProvider,
   GoogleOAuth,
   type AdsConnectionContext,
@@ -64,6 +66,8 @@ export interface ExternalAdapters {
   whatsappSignup?: WhatsAppSignup;
   /** Meta Conversions API (Schlüssel je Kunde aus dem Events Manager, unabhängig von der OKUN-App) */
   metaCapi: MetaConversionsApi;
+  /** Kundenlisten (nur mit Werbe-Einwilligung): live über die Meta-Verbindung, sonst Testmodus */
+  customerLists: { meta: { live?: MetaCustomerLists; sandbox: SandboxCustomerLists } };
 }
 
 export function createExternalAdapters(config: AppConfig): ExternalAdapters {
@@ -101,6 +105,7 @@ export function createExternalAdapters(config: AppConfig): ExternalAdapters {
   if (googleCalendar) connectors.google_calendar = new GoogleCalendarConnector(googleCalendar);
   return {
     metaCapi: new MetaConversionsApi({ graphVersion: config.META_GRAPH_VERSION ?? 'v27.0', graphBase: config.META_GRAPH_BASE_URL }),
+    customerLists: { meta: { ...(metaGraph ? { live: new MetaCustomerLists(metaGraph) } : {}), sandbox: new SandboxCustomerLists() } },
     connectors,
     ...(metaGraph ? { metaGraph } : {}),
     ...(metaGraph && config.WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID ? { whatsappSignup: new WhatsAppSignup(metaGraph) } : {}),

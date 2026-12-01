@@ -51,21 +51,23 @@ export class MetaGraph {
     return createHmac('sha256', this.o.appSecret).update(token).digest('hex');
   }
 
-  private async request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, token: string | null, params: Record<string, unknown> = {}, opts: { timeoutMs?: number } = {}): Promise<T> {
+  private async request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, token: string | null, params: Record<string, unknown> = {}, opts: { timeoutMs?: number; formBody?: boolean } = {}): Promise<T> {
     const url = new URL(`${this.base()}/${path.replace(/^\//, '')}`);
     const form = new URLSearchParams();
+    // POST immer, DELETE auf Wunsch mit Formular-Rumpf (z. B. Personen aus einer Kundenliste entfernen)
+    const inBody = method === 'POST' || (method === 'DELETE' && opts.formBody);
     const all: Record<string, unknown> = { ...params, ...(token ? { access_token: token, appsecret_proof: this.proof(token) } : {}) };
     for (const [k, v] of Object.entries(all)) {
       if (v === undefined || v === null) continue;
       const value = typeof v === 'object' ? JSON.stringify(v) : String(v);
-      if (method === 'POST') form.set(k, value);
+      if (inBody) form.set(k, value);
       else url.searchParams.set(k, value);
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? this.o.timeoutMs ?? 30_000);
     let res: Response;
     try {
-      res = await fetch(url, { method, signal: controller.signal, ...(method === 'POST' ? { body: form, headers: { 'content-type': 'application/x-www-form-urlencoded' } } : {}) });
+      res = await fetch(url, { method, signal: controller.signal, ...(inBody ? { body: form, headers: { 'content-type': 'application/x-www-form-urlencoded' } } : {}) });
     } catch (err) {
       const aborted = (err as Error).name === 'AbortError';
       // POST mit Zeitüberschreitung: Ergebnis unklar → Abgleich über findExisting vor erneutem Senden
@@ -97,8 +99,8 @@ export class MetaGraph {
   post<T>(path: string, token: string, params?: Record<string, unknown>, opts?: { timeoutMs?: number }) {
     return this.request<T>('POST', path, token, params, opts);
   }
-  delete<T>(path: string, token: string, params?: Record<string, unknown>) {
-    return this.request<T>('DELETE', path, token, params);
+  delete<T>(path: string, token: string, params?: Record<string, unknown>, opts?: { formBody?: boolean }) {
+    return this.request<T>('DELETE', path, token, params, opts);
   }
 
   /** Alle Seiten einer Liste lesen (Cursor-Paginierung, mit Obergrenze) */

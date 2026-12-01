@@ -164,6 +164,27 @@ describe('Tracking auf OKUN-Seiten', () => {
     expect(all.map((l) => l.consent.tracking?.marketing ?? null)).toEqual([true, false, null, null]);
   });
 
+  it('Werbe-Einwilligung im Formular: freiwillig, mit Wortlaut am Lead gespeichert', async () => {
+    const t = await setup();
+    const detail = (await app.inject({ method: 'GET', url: `/api/forms/${t.formId}`, headers: { cookie: t.cookie } })).json() as { form: { draft: any } };
+    const def = { ...detail.form.draft, settings: { ...detail.form.draft.settings, adConsentEnabled: true, adConsentText: 'Ich willige in Werbung über Meta/Google ein (Test).' } };
+    expect((await t.action('form.save', { formId: t.formId, definition: def })).statusCode).toBe(200);
+    expect((await t.action('form.publishWeb', { formId: t.formId })).statusCode).toBe(200);
+    const page = await app.inject({ method: 'GET', url: `/p/f/${t.formId}` });
+    expect(formConfig(page.body).definition.settings).toMatchObject({ adConsentEnabled: true, adConsentText: 'Ich willige in Werbung über Meta/Google ein (Test).' });
+    // Neue Version veröffentlicht → frisches Token aus der Seite (älter machen über die Versionskennung)
+    const pub = await deps.db.system.select({ versionId: formPublications.formVersionId }).from(formPublications).where(and(eq(formPublications.formId, t.formId), eq(formPublications.target, 'okun_web')));
+    const latest = pub.at(-1)!.versionId;
+    const issued = Math.floor(Date.now() / 1000) - 30;
+    const token = `${issued}.${deps.crypto.sign(`form:${latest}:${issued}`, issued + 3600)}`;
+    const send = (ads: boolean) => app.inject({ method: 'POST', url: `/p/f/${t.formId}/submit`, headers: { 'content-type': 'application/json' }, payload: { renderToken: token, sessionId: `sess_${crypto.randomUUID().slice(0, 12)}`, answers: { full_name: 'Ida Test', email: `ida-${crypto.randomUUID().slice(0, 6)}@example.test` }, consent: { privacy: true, ads } } });
+    expect((await send(true)).statusCode).toBe(200);
+    expect((await send(false)).statusCode).toBe(200);
+    const all = await withTenant(deps.db.app, { tenantId: t.tenantId }, (tx) => tx.select().from(leads).orderBy(leads.createdAt));
+    expect(all[0]!.consent.marketing).toMatchObject({ granted: true, source: `okun_form:${t.formId}`, text: 'Ich willige in Werbung über Meta/Google ein (Test).' });
+    expect(all[1]!.consent.marketing).toBeUndefined();
+  });
+
   it('ungültiger Schlüssel: Fehler sichtbar in den Einstellungen, keine endlosen Wiederholungen', async () => {
     const t = await setup();
     await t.action('tracking.save', { enabled: true, metaPixelId: PIXEL, metaCapiToken: 'abgelaufener-schluessel-1234567890', googleTagId: null });

@@ -41,7 +41,7 @@ function start(cfg: Config, root: HTMLElement) {
   let index = firstIndex(def);
   let history: number[] = [];
   let answers: FormAnswers = {};
-  const consent = { privacy: false, whatsapp: false };
+  const consent = { privacy: false, whatsapp: false, ads: false };
   let honeypot = '';
   let phase: 'step' | 'sending' | 'done' | 'failed' = 'step';
   let ending: EndingView | null = null;
@@ -249,6 +249,7 @@ function start(cfg: Config, root: HTMLElement) {
       answers = {};
       consent.privacy = false;
       consent.whatsapp = false;
+      consent.ads = false;
       phase = 'step';
       ending = null;
       previewNote = null;
@@ -434,6 +435,13 @@ function start(cfg: Config, root: HTMLElement) {
       w.checked = consent.whatsapp;
       w.addEventListener('change', () => (consent.whatsapp = w.checked));
       box.append(el('div', { class: 'consent__row' }, w, el('label', { for: 'consent_whatsapp', class: 'consent__label' }, `${def.settings.whatsappOptInText} (freiwillig)`)));
+    }
+    // Werbe-Einwilligung: freiwillig, nicht vorausgewählt, keine Voraussetzung für die Anfrage
+    if (def.settings.adConsentEnabled && def.settings.adConsentText?.trim()) {
+      const a = el('input', { type: 'checkbox', id: 'consent_ads', class: 'check' }) as HTMLInputElement;
+      a.checked = consent.ads;
+      a.addEventListener('change', () => (consent.ads = a.checked));
+      box.append(el('div', { class: 'consent__row' }, a, el('label', { for: 'consent_ads', class: 'consent__label' }, `${def.settings.adConsentText} (freiwillig)`)));
     }
     return box;
   }

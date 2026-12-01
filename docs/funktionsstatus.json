@@ -2104,9 +2104,9 @@
     "I22": {
       "module": "Tracking",
       "status": "teilweise",
-      "impl": "Einstellungen → Tracking & Einwilligung: Meta-Pixel + Conversions API (Schlüssel verschlüsselt, nur schreibbar, gemeinsame Ereignis-ID, gehashte Kontaktdaten), Google-Tag GA4/Google Ads mit Consent Mode v2, Einwilligungs-Version; Katalogeinträge GTM/GA4 Data API weiterhin nicht verfügbar",
-      "tests": "tracking-api.test.ts, e2e/tracking.spec.ts",
-      "note": "GTM und GA4-Berichte (Data API) offen; Banner-Text rechtlich prüfen"
+      "impl": "Einstellungen → Tracking & Einwilligung: Meta-Pixel + Conversions API (Schlüssel verschlüsselt, nur schreibbar, gemeinsame Ereignis-ID, gehashte Kontaktdaten), Google-Tag GA4/Google Ads mit Consent Mode v2, Einwilligungs-Version; Katalogeinträge GTM/GA4 Data API weiterhin nicht verfügbar; Kundenlisten bei Meta nur mit Werbe-Einwilligung (Formular-Häkchen, gehashte E-Mail/Telefon, stündlicher Abgleich, Widerruf/Löschung entfernen, Ausschluss aus neuen Anzeigengruppen)",
+      "tests": "tracking-api.test.ts, e2e/tracking.spec.ts, customer-lists.test.ts",
+      "note": "GTM, GA4-Berichte und Google Customer Match offen; Banner- und Einwilligungstexte rechtlich prüfen"
     },
     "I23": {
       "module": "Automatisierung",

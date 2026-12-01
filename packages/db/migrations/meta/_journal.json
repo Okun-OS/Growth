@@ -176,6 +176,13 @@
       "when": 1796111453987,
       "tag": "0024_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796112819178,
+      "tag": "0025_customer_lists",
+      "breakpoints": true
     }
   ]
 }

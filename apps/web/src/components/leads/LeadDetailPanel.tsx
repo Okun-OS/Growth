@@ -42,7 +42,12 @@ interface LeadDetail {
     conversionPath: ConversionPath | null;
     campaignId: string | null;
     answers: { key: string; label: string; value: string | string[] | number | null; points?: number }[];
-    consent: { privacy?: { accepted: boolean; textVersion: string; at: string }; whatsapp?: { granted: boolean; at: string; source: string; scope: string; text: string }; marketing?: { granted: boolean; at: string; source: string } };
+    consent: {
+      privacy?: { accepted: boolean; textVersion: string; at: string };
+      whatsapp?: { granted: boolean; at: string; source: string; scope: string; text: string };
+      marketing?: { granted: boolean; at: string; source: string; text?: string; revokedAt?: string };
+      tracking?: { statistics: boolean; marketing: boolean; version: number; at: string; source: string };
+    };
     submittedAt: string;
     receivedAt: string;
     isTest: boolean;
@@ -362,6 +367,20 @@ function OverviewSection({ d }: { d: LeadDetail }) {
         <ul style={{ paddingLeft: 18, marginTop: 8 }}>
           <li>Datenschutzhinweis: {l.consent.privacy?.accepted ? `bestätigt (${l.consent.privacy.textVersion}, ${formatDateTimeDe(l.consent.privacy.at)})` : 'kein Nachweis gespeichert'}</li>
           <li>WhatsApp-Opt-in: {l.consent.whatsapp?.granted ? `erteilt (${l.consent.whatsapp.source}, ${formatDateTimeDe(l.consent.whatsapp.at)})` : 'nicht erteilt – keine WhatsApp-Ansprache'}</li>
+          <li>
+            Werbe-Einwilligung (Kundenlisten):{' '}
+            {l.consent.marketing?.granted
+              ? `erteilt (${l.consent.marketing.source}, ${formatDateTimeDe(l.consent.marketing.at)})`
+              : l.consent.marketing?.revokedAt
+                ? `widerrufen am ${formatDateTimeDe(l.consent.marketing.revokedAt)}`
+                : 'nicht erteilt – nicht in Kundenlisten'}
+            {l.consent.marketing?.granted ? <AdConsentRevoke leadId={l.id} /> : null}
+          </li>
+          {l.consent.tracking ? (
+            <li>
+              Cookie-Banner bei der Anfrage: Statistik {l.consent.tracking.statistics ? 'ja' : 'nein'}, Marketing {l.consent.tracking.marketing ? 'ja' : 'nein'} ({formatDateTimeDe(l.consent.tracking.at)})
+            </li>
+          ) : null}
           {d.consents.map((c) => (
             <li key={c.id}>
               {c.channel}: {c.status === 'granted' ? 'erteilt' : 'widerrufen'} ({c.source})
@@ -717,6 +736,16 @@ function AttachmentsBlock({ d }: { d: LeadDetail }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Widerruf der Werbe-Einwilligung: die Person wird beim nächsten Abgleich aus allen Kundenlisten entfernt */
+function AdConsentRevoke({ leadId }: { leadId: string }) {
+  const revoke = useActionMutation('lead.revokeAdConsent', { invalidate: [['lead', leadId], ['leads']] });
+  return (
+    <Button size="sm" variant="ghost" loading={revoke.isPending} onClick={() => revoke.mutate({ leadId })} style={{ marginLeft: 8 }}>
+      Widerruf vermerken
+    </Button>
   );
 }
 

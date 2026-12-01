@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Copy, ExternalLink, History, Link2, Target } from 'lucide-react';
-import { formatDateTimeDe, type Platform } from '@okun/shared';
+import { DEFAULT_AD_CONSENT_TEXT, formatDateTimeDe, type Platform } from '@okun/shared';
 import { apiGet } from '../../../app/api';
 import { useActionMutation } from '../../../app/hooks';
 import { Badge, Button, Field, Input, Notice, Select, Textarea, Toggle, useToast } from '../../../components/ui';
@@ -80,6 +80,20 @@ export function FormSettingsTab({ api }: { api: EditorApi }) {
         </label>
         {def.settings.whatsappOptInEnabled ? (
           <Field label="Text des WhatsApp-Opt-ins">{(p) => <Textarea {...p} rows={2} value={def.settings.whatsappOptInText} maxLength={400} disabled={!api.canEdit} onChange={(e) => setSettings({ whatsappOptInText: e.target.value }, 'wa')} />}</Field>
+        ) : null}
+        <label className="row" style={{ gap: 10 }}>
+          <Toggle
+            checked={Boolean(def.settings.adConsentEnabled)}
+            label="Werbe-Einwilligung anbieten"
+            disabled={!api.canEdit}
+            onChange={(v) => setSettings({ adConsentEnabled: v, ...(v && !def.settings.adConsentText ? { adConsentText: DEFAULT_AD_CONSENT_TEXT } : {}) })}
+          />
+          <span>Separate, freiwillige Werbe-Einwilligung anbieten (Voraussetzung für Kundenlisten bei Meta)</span>
+        </label>
+        {def.settings.adConsentEnabled ? (
+          <Field label="Text der Werbe-Einwilligung" hint="Vorschlag von OKUN – bitte rechtlich prüfen. Nicht vorausgewählt, keine Voraussetzung für die Anfrage.">
+            {(p) => <Textarea {...p} rows={3} value={def.settings.adConsentText ?? ''} maxLength={600} disabled={!api.canEdit} onChange={(e) => setSettings({ adConsentText: e.target.value }, 'ads')} />}
+          </Field>
         ) : null}
         <p className="muted small">Gespeichert werden je Eintragung: Formularversion, Zeitpunkt und Text der Einwilligung. Keine Fragen zu Gesundheit, Religion, Herkunft oder anderen besonders schützenswerten Daten.</p>
       </section>

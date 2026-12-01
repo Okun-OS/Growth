@@ -70,6 +70,7 @@ const SCHEDULES = [
   { name: 'onboarding-track', queue: 'onboarding.track', intervalSeconds: 3600 },
   { name: 'creative-stale-sweep', queue: 'creative.staleSweep', intervalSeconds: 900 },
   { name: 'setter-weekly-report', queue: 'setter.weeklyReport', intervalSeconds: 3600 },
+  { name: 'customer-lists-sync', queue: 'customerLists.syncAll', intervalSeconds: 3600 },
 ];
 
 const FLAGS = [

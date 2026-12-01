@@ -24,6 +24,72 @@ interface TrackingView {
   updatedAt: string | null;
 }
 
+interface CustomerListsView {
+  eligibleContacts: number;
+  lists: { id: string; platform: 'meta' | 'google'; mode: 'live' | 'sandbox'; name: string; status: 'active' | 'error' | 'disabled'; excludeFromAds: boolean; memberCount: number; lastSyncAt: string | null; lastError: { message: string; at: string } | null; hasAudience: boolean }[];
+}
+
+/** Kundenlisten (Retargeting Stufe 3): nur Leads mit ausdrücklicher Werbe-Einwilligung, gehasht übertragen */
+function CustomerListsCard({ canEdit }: { canEdit: boolean }) {
+  const q = useQuery({ queryKey: ['customer-lists'], queryFn: () => apiGet<CustomerListsView>('/api/customer-lists') });
+  const inv = { invalidate: [['customer-lists']] };
+  const enable = useActionMutation('customerList.enable', inv);
+  const update = useActionMutation('customerList.update', inv);
+  const sync = useActionMutation('customerList.syncNow', inv);
+  const drop = useActionMutation('customerList.disable', inv);
+  if (q.isLoading) return <Skeleton height={160} />;
+  if (q.isError || !q.data) return <ErrorState message="Die Kundenlisten konnten nicht geladen werden." onRetry={() => q.refetch()} />;
+  const meta = q.data.lists.find((l) => l.platform === 'meta' && l.status !== 'disabled');
+  return (
+    <Card>
+      <CardHeader title="Kundenlisten (nur mit Werbe-Einwilligung)" subtitle="Leads, die im Formular ausdrücklich in Werbung eingewilligt haben, als Liste bei Meta – z. B. um sie von Neukunden-Anzeigen auszunehmen." />
+      <div className="stack" style={{ gap: 12, marginTop: 8 }}>
+        <Notice tone="info">
+          Übertragen werden nur gehashte E-Mail-Adressen und Telefonnummern von Leads mit Werbe-Einwilligung (im Formular unter Einstellungen → „Werbe-Einwilligung anbieten“). Widerrufe und Löschungen entfernen die Person beim nächsten Abgleich (stündlich). Aktuell erfüllen {q.data.eligibleContacts} Kontakt(e) die Voraussetzungen.
+        </Notice>
+        {meta ? (
+          <div className="card" style={{ background: 'var(--surface-2)' }}>
+            <div className="row row--between" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <strong>Meta · {meta.name}</strong>
+              <span className="row" style={{ gap: 6 }}>
+                {meta.mode === 'sandbox' ? <Badge tone="warning">Testmodus – keine echte Übertragung</Badge> : null}
+                <Badge tone={meta.status === 'active' ? 'success' : 'error'}>{meta.status === 'active' ? 'Aktiv' : 'Fehler'}</Badge>
+              </span>
+            </div>
+            <p className="small" style={{ margin: '6px 0' }}>
+              {meta.memberCount} Person(en) auf der Liste{meta.lastSyncAt ? ` · zuletzt abgeglichen ${formatDateTimeDe(meta.lastSyncAt)}` : ' · Abgleich läuft'}
+            </p>
+            {meta.lastError ? <p className="small muted">{meta.lastError.message}</p> : null}
+            <div className="row" style={{ gap: 10, alignItems: 'center' }}>
+              <Toggle label="Leads der Liste von neuen Anzeigengruppen ausschließen" checked={meta.excludeFromAds} disabled={!canEdit} onChange={(v) => update.mutate({ listId: meta.id, excludeFromAds: v })} />
+              <span className="small">Leads der Liste von neuen Meta-Anzeigengruppen ausschließen</span>
+            </div>
+            {canEdit ? (
+              <div className="row" style={{ gap: 8, marginTop: 10 }}>
+                <Button size="sm" loading={sync.isPending} onClick={() => sync.mutate({})}>
+                  Jetzt abgleichen
+                </Button>
+                <Button size="sm" variant="ghost" loading={drop.isPending} onClick={() => drop.mutate({ listId: meta.id, confirm: true })}>
+                  Liste löschen
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : canEdit ? (
+          <div>
+            <Button variant="primary" loading={enable.isPending} onClick={() => enable.mutate({ platform: 'meta', excludeFromAds: true })}>
+              Kundenliste bei Meta einrichten
+            </Button>
+          </div>
+        ) : null}
+        <p className="small muted" style={{ margin: 0 }}>
+          Google (Customer Match) folgt: Dafür braucht OKUN eine zusätzliche Google-Berechtigung (Data Manager API) und das Google-Ads-Konto muss für Kundenlisten zugelassen sein.
+        </p>
+      </div>
+    </Card>
+  );
+}
+
 export default function TrackingSettings() {
   const { role } = useSession();
   const canEdit = Boolean(role && roleHas(role, 'integration:manage'));
@@ -119,6 +185,7 @@ export default function TrackingSettings() {
           )}
         </div>
       </Card>
+      <CustomerListsCard canEdit={canEdit} />
     </div>
   );
 }

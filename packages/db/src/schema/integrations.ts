@@ -148,6 +148,52 @@ export const trackingSettings = pgTable('tracking_settings', {
   updatedAt: updatedAt(),
 });
 
+/**
+ * Kundenlisten bei Werbeplattformen (Stufe 3 Retargeting): nur Personen mit ausdrücklicher Werbe-Einwilligung.
+ * Eine Liste je Plattform und Unternehmen.
+ */
+export const customerLists = pgTable(
+  'customer_lists',
+  {
+    id: pk(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
+    platform: text('platform').$type<'meta' | 'google'>().notNull(),
+    connectionId: uuid('connection_id'),
+    mode: text('mode').$type<'live' | 'sandbox'>().notNull(),
+    /** Meta: Custom-Audience-ID */
+    externalId: text('external_id'),
+    name: text('name').notNull(),
+    status: text('status').$type<'active' | 'error' | 'disabled'>().notNull().default('active'),
+    /** Personen auf der Liste von neuen Neukunden-/Retargeting-Anzeigengruppen ausschließen */
+    excludeFromAds: boolean('exclude_from_ads').notNull().default(true),
+    memberCount: integer('member_count').notNull().default(0),
+    lastSyncAt: ts('last_sync_at'),
+    lastError: jsonb('last_error').$type<{ message: string; at: string } | null>(),
+    createdBy: uuid('created_by'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('customer_lists_platform_uq').on(t.tenantId, t.platform)],
+);
+
+/**
+ * Übertragene Personen je Liste. Gespeichert werden nur die Hashes (plattformspezifisch normalisiert) – nötig, um eine
+ * Person nach Widerruf oder Löschung ihrer Kontaktdaten wieder zu entfernen. Die Zeile verschwindet mit der Entfernung.
+ */
+export const customerListMembers = pgTable(
+  'customer_list_members',
+  {
+    id: pk(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
+    listId: uuid('list_id').notNull().references(() => customerLists.id),
+    contactId: uuid('contact_id').notNull(),
+    emailHash: text('email_hash'),
+    phoneHash: text('phone_hash'),
+    syncedAt: ts('synced_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('customer_list_members_uq').on(t.listId, t.contactId)],
+);
+
 /** Externe IDs und letzter Sync-Hash → keine Dubletten, keine Sync-Schleifen (API15). */
 export const externalRefs = pgTable(
   'external_refs',

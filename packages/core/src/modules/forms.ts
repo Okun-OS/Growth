@@ -88,7 +88,7 @@ export const formDefinitionSchema = z.object({
     .min(1)
     .max(3),
   design: z.object({ primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/), logoAssetId: z.uuid().optional(), backgroundAssetId: z.uuid().optional(), fontFamily: z.string().max(60), theme: z.enum(['dark', 'light']) }),
-  settings: z.object({ language: z.string().max(5), privacyUrl: z.string().trim().max(500), consentText: z.string().trim().max(600), whatsappOptInText: z.string().trim().max(400), whatsappOptInEnabled: z.boolean(), ownerUserId: z.uuid().optional() }),
+  settings: z.object({ language: z.string().max(5), privacyUrl: z.string().trim().max(500), consentText: z.string().trim().max(600), whatsappOptInText: z.string().trim().max(400), whatsappOptInEnabled: z.boolean(), adConsentEnabled: z.boolean().optional(), adConsentText: z.string().trim().max(600).optional(), ownerUserId: z.uuid().optional() }),
 });
 
 export function publicFormUrl(deps: CoreDeps, formId: string) {
@@ -521,7 +521,7 @@ export function publicDefinition(def: FormDefinition): FormDefinition {
     scoring: { qualifiedThreshold: 0, maxScore: 0 },
     endings: def.endings.map((e) => ({ key: e.key, title: e.title, text: e.text, ctaLabel: e.ctaLabel, ctaUrl: e.ctaUrl })),
     design: def.design,
-    settings: { language: def.settings.language, privacyUrl: def.settings.privacyUrl, consentText: def.settings.consentText, whatsappOptInEnabled: def.settings.whatsappOptInEnabled, whatsappOptInText: def.settings.whatsappOptInText },
+    settings: { language: def.settings.language, privacyUrl: def.settings.privacyUrl, consentText: def.settings.consentText, whatsappOptInEnabled: def.settings.whatsappOptInEnabled, whatsappOptInText: def.settings.whatsappOptInText, adConsentEnabled: Boolean(def.settings.adConsentEnabled), adConsentText: def.settings.adConsentText ?? '' },
   };
 }
 
@@ -553,7 +553,7 @@ export const submissionSchema = z.object({
   renderToken: z.string().min(10).max(300),
   sessionId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
   answers: z.record(z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), z.union([z.string().max(2000), z.array(z.string().max(60)).max(12)])),
-  consent: z.object({ privacy: z.literal(true), whatsapp: z.boolean().default(false) }),
+  consent: z.object({ privacy: z.literal(true), whatsapp: z.boolean().default(false), ads: z.boolean().optional() }),
   utm: z.object({ utm_source: z.string().max(200), utm_medium: z.string().max(200), utm_campaign: z.string().max(200), utm_content: z.string().max(200), utm_term: z.string().max(200) }).partial().default({}),
   clickIds: z.object({ fbclid: z.string().max(500), gclid: z.string().max(500), wbraid: z.string().max(500), gbraid: z.string().max(500) }).partial().default({}),
   adRef: z.string().max(60).optional(),
@@ -632,6 +632,8 @@ export async function submitPublicForm(deps: CoreDeps, formId: string, input: Pu
         privacy: { accepted: true, textVersion: `form-version:${row.versionId}`, at: now.toISOString() },
         ...(def.settings.whatsappOptInEnabled && input.consent.whatsapp ? { whatsapp: { granted: true, at: now.toISOString(), source: `okun_form:${row.formId}`, scope: 'Kontaktaufnahme zur Anfrage', text: def.settings.whatsappOptInText } } : {}),
         ...(trackingConsent ? { tracking: trackingConsent } : {}),
+        // Freiwillige Werbe-Einwilligung (Kundenlisten) mit Wortlaut als Nachweis
+        ...(def.settings.adConsentEnabled && def.settings.adConsentText?.trim() && input.consent.ads ? { marketing: { granted: true, at: now.toISOString(), source: `okun_form:${row.formId}`, text: def.settings.adConsentText.trim() } } : {}),
       },
       utm: Object.fromEntries(Object.entries(input.utm).filter((e): e is [string, string] => Boolean(e[1]))),
       clickIds: Object.fromEntries(Object.entries(input.clickIds).filter((e): e is [string, string] => Boolean(e[1]))),

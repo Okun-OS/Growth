@@ -53,6 +53,7 @@ import { connectionUsageAllowed } from './integrations.js';
 import { markLiveConnectionExpired } from './live-connect.js';
 import { googleLeadWebhookKey, googleLeadWebhookUrl } from './lead-webhooks.js';
 import { trackingRow } from './tracking.js';
+import { metaExclusionAudience } from './customer-lists.js';
 
 const NAME: Record<Platform, string> = { meta: 'Meta', google: 'Google' };
 
@@ -264,7 +265,9 @@ export async function preflightCampaign(deps: CoreDeps, tx: Tx, campaignId: stri
       else if (!f.draft.settings.privacyUrl) issues.push({ code: 'privacy_url', severity: 'blocker', message: 'Für das Leadformular fehlt die Datenschutz-URL.', fixPath: `/campaigns/${c.id}/ads#leadformular` });
     }
     if (acc && (adRows.length || rt?.pending) && publisherFor(deps, platform, acc.conn.mode)) {
-      const steps = buildSteps(platform, c, list, await nativeFormFor(tx, c.id), budgetCents ?? 0, null, { pagesBaseUrl: deps.config.PAGES_BASE_URL, advertiserName: await advertiserNameOf(tx), retargeting: rt });
+      const exclude = platform === 'meta' ? await metaExclusionAudience(tx) : null;
+      if (exclude) issues.push({ code: 'customer_list_exclusion', severity: 'warning', message: 'Kundenliste: Leads mit Werbe-Einwilligung werden von neuen Anzeigengruppen ausgeschlossen (keine Werbung mehr für bereits gewonnene Interessenten).' });
+      const steps = buildSteps(platform, c, list, await nativeFormFor(tx, c.id), budgetCents ?? 0, null, { pagesBaseUrl: deps.config.PAGES_BASE_URL, advertiserName: await advertiserNameOf(tx), retargeting: rt, excludeAudienceId: exclude });
       const adapterIssues = await publisherFor(deps, platform, acc.conn.mode)!.preflight(adsContext(acc, deps), steps);
       issues.push(...adapterIssues);
     }
@@ -405,7 +408,7 @@ function retargetingSteps(c: CampaignRow, rt: RetargetingPlan, list: AdRow[], bu
 }
 
 /** Zerlegt die Veröffentlichung in idempotente Schritte (P02/P31). */
-export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], form: FormRow | null, budgetCents: number, creativeAssets: Record<string, string> | null, opts: { pagesBaseUrl?: string; advertiserName?: string; retargeting?: RetargetingPlan | null } = {}): PublishStepSpec[] {
+export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], form: FormRow | null, budgetCents: number, creativeAssets: Record<string, string> | null, opts: { pagesBaseUrl?: string; advertiserName?: string; retargeting?: RetargetingPlan | null; excludeAudienceId?: string | null } = {}): PublishStepSpec[] {
   const dest = (a: AdRow) => trackedDestination(a.destinationUrl, { pagesBaseUrl: opts.pagesBaseUrl, platform, campaignId: c.id, adId: a.id });
   const steps: PublishStepSpec[] = [];
   const budget = { type: c.budgetType ?? 'daily', amountCents: budgetCents, start: c.startDate, end: c.endDate };
@@ -416,7 +419,8 @@ export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], fo
     const rtOn = Boolean(rt?.active && rt.split);
     // Mit Retargeting erhält die Neukunden-Anzeigengruppe nur ihren Anteil – zusammen nie mehr als das Meta-Budget
     const mainBudget = rtOn ? { ...budget, amountCents: rt!.split!.mainCents } : budget;
-    const adsetPayload = { name: `${c.name} – Zielgruppe`, budget: mainBudget, optimizationGoal: native ? 'LEAD_GENERATION' : 'LINK_CLICKS', destination: native ? 'instant_form' : 'website', billingEvent: 'IMPRESSIONS', geo, audience: c.audience, advertiserName: opts.advertiserName ?? null };
+    // Kundenliste (nur Leads mit Werbe-Einwilligung) von neuen Anzeigengruppen ausschließen
+    const adsetPayload = { name: `${c.name} – Zielgruppe`, budget: mainBudget, optimizationGoal: native ? 'LEAD_GENERATION' : 'LINK_CLICKS', destination: native ? 'instant_form' : 'website', billingEvent: 'IMPRESSIONS', geo, audience: c.audience, advertiserName: opts.advertiserName ?? null, ...(opts.excludeAudienceId ? { excludedAudiences: [opts.excludeAudienceId] } : {}) };
     steps.push({ key: 'campaign', kind: 'campaign', idempotencyLabel: label(c, platform, 'campaign'), payload: { name: c.name, objective: native ? 'OUTCOME_LEADS' : 'OUTCOME_TRAFFIC', specialAdCategories: [], status: 'PAUSED' }, dependsOn: [] });
     steps.push({ key: 'adset', kind: 'adset', idempotencyLabel: label(c, platform, 'adset'), payload: adsetPayload, dependsOn: ['campaign'] });
     if (native && form) steps.push({ key: 'lead_form', kind: 'lead_form', idempotencyLabel: label(c, platform, `form-r${form.revision}`), payload: { name: form.name, definition: form.draft }, dependsOn: [] });
@@ -715,10 +719,11 @@ export async function runPublishJob(deps: CoreDeps, tenantId: string, publishJob
     const form = await nativeFormFor(tx, job.campaignId);
     const missingRt = job.platform === 'meta' ? await liveAdsWithoutRetargeting(tx, job.campaignId, list.map((a) => a.id)) : [];
     const website = job.platform === 'meta' && c ? await retargetingWebsite(tx, c) : null;
+    const excludeAudienceId = job.platform === 'meta' ? await metaExclusionAudience(tx) : null;
     const versionIds = list.flatMap((a) => a.creativeVersionIds);
     const versions = versionIds.length ? await tx.select({ id: creativeVersions.id, render: creativeVersions.renderAssetId, base: creativeVersions.baseAssetId }).from(creativeVersions).where(inArray(creativeVersions.id, versionIds)) : [];
     await tx.update(publishJobs).set({ status: 'submitting', attempt: job.attempt + 1, startedAt: job.startedAt ?? new Date(), updatedAt: new Date() }).where(eq(publishJobs.id, job.id));
-    return { done: false as const, job, c: c!, row: row ?? null, acc, list, form, missingRt, website, creativeAssets: Object.fromEntries(versions.map((v) => [v.id, v.render ?? v.base ?? ''])), advertiserName: await advertiserNameOf(tx) };
+    return { done: false as const, job, c: c!, row: row ?? null, acc, list, form, missingRt, website, excludeAudienceId, creativeAssets: Object.fromEntries(versions.map((v) => [v.id, v.render ?? v.base ?? ''])), advertiserName: await advertiserNameOf(tx) };
   });
   if (!loaded) return { skipped: 'job_not_found' };
   if (loaded.done) return { skipped: 'already_submitted' };
@@ -750,7 +755,7 @@ export async function runPublishJob(deps: CoreDeps, tenantId: string, publishJob
     return { failed: 'not_configured' };
   }
   const ctxA = adsContext(acc, deps, tenantId);
-  const specs = buildSteps(job.platform, c, list, form, row?.budgetCents ?? 0, creativeAssets, { pagesBaseUrl: deps.config.PAGES_BASE_URL, advertiserName, retargeting: rt });
+  const specs = buildSteps(job.platform, c, list, form, row?.budgetCents ?? 0, creativeAssets, { pagesBaseUrl: deps.config.PAGES_BASE_URL, advertiserName, retargeting: rt, excludeAudienceId: loaded.excludeAudienceId });
   // Bereits bestehende Plattformobjekte (frühere Veröffentlichungen) nicht erneut anlegen
   const refs: Record<string, string> = { ...(row?.externalIds ?? {}) };
   const previous = new Map(job.steps.map((s) => [s.key, s]));

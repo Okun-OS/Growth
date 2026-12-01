@@ -35,6 +35,8 @@ export interface FakeMetaGraph {
   objects: Map<string, Obj>;
   /** Empfangene Conversions-API-Anfragen (JSON) */
   capi: { pixelId: string; body: any }[];
+  /** Kundenlisten: gehashte Einträge („email|phone“) je Custom Audience */
+  audienceMembers: Map<string, Set<string>>;
   /** Nächsten Aufruf auf diesen Pfad mit Graph-Fehler beantworten */
   failNext(path: string, error: { code: number; message: string; status?: number; is_transient?: boolean }): void;
   /** Kontodaten überschreiben (z. B. Währung, Status) */
@@ -57,6 +59,7 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
   const calls: FakeCall[] = [];
   const objects = new Map<string, Obj>();
   const capi: { pixelId: string; body: any }[] = [];
+  const audienceMembers = new Map<string, Set<string>>();
   const failures = new Map<string, { code: number; message: string; status?: number; is_transient?: boolean }>();
   let seq = 0;
   const state = { account: { currency: 'EUR', account_status: 1 }, adStatus: 'PENDING_REVIEW', systemUserId: 'su_100', businessId: '880000111', waSubscribed: false, waPhoneStatus: 'PENDING', customAudienceTos: true, audience: { lower: 1200, upper: 1400, deliveryCode: 200 } };
@@ -68,7 +71,7 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
     req.on('end', () => {
       const url = new URL(req.url ?? '/', 'http://localhost');
       const params: Record<string, string> = Object.fromEntries(url.searchParams);
-      if (req.method === 'POST') Object.assign(params, Object.fromEntries(new URLSearchParams(raw)));
+      if ((req.method === 'POST' || req.method === 'DELETE') && !String(req.headers['content-type'] ?? '').includes('json')) Object.assign(params, Object.fromEntries(new URLSearchParams(raw)));
       // /v27.0/<pfad> bzw. /v27.0/dialog/oauth
       const path = url.pathname.replace(/^\/v\d+\.\d+\/?/, '');
       calls.push({ method: req.method!, path, params });
@@ -196,7 +199,8 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
         if (!userToken) return graphError(200, 'Permissions error');
         if (path === 'act_111/customaudiences') {
           if (!state.customAudienceTos) return graphError(2654, 'You must accept the Custom Audience Terms before creating an audience');
-          if (!params.rule) return graphError(100, 'Missing rule');
+          // Kundenliste (subtype CUSTOM mit customer_file_source) bzw. Interaktionszielgruppe (Regel)
+          if (params.subtype === 'CUSTOM' ? !params.customer_file_source : !params.rule) return graphError(100, 'Missing rule or customer_file_source');
         }
         return send(200, { id: create(path) });
       }
@@ -233,7 +237,23 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
       if (req.method === 'GET' && path === '777000111') {
         return send(200, { id: '777000111', created_time: '2026-11-29T10:00:00+0000', ad_id: 'ad_x', form_id: 'form_x', campaign_id: 'c_x', is_organic: false, field_data: [{ name: 'full_name', values: ['Erika Beispiel'] }, { name: 'email', values: ['erika@example.test'] }] });
       }
+      // Kundenliste: Personen hinzufügen bzw. entfernen (gehashte E-Mail/Telefon)
+      const users = /^(customaudience_\d+)\/users$/.exec(path);
+      if (users && objects.has(users[1]!) && (req.method === 'POST' || req.method === 'DELETE')) {
+        if (!userToken) return graphError(200, 'Permissions error');
+        const payload = JSON.parse(params.payload ?? '{}') as { schema?: string[]; data?: string[][] };
+        if (JSON.stringify(payload.schema) !== JSON.stringify(['EMAIL', 'PHONE']) || !Array.isArray(payload.data) || payload.data.some((r) => r.some((v) => v !== '' && !/^[0-9a-f]{64}$/.test(v)))) return graphError(100, 'Invalid payload: hashed EMAIL/PHONE expected');
+        const set = audienceMembers.get(users[1]!) ?? new Set<string>();
+        for (const row of payload.data) (req.method === 'POST' ? set.add(row.join('|')) : set.delete(row.join('|')));
+        audienceMembers.set(users[1]!, set);
+        return send(200, { audience_id: users[1], num_received: payload.data.length, num_invalid_entries: 0 });
+      }
       const obj = objects.get(path);
+      if (obj && req.method === 'DELETE') {
+        objects.delete(path);
+        audienceMembers.delete(path);
+        return send(200, { success: true });
+      }
       if (obj && req.method === 'POST') {
         if (params.status) obj.status = params.status;
         Object.assign(obj.params, params);
@@ -251,6 +271,7 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
     calls,
     objects,
     capi,
+    audienceMembers,
     failNext: (path, error) => failures.set(path, error),
     get account() {
       return state.account;
@@ -300,6 +321,7 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
     reset() {
       calls.length = 0;
       capi.length = 0;
+      audienceMembers.clear();
       objects.clear();
       failures.clear();
       state.account = { currency: 'EUR', account_status: 1 };

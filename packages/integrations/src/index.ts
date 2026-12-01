@@ -28,6 +28,7 @@ export * from './ads/meta-graph.js';
 export * from './ads/connectors.js';
 export * from './ads/meta-publisher.js';
 export * from './ads/meta-capi.js';
+export * from './ads/meta-customer-list.js';
 export * from './ads/google-ads.js';
 export * from './net/safe-fetch.js';
 export * from './import/robots.js';
