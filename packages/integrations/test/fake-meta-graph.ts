@@ -42,6 +42,9 @@ export interface FakeMetaGraph {
   /** WhatsApp: App am WABA abonniert, Status der Rufnummer */
   readonly waSubscribed: boolean;
   waPhoneStatus: string;
+  /** Retargeting: Nutzungsbedingungen für Custom Audiences akzeptiert, Größe/Status der Zielgruppen */
+  customAudienceTos: boolean;
+  audience: { lower: number; upper: number; deliveryCode: number };
   reset(): void;
   close(): Promise<void>;
 }
@@ -51,7 +54,7 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
   const objects = new Map<string, Obj>();
   const failures = new Map<string, { code: number; message: string; status?: number; is_transient?: boolean }>();
   let seq = 0;
-  const state = { account: { currency: 'EUR', account_status: 1 }, adStatus: 'PENDING_REVIEW', systemUserId: 'su_100', businessId: '880000111', waSubscribed: false, waPhoneStatus: 'PENDING' };
+  const state = { account: { currency: 'EUR', account_status: 1 }, adStatus: 'PENDING_REVIEW', systemUserId: 'su_100', businessId: '880000111', waSubscribed: false, waPhoneStatus: 'PENDING', customAudienceTos: true, audience: { lower: 1200, upper: 1400, deliveryCode: 200 } };
   const proof = (token: string) => createHmac('sha256', FAKE_META.appSecret).update(token).digest('hex');
 
   const server: Server = createServer((req, res) => {
@@ -160,7 +163,10 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
       if (path === '9001/subscribed_apps' && req.method === 'POST') return token === FAKE_PAGE_TOKEN ? send(200, { success: true }) : graphError(210, 'A page access token is required');
 
       // ---- Werbekonto und Ortssuche
-      if (req.method === 'GET' && path === 'act_111') return send(200, { id: 'act_111', name: 'Sommer Solar Werbung', ...state.account });
+      if (req.method === 'GET' && path === 'act_111') {
+        if ((params.fields ?? '').includes('tos_accepted')) return send(200, { id: 'act_111', tos_accepted: state.customAudienceTos ? { custom_audience_tos: 1, web_custom_audience_tos: 1 } : { web_custom_audience_tos: 1 } });
+        return send(200, { id: 'act_111', name: 'Sommer Solar Werbung', ...state.account });
+      }
       if (req.method === 'GET' && path === 'search') {
         const q = (params.q ?? '').toLowerCase();
         const geo: Record<string, unknown[]> = {
@@ -172,8 +178,12 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
       }
 
       // ---- Objekte anlegen
-      if (req.method === 'POST' && ['act_111/campaigns', 'act_111/adsets', 'act_111/adcreatives', 'act_111/ads'].includes(path)) {
+      if (req.method === 'POST' && ['act_111/campaigns', 'act_111/adsets', 'act_111/adcreatives', 'act_111/ads', 'act_111/customaudiences'].includes(path)) {
         if (!userToken) return graphError(200, 'Permissions error');
+        if (path === 'act_111/customaudiences') {
+          if (!state.customAudienceTos) return graphError(2654, 'You must accept the Custom Audience Terms before creating an audience');
+          if (!params.rule) return graphError(100, 'Missing rule');
+        }
         return send(200, { id: create(path) });
       }
       if (req.method === 'POST' && path === '9001/leadgen_forms') {
@@ -184,16 +194,27 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
         if (!params.bytes) return graphError(100, 'Missing image bytes');
         return send(200, { images: { bytes: { hash: 'hash_7f3a', url: 'https://scontent.example/bild.png' } } });
       }
-      if (req.method === 'GET' && ['act_111/campaigns', 'act_111/adsets', 'act_111/adcreatives', 'act_111/ads', '9001/leadgen_forms'].includes(path)) return listEdge(path);
+      if (req.method === 'GET' && ['act_111/campaigns', 'act_111/adsets', 'act_111/adcreatives', 'act_111/ads', 'act_111/customaudiences', '9001/leadgen_forms'].includes(path)) return listEdge(path);
 
       // ---- Status, Kennzahlen, Leads
       if (req.method === 'GET' && path === '' && params.ids) {
         const out: Record<string, unknown> = {};
-        for (const id of params.ids.split(',')) if (objects.has(id)) out[id] = { id, effective_status: state.adStatus, ...(state.adStatus === 'DISAPPROVED' ? { ad_review_feedback: { global: { Werberichtlinie: 'Unzulässige Aussage' } } } : {}) };
+        for (const id of params.ids.split(',')) {
+          const o = objects.get(id);
+          if (!o) continue;
+          if (o.edge === 'act_111/customaudiences') {
+            out[id] = { id, approximate_count_lower_bound: state.audience.lower, approximate_count_upper_bound: state.audience.upper, delivery_status: { code: state.audience.deliveryCode, description: state.audience.deliveryCode === 200 ? 'This audience is ready for use.' : 'Audience is too small.' }, operation_status: { code: 200, description: 'Normal' } };
+            continue;
+          }
+          out[id] = { id, effective_status: state.adStatus, ...(state.adStatus === 'DISAPPROVED' ? { ad_review_feedback: { global: { Werberichtlinie: 'Unzulässige Aussage' } } } : {}) };
+        }
         return send(200, out);
       }
       if (req.method === 'GET' && path.endsWith('/insights')) {
-        return send(200, { data: [{ date_start: '2026-11-28', date_stop: '2026-11-28', ad_id: [...objects.values()].find((o) => o.edge === 'act_111/ads')?.id ?? 'ad_x', impressions: '1000', clicks: '25', spend: '12.34', actions: [{ action_type: 'link_click', value: '25' }, { action_type: 'lead', value: '3' }] }], paging: {} });
+        // Eine Zeile je Anzeige (inkl. Retargeting-Anzeigen)
+        const adsList = [...objects.values()].filter((o) => o.edge === 'act_111/ads');
+        const row = (adId: string) => ({ date_start: '2026-11-28', date_stop: '2026-11-28', ad_id: adId, impressions: '1000', clicks: '25', spend: '12.34', actions: [{ action_type: 'link_click', value: '25' }, { action_type: 'lead', value: '3' }] });
+        return send(200, { data: adsList.length ? adsList.map((a) => row(a.id)) : [row('ad_x')], paging: {} });
       }
       if (req.method === 'GET' && path === '777000111') {
         return send(200, { id: '777000111', created_time: '2026-11-29T10:00:00+0000', ad_id: 'ad_x', form_id: 'form_x', campaign_id: 'c_x', is_organic: false, field_data: [{ name: 'full_name', values: ['Erika Beispiel'] }, { name: 'email', values: ['erika@example.test'] }] });
@@ -204,6 +225,7 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
         Object.assign(obj.params, params);
         return send(200, { success: true });
       }
+      if (obj && req.method === 'GET' && obj.edge === 'act_111/ads' && (params.fields ?? '').includes('creative')) return send(200, { id: obj.id, creative: { id: (JSON.parse(obj.params.creative ?? '{}') as { creative_id?: string }).creative_id } });
       if (obj && req.method === 'GET') return send(200, { id: obj.id, effective_status: obj.status === 'ACTIVE' ? 'ACTIVE' : 'PAUSED', configured_status: obj.status });
       return graphError(100, `Unsupported request: ${req.method} ${path}`);
     });
@@ -248,6 +270,18 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
     set waPhoneStatus(v) {
       state.waPhoneStatus = v;
     },
+    get customAudienceTos() {
+      return state.customAudienceTos;
+    },
+    set customAudienceTos(v) {
+      state.customAudienceTos = v;
+    },
+    get audience() {
+      return state.audience;
+    },
+    set audience(v) {
+      state.audience = v;
+    },
     reset() {
       calls.length = 0;
       objects.clear();
@@ -258,6 +292,8 @@ export async function startFakeMetaGraph(): Promise<FakeMetaGraph> {
       state.businessId = '880000111';
       state.waSubscribed = false;
       state.waPhoneStatus = 'PENDING';
+      state.customAudienceTos = true;
+      state.audience = { lower: 1200, upper: 1400, deliveryCode: 200 };
     },
     close: () => new Promise<void>((r) => server.close(() => r())),
   };

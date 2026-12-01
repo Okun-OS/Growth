@@ -3,6 +3,7 @@
  * Eine Definition – identische Validierung in allen Einstiegspunkten (E22, F35, L39).
  */
 import { z } from 'zod';
+import { retargetingInput } from './retargeting.js';
 import { CAMPAIGN_GOALS, CONVERSION_PATHS, PLATFORMS, AUTOMATION_MODES } from './domain.js';
 
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT');
@@ -57,5 +58,7 @@ export const campaignDraftPatch = z.object({
     .object({ crmConnectionId: uuid.nullable().optional(), setterEnabled: z.boolean().optional(), trackingChecked: z.boolean().optional(), consentChecked: z.boolean().optional() })
     .optional(),
   automationMode: z.enum(AUTOMATION_MODES).optional(),
+  /** Retargeting auf Meta (eigene Anzeigengruppe, Anteil am Meta-Budget); wirkt mit der nächsten Veröffentlichung */
+  retargeting: retargetingInput.optional(),
 });
 export type CampaignDraftPatch = z.infer<typeof campaignDraftPatch>;

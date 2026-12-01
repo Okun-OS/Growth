@@ -32,6 +32,7 @@ import {
   apiAccessOverview,
   campaignSeries,
   campaignCostBreakdown,
+  campaignRetargeting,
   computeKpis,
   getCampaignDetail,
   getCompanyProfile,
@@ -302,7 +303,8 @@ export async function registerQueryRoutes(app: FastifyInstance, deps: CoreDeps) 
         goalProgress = { target: detail.campaign.goalTargetValue, actual, from, to };
       }
       const costBreakdown = await campaignCostBreakdown(tx, id, period);
-      return { ...detail, period, kpis, series, activeCreatives, recommendations: recs, goalProgress, costBreakdown };
+      const retargeting = await campaignRetargeting(tx, id, period);
+      return { ...detail, period, kpis, series, activeCreatives, recommendations: recs, goalProgress, costBreakdown, retargeting };
     });
   });
 

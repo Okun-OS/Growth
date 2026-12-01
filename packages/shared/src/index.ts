@@ -9,3 +9,4 @@ export * from './knowledge.js';
 export * from './privacy.js';
 export * from './versions.js';
 export * from './lifecycle.js';
+export * from './retargeting.js';

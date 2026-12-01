@@ -36,6 +36,10 @@ export type PublishStepKind =
   | 'keywords'
   | 'responsive_search_ad'
   | 'lead_form_asset'
+  /** Meta: Interaktionszielgruppe (Retargeting) anlegen bzw. ihre Regel aktualisieren */
+  | 'custom_audience'
+  /** Meta: bestehende Anzeigengruppe ändern (Budget, Status) – z. B. Budgetaufteilung beim Einschalten des Retargetings */
+  | 'adset_update'
   | 'activate';
 
 export interface PublishStepSpec {
@@ -89,9 +93,20 @@ export interface AdsPublisher {
   updateBudget(ctx: AdsConnectionContext, target: CampaignTarget, budget: { type: 'daily' | 'total'; amountCents: number }): Promise<void>;
   /** Laufzeitende setzen oder entfernen (`endDate` als YYYY-MM-DD in der Zeitzone des Werbekontos). */
   updateSchedule(ctx: AdsConnectionContext, target: CampaignTarget, schedule: { endDate: string | null }): Promise<void>;
+  /** Größe und Nutzbarkeit von Zielgruppen laut Plattform (Retargeting); nur Meta */
+  audienceStatus?(ctx: AdsConnectionContext, audienceIds: string[]): Promise<Record<string, AudienceStatus>>;
+}
+
+export interface AudienceStatus {
+  sizeLower: number | null;
+  sizeUpper: number | null;
+  status: 'ready' | 'too_small' | 'blocked' | 'building' | 'unknown' | 'sandbox';
+  detail: string | null;
 }
 
 export interface CampaignTarget {
   externalCampaignId: string;
   externalIds: Record<string, string>;
+  /** Retargeting aktiv: Anteil der Retargeting-Anzeigengruppe (externalIds.adset_rt) am Budget */
+  retargetingSharePercent?: number | null;
 }

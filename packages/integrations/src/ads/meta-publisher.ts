@@ -12,8 +12,9 @@
  * - EU-DSA: Begünstigter und Zahler = rechtlicher Unternehmensname aus dem Unternehmensprofil.
  * - Automatische Creative-Anpassungen durch Meta werden abgewählt, damit die freigegebene Anzeige unverändert läuft.
  */
+import { META_LEAD_FORM_MAX_DAYS, retargetingSplit, type RetargetingSource } from '@okun/shared';
 import { ExternalServiceError } from '../types.js';
-import type { AdsConnectionContext, AdsPublisher, CampaignTarget, PlatformMetricRow, PlatformStatusSnapshot, PreflightIssue, PublishStepSpec } from './types.js';
+import type { AdsConnectionContext, AdsPublisher, AudienceStatus, CampaignTarget, PlatformMetricRow, PlatformStatusSnapshot, PreflightIssue, PublishStepSpec } from './types.js';
 import type { MetaGraph } from './meta-graph.js';
 
 type Status = PlatformStatusSnapshot['campaignStatus'];
@@ -227,6 +228,29 @@ export class MetaAdsPublisher implements AdsPublisher {
         issues.push({ code: 'meta_cta', severity: 'blocker', message: `Meta: Anzeige „${p.name ?? ''}“ – für Sofortformulare sind nur die Buttons „Mehr dazu“, „Registrieren“, „Angebot anfordern“, „Jetzt bewerben“ und „Herunterladen“ erlaubt.` });
       }
     }
+    const audience = steps.find((s) => s.kind === 'custom_audience');
+    if (audience) issues.push(...(await this.retargetingIssues(ctx, token, audience)));
+    return issues;
+  }
+
+  /** Retargeting: Nutzungsbedingungen für Custom Audiences und verfügbare Quellen */
+  private async retargetingIssues(ctx: AdsConnectionContext, token: string, step: PublishStepSpec): Promise<PreflightIssue[]> {
+    const issues: PreflightIssue[] = [];
+    const p = step.payload as { sources?: RetargetingSource[]; formStep?: string | null };
+    try {
+      const acc = await this.graph.get<{ tos_accepted?: Record<string, number> }>(this.act(ctx), token, { fields: 'tos_accepted' });
+      if (acc.tos_accepted && !acc.tos_accepted.custom_audience_tos) {
+        const id = this.act(ctx).replace(/^act_/, '');
+        issues.push({ code: 'meta_audience_tos', severity: 'blocker', message: `Meta: Für Retargeting müssen im Werbekonto einmalig die Nutzungsbedingungen für Custom Audiences akzeptiert werden: https://business.facebook.com/ads/manage/customaudiences/tos/?act=${id}` });
+      } else if (!acc.tos_accepted) {
+        issues.push({ code: 'meta_audience_tos_unknown', severity: 'warning', message: 'Meta: Ob die Nutzungsbedingungen für Custom Audiences akzeptiert sind, ließ sich nicht prüfen. Falls die Veröffentlichung daran scheitert, bitte im Werbeanzeigenmanager unter Zielgruppen akzeptieren.' });
+      }
+    } catch {
+      issues.push({ code: 'meta_audience_tos_unknown', severity: 'warning', message: 'Meta: Die Nutzungsbedingungen für Custom Audiences ließen sich gerade nicht prüfen.' });
+    }
+    const sources = p.sources ?? [];
+    if (sources.includes('instagram') && !ctx.instagramActorId) issues.push({ code: 'meta_rt_instagram', severity: 'warning', message: 'Meta: Kein Instagram-Konto mit der Seite verbunden – Instagram-Interaktionen fließen nicht in die Retargeting-Zielgruppe ein.', fixPath: '/settings/integrations?provider=meta_ads' });
+    if (sources.includes('lead_form') && !p.formStep) issues.push({ code: 'meta_rt_form', severity: 'warning', message: 'Meta: Formular-Interaktionen gibt es nur mit Sofortformular. Ohne Sofortformular können bereits gewonnene Leads nicht automatisch ausgeschlossen werden.' });
     return issues;
   }
 
@@ -274,7 +298,13 @@ export class MetaAdsPublisher implements AdsPublisher {
           ...(budget.type === 'total' ? { lifetime_budget: budget.amountCents } : { daily_budget: budget.amountCents }),
           ...(budget.start && budget.start > today ? { start_time: zonedIso(budget.start, '00:00:00', ctx.timezone) } : {}),
           ...(budget.end ? { end_time: zonedIso(budget.end, '23:59:59', ctx.timezone) } : {}),
-          targeting: { geo_locations: geo, age_min: 18, targeting_automation: { advantage_audience: 0 } },
+          targeting: {
+            geo_locations: geo,
+            age_min: 18,
+            // Retargeting-Anzeigengruppe: nur die Interaktionszielgruppe (ohne Erweiterung durch Meta)
+            ...(p.audienceStep ? { custom_audiences: [{ id: need(String(p.audienceStep)) }] } : {}),
+            targeting_automation: { advantage_audience: 0 },
+          },
           ...(advertiser ? { dsa_beneficiary: advertiser.slice(0, 200), dsa_payor: advertiser.slice(0, 200) } : {}),
         });
         return { externalId: r.id };
@@ -334,13 +364,51 @@ export class MetaAdsPublisher implements AdsPublisher {
         }
       }
       case 'ad': {
+        // Creative aus diesem Auftrag bzw. – bei bereits laufenden Anzeigen – das Creative der bestehenden Anzeige
+        let creativeId = p.creativeStep ? need(String(p.creativeStep)) : null;
+        if (!creativeId && p.sourceAdId) {
+          const src = await this.graph.get<{ creative?: { id?: string } }>(String(p.sourceAdId), token, { fields: 'creative' });
+          creativeId = src.creative?.id ?? null;
+        }
+        if (!creativeId) throw new ExternalServiceError('meta', 'creative_missing', 'Für die Anzeige fehlt das Creative.', false);
         const r = await this.graph.post<{ id: string }>(`${act}/ads`, token, {
           name: withLabel(String(p.name ?? ''), step.idempotencyLabel),
-          adset_id: need('adset'),
-          creative: { creative_id: need(String(p.creativeStep)) },
+          adset_id: need(String(p.adsetStep ?? 'adset')),
+          creative: { creative_id: creativeId },
           status: 'ACTIVE',
         });
         return { externalId: r.id };
+      }
+      case 'custom_audience': {
+        const formId = p.formStep ? need(String(p.formStep)) : null;
+        const rule = metaRetargetingRule({ sources: (p.sources as RetargetingSource[]) ?? [], windowDays: Number(p.windowDays ?? 30), pageId: ctx.pageId ?? null, instagramId: ctx.instagramActorId ?? null, formId });
+        if (!rule.inclusions.rules.length) throw new ExternalServiceError('meta', 'audience_empty', 'Für die Retargeting-Zielgruppe ist keine Quelle verfügbar (Facebook-Seite, Instagram-Konto oder Sofortformular).', false);
+        const name = withLabel(String(p.name ?? 'Retargeting'), step.idempotencyLabel);
+        const existing = p.existingId ? String(p.existingId) : null;
+        try {
+          if (existing) {
+            // Zielgruppe besteht schon (frühere Veröffentlichung): Regel aktualisieren statt neu anlegen
+            await this.graph.post(existing, token, { name, rule });
+            return { externalId: existing };
+          }
+          const r = await this.graph.post<{ id: string }>(`${act}/customaudiences`, token, { name, description: 'Von OKUN Growth angelegt: Interaktionen ohne abgeschickte Anfrage (Retargeting)', rule, prefill: 1 });
+          return { externalId: r.id };
+        } catch (err) {
+          if (err instanceof ExternalServiceError && /terms|tos\b|nutzungsbedingungen/i.test(err.message)) {
+            throw new ExternalServiceError('meta', 'audience_tos', 'Meta: Für Retargeting müssen im Werbekonto einmalig die Nutzungsbedingungen für Custom Audiences akzeptiert werden (Werbeanzeigenmanager → Zielgruppen).', false);
+          }
+          throw err;
+        }
+      }
+      case 'adset_update': {
+        const id = need(String(p.targetRef ?? 'adset'));
+        const budget = p.budget as Budget | undefined;
+        const body: Record<string, unknown> = {
+          ...(budget ? (budget.type === 'total' ? { lifetime_budget: budget.amountCents } : { daily_budget: budget.amountCents }) : {}),
+          ...(p.status ? { status: p.status === 'paused' ? 'PAUSED' : 'ACTIVE' } : {}),
+        };
+        if (Object.keys(body).length) await this.graph.post(id, token, body);
+        return { externalId: id };
       }
       case 'activate': {
         const campaignId = need('campaign');
@@ -373,6 +441,9 @@ export class MetaAdsPublisher implements AdsPublisher {
         return byName(`${act}/adcreatives`, token, false);
       case 'lead_form':
         return ctx.pageId ? byName(`${ctx.pageId}/leadgen_forms`, await this.graph.pageAccessToken(token, ctx.pageId), false) : null;
+      case 'custom_audience':
+        // Aktualisierung einer bestehenden Zielgruppe ist wiederholbar → erneut senden
+        return step.payload.existingId ? null : byName(`${act}/customaudiences`, token, false);
       default:
         // Bild-Upload und Aktivierung sind wiederholbar ohne Duplikate (gleicher Hash bzw. gleicher Status)
         return null;
@@ -443,13 +514,40 @@ export class MetaAdsPublisher implements AdsPublisher {
   async updateBudget(ctx: AdsConnectionContext, target: CampaignTarget, budget: { type: 'daily' | 'total'; amountCents: number }): Promise<void> {
     const adset = target.externalIds.adset;
     if (!adset) throw new ExternalServiceError('meta', 'adset_missing', 'Die Meta-Anzeigengruppe dieser Kampagne ist nicht bekannt.', false);
-    await this.graph.post(adset, this.token(ctx), budget.type === 'total' ? { lifetime_budget: budget.amountCents } : { daily_budget: budget.amountCents });
+    const field = budget.type === 'total' ? 'lifetime_budget' : 'daily_budget';
+    const rt = target.externalIds.adset_rt;
+    if (rt && target.retargetingSharePercent) {
+      // Retargeting aktiv: Gesamtbetrag im festen Verhältnis auf beide Anzeigengruppen verteilen
+      const split = retargetingSplit(budget.amountCents, target.retargetingSharePercent);
+      await this.graph.post(adset, this.token(ctx), { [field]: split.mainCents });
+      await this.graph.post(rt, this.token(ctx), { [field]: split.retargetingCents });
+      return;
+    }
+    await this.graph.post(adset, this.token(ctx), { [field]: budget.amountCents });
   }
 
   async updateSchedule(ctx: AdsConnectionContext, target: CampaignTarget, schedule: { endDate: string | null }): Promise<void> {
     const adset = target.externalIds.adset;
     if (!adset) throw new ExternalServiceError('meta', 'adset_missing', 'Die Meta-Anzeigengruppe dieser Kampagne ist nicht bekannt.', false);
-    await this.graph.post(adset, this.token(ctx), { end_time: schedule.endDate ? zonedIso(schedule.endDate, '23:59:59', ctx.timezone) : 0 });
+    const body = { end_time: schedule.endDate ? zonedIso(schedule.endDate, '23:59:59', ctx.timezone) : 0 };
+    await this.graph.post(adset, this.token(ctx), body);
+    if (target.externalIds.adset_rt) await this.graph.post(target.externalIds.adset_rt, this.token(ctx), body);
+  }
+
+  /** Größe und Nutzbarkeit der Retargeting-Zielgruppen laut Meta */
+  async audienceStatus(ctx: AdsConnectionContext, audienceIds: string[]): Promise<Record<string, AudienceStatus>> {
+    if (!audienceIds.length) return {};
+    const r = await this.graph.get<Record<string, { id: string; approximate_count_lower_bound?: number; approximate_count_upper_bound?: number; delivery_status?: { code?: number; description?: string }; operation_status?: { code?: number; description?: string } }>>('', this.token(ctx), {
+      ids: audienceIds.join(','),
+      fields: 'approximate_count_lower_bound,approximate_count_upper_bound,delivery_status,operation_status',
+    });
+    const out: Record<string, AudienceStatus> = {};
+    for (const id of audienceIds) {
+      const a = r[id];
+      if (!a) continue;
+      out[id] = metaAudienceStatus(a);
+    }
+    return out;
   }
 }
 
@@ -515,4 +613,46 @@ export function metaLeadForm(def: FormDefinitionLike | null, name: string) {
       ...(site ? { button_type: 'VIEW_WEBSITE', button_text: (ending?.ctaLabel || 'Zur Website').slice(0, 30), website_url: site } : { button_type: 'NONE' }),
     },
   };
+}
+
+/**
+ * Regel der Retargeting-Zielgruppe (Meta Engagement Custom Audience): Personen, die das Sofortformular geöffnet und
+ * ohne Absenden geschlossen haben, die mit der Facebook-Seite bzw. ihren Anzeigen oder mit dem Instagram-Profil
+ * interagiert haben – ohne Personen, die das Formular abgeschickt haben (bereits Leads). Messaging-Ereignisse werden
+ * bewusst nicht genutzt (in Europa teils nicht verfügbar).
+ */
+export function metaRetargetingRule(i: { sources: RetargetingSource[]; windowDays: number; pageId: string | null; instagramId: string | null; formId: string | null }) {
+  const days = Math.max(1, Math.min(730, Math.round(i.windowDays)));
+  const rule = (id: string, type: string, event: string, maxDays = 730) => ({
+    event_sources: [{ id, type }],
+    retention_seconds: Math.min(days, maxDays) * 86_400,
+    filter: { operator: 'and', filters: [{ field: 'event', operator: 'eq', value: event }] },
+  });
+  const rules: ReturnType<typeof rule>[] = [];
+  if (i.sources.includes('lead_form') && i.formId) rules.push(rule(i.formId, 'lead', 'lead_generation_dropoff', META_LEAD_FORM_MAX_DAYS));
+  if (i.sources.includes('facebook_page') && i.pageId) rules.push(rule(i.pageId, 'page', 'page_engaged'));
+  if (i.sources.includes('instagram') && i.instagramId) rules.push(rule(i.instagramId, 'ig_business', 'ig_business_profile_engaged'));
+  return {
+    inclusions: { operator: 'or', rules },
+    ...(i.formId ? { exclusions: { operator: 'or', rules: [{ ...rule(i.formId, 'lead', 'lead_generation_submitted', META_LEAD_FORM_MAX_DAYS), retention_seconds: META_LEAD_FORM_MAX_DAYS * 86_400 }] } } : {}),
+  };
+}
+
+/** delivery_status/operation_status der Zielgruppe → verständlicher Zustand (200 nutzbar, 300 zu klein, ab 400 nicht nutzbar) */
+export function metaAudienceStatus(a: { approximate_count_lower_bound?: number; approximate_count_upper_bound?: number; delivery_status?: { code?: number; description?: string }; operation_status?: { code?: number; description?: string } }): AudienceStatus {
+  const size = (n: number | undefined) => (typeof n === 'number' && n >= 0 ? n : null);
+  const code = a.delivery_status?.code;
+  const op = a.operation_status?.code;
+  const status: AudienceStatus['status'] = code === 200 ? 'ready' : code === 300 ? 'too_small' : code && code >= 400 ? 'blocked' : op === 441 ? 'building' : 'unknown';
+  const detail =
+    status === 'ready'
+      ? 'Bereit – Meta liefert die Retargeting-Anzeigen aus.'
+      : status === 'too_small'
+        ? 'Noch zu klein – Meta liefert erst aus, wenn genug Menschen interagiert haben. Bis dahin wird dieser Budgetanteil nicht ausgegeben.'
+        : status === 'blocked'
+          ? `Nicht nutzbar laut Meta${a.delivery_status?.description ? `: ${a.delivery_status.description}` : ''}`
+          : status === 'building'
+            ? 'Wird gerade von Meta befüllt.'
+            : null;
+  return { sizeLower: size(a.approximate_count_lower_bound), sizeUpper: size(a.approximate_count_upper_bound), status, detail };
 }

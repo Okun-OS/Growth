@@ -116,6 +116,8 @@ export const platformMetricsDaily = pgTable(
     campaignId: uuid('campaign_id').notNull().references(() => campaigns.id),
     platform: text('platform').$type<Platform>().notNull(),
     adId: uuid('ad_id'),
+    /** Anzeigengruppe: Neukunden (Standard) bzw. Retargeting – Summen über alle Zeilen bleiben die Kampagnenwerte */
+    segment: text('segment').$type<'prospecting' | 'retargeting'>().notNull().default('prospecting'),
     date: date('date').notNull(),
     impressions: bigint('impressions', { mode: 'number' }).notNull().default(0),
     clicks: bigint('clicks', { mode: 'number' }).notNull().default(0),
@@ -128,7 +130,8 @@ export const platformMetricsDaily = pgTable(
     syncedAt: ts('synced_at').notNull().defaultNow(),
   },
   (t) => [
-    unique('platform_metrics_daily_uq').on(t.tenantId, t.campaignId, t.platform, t.adId, t.date).nullsNotDistinct(),
+    unique('platform_metrics_daily_uq').on(t.tenantId, t.campaignId, t.platform, t.adId, t.segment, t.date).nullsNotDistinct(),
+    check('platform_metrics_segment_ck', sql`${t.segment} in ('prospecting','retargeting')`),
     index('platform_metrics_daily_date_idx').on(t.tenantId, t.date),
     check('platform_metrics_nonneg_ck', sql`${t.impressions} >= 0 and ${t.clicks} >= 0 and ${t.spendCents} >= 0`),
   ],

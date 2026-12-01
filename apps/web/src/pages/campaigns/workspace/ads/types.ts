@@ -60,6 +60,7 @@ export interface PublishingData {
       account: { connectionId: string; resourceId: string; name: string; externalId: string; currency: string | null; paymentStatus: string } | null;
       budgetCents: number | null;
       ads: { id: string; name: string; revision: number; publishedRevision: number | null; status: string; issues: AdIssue[] }[];
+      retargeting: RetargetingPreflight | null;
       issues: PreflightIssue[];
       ready: boolean;
     }[];
@@ -88,7 +89,24 @@ export interface Snapshot {
   endDate: string | null;
   hardSpendLimitCents: number | null;
   tariff: string | null;
-  platforms: { platform: Platform; accountResourceId: string | null; mode: 'live' | 'sandbox' | null; budgetCents: number | null; ads: { id: string; revision: number }[] }[];
+  platforms: { platform: Platform; accountResourceId: string | null; mode: 'live' | 'sandbox' | null; budgetCents: number | null; ads: { id: string; revision: number }[]; retargeting?: RetargetingPreflight }[];
+}
+
+/** Retargeting (nur Meta) in Startprüfung und Freigabeübersicht */
+export interface RetargetingPreflight {
+  active: boolean;
+  pending: boolean;
+  sharePercent: number;
+  split: { mainCents: number; retargetingCents: number } | null;
+  missingRtAds: number;
+}
+
+/** Kurztext für Startprüfung und Freigabe */
+export function retargetingLine(r: RetargetingPreflight | null | undefined, unit: string): string | null {
+  if (!r) return null;
+  if (!r.active) return r.pending ? 'Retargeting wird ausgeschaltet (Retargeting-Anzeigengruppe pausiert, volles Budget für neue Interessenten)' : null;
+  const split = r.split ? ` – ${(r.split.retargetingCents / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })} ${unit}` : '';
+  return `Retargeting: ${r.sharePercent} % des Budgets${split}${r.pending ? ' (wird mit dieser Veröffentlichung übertragen)' : ''}${r.missingRtAds ? ` · ${r.missingRtAds} laufende Anzeige(n) erhalten eine Retargeting-Variante` : ''}`;
 }
 
 export const NAME: Record<Platform, string> = { meta: 'Meta', google: 'Google' };

@@ -13,7 +13,8 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { AdsConnectionContext, AdsPublisher, CampaignTarget, PlatformMetricRow, PlatformStatusSnapshot, PreflightIssue, PublishStepSpec } from './types.js';
+import { retargetingSplit } from '@okun/shared';
+import type { AdsConnectionContext, AdsPublisher, AudienceStatus, CampaignTarget, PlatformMetricRow, PlatformStatusSnapshot, PreflightIssue, PublishStepSpec } from './types.js';
 import { ExternalServiceError } from '../types.js';
 
 export interface SandboxAdsScenario {
@@ -93,13 +94,14 @@ export class SandboxAdsPublisher implements AdsPublisher {
     if (s.missingPayment) {
       issues.push({ code: 'payment_missing', severity: 'blocker', message: `${this.platform === 'meta' ? 'Meta' : 'Google'}: Für das Werbekonto ist keine gültige Zahlungsmethode hinterlegt (Testmodus-Szenario).`, fixPath: '/settings/integrations' });
     }
-    if (!steps.some((st) => st.kind === 'ad' || st.kind === 'responsive_search_ad')) {
+    // Ohne Anzeigen nur zulässig, wenn andere Änderungen (z. B. Retargeting ein/aus) zu übertragen sind
+    if (!steps.some((st) => ['ad', 'responsive_search_ad', 'adset_update', 'custom_audience'].includes(st.kind))) {
       issues.push({ code: 'no_ads', severity: 'blocker', message: 'Es ist keine Anzeige für diese Plattform vorbereitet.' });
     }
     return issues;
   }
 
-  async executeStep(ctx: AdsConnectionContext, step: PublishStepSpec): Promise<{ externalId: string }> {
+  async executeStep(ctx: AdsConnectionContext, step: PublishStepSpec, refs: Record<string, string> = {}): Promise<{ externalId: string }> {
     const s = this.scenarioOf(ctx);
     const failKey = `${ctx.connectionId}:${step.kind}`;
     if (s.failStep === step.kind && (s.failMode === 'always' || !this.world.failuresTriggered.has(failKey))) {
@@ -109,10 +111,23 @@ export class SandboxAdsPublisher implements AdsPublisher {
       const retryable = !['payment_missing', 'permission_denied', 'policy_violation'].includes(code);
       throw new ExternalServiceError(`sandbox_${this.platform}`, code, `Testmodus-Fehler bei Schritt „${step.kind}“ (${code}).`, retryable);
     }
+    // Änderung einer bestehenden Anzeigengruppe (z. B. Budgetaufteilung beim Retargeting): kein neues Objekt
+    if (step.kind === 'adset_update') {
+      const target = this.world.objects.get(refs[String(step.payload.targetRef ?? 'adset')] ?? '');
+      if (!target) throw new ExternalServiceError(`sandbox_${this.platform}`, 'not_found', 'Testmodus: Anzeigengruppe existiert nicht.', false);
+      const budget = step.payload.budget as SandboxObject['budget'] | undefined;
+      if (budget) target.budget = { type: budget.type, amountCents: budget.amountCents };
+      if (step.payload.status) target.status = step.payload.status === 'paused' ? 'paused' : target.status === 'paused' ? 'active' : target.status;
+      this.world.save();
+      return { externalId: target.id };
+    }
+    // Bestehende Zielgruppe: Regel wird aktualisiert, keine neue Zielgruppe
+    if (step.kind === 'custom_audience' && step.payload.existingId && this.world.objects.has(String(step.payload.existingId))) return { externalId: String(step.payload.existingId) };
     const existing = await this.findExisting(ctx, step);
     if (existing) return { externalId: existing };
     const id = `${this.platform === 'meta' ? 'sbx_meta' : 'sbx_gads'}_${step.kind}_${randomUUID().slice(0, 8)}`;
-    this.world.objects.set(id, { id, kind: step.kind, label: step.idempotencyLabel, status: 'in_review', createdAt: Date.now() });
+    const budget = step.kind === 'adset' ? (step.payload.budget as SandboxObject['budget'] | undefined) : undefined;
+    this.world.objects.set(id, { id, kind: step.kind, label: step.idempotencyLabel, status: 'in_review', createdAt: Date.now(), ...(budget ? { budget: { type: budget.type, amountCents: budget.amountCents } } : {}) });
     this.world.createCalls.push({ platform: this.platform, kind: step.kind, label: step.idempotencyLabel });
     this.world.save();
     if (s.ambiguousTimeoutStep === step.kind && !this.world.failuresTriggered.has(`${failKey}:timeout`)) {
@@ -183,7 +198,20 @@ export class SandboxAdsPublisher implements AdsPublisher {
     const o = this.campaignObject(target);
     if (budget.amountCents <= 0) throw new ExternalServiceError(`sandbox_${this.platform}`, 'invalid_budget', 'Testmodus: Budget muss größer als 0 sein.', false);
     o.budget = { ...budget };
+    // Anzeigengruppen wie beim Live-Adapter: mit Retargeting im festen Verhältnis aufgeteilt
+    const main = this.world.objects.get(target.externalIds.adset ?? '');
+    const rt = this.world.objects.get(target.externalIds.adset_rt ?? '');
+    if (rt && main && target.retargetingSharePercent) {
+      const split = retargetingSplit(budget.amountCents, target.retargetingSharePercent);
+      main.budget = { type: budget.type, amountCents: split.mainCents };
+      rt.budget = { type: budget.type, amountCents: split.retargetingCents };
+    } else if (main) main.budget = { ...budget };
     this.world.save();
+  }
+
+  /** Testmodus: keine echte Zielgruppe – Größe bewusst unbekannt (keine erfundenen Werte) */
+  async audienceStatus(_ctx: AdsConnectionContext, audienceIds: string[]): Promise<Record<string, AudienceStatus>> {
+    return Object.fromEntries(audienceIds.map((id) => [id, { sizeLower: null, sizeUpper: null, status: 'sandbox' as const, detail: 'Testmodus – keine echte Zielgruppe bei Meta, keine Auslieferung.' }]));
   }
 
   async updateSchedule(ctx: AdsConnectionContext, target: CampaignTarget, schedule: { endDate: string | null }): Promise<void> {
@@ -193,7 +221,7 @@ export class SandboxAdsPublisher implements AdsPublisher {
     this.world.save();
   }
 
-  /** Nur für Tests: zuletzt übertragene Werte einer Kampagne. */
+  /** Nur für Tests: zuletzt übertragene Werte einer Kampagne bzw. Anzeigengruppe. */
   inspect(externalCampaignId: string) {
     const o = this.world.objects.get(externalCampaignId);
     return o ? { budget: o.budget ?? null, endDate: o.endDate ?? null, status: o.status } : null;

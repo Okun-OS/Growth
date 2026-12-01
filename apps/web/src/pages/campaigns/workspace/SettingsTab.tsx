@@ -10,6 +10,7 @@ import { useActionMutation } from '../../../app/hooks';
 import { Badge, Button, Card, Field, Input, Notice, Textarea } from '../../../components/ui';
 import { PLATFORM_NAME, type WorkspaceData } from './types';
 import { CampaignChangePanel } from './CampaignChangePanel';
+import { RetargetingCard } from './RetargetingCard';
 
 export function SettingsTab({ d }: { d: WorkspaceData }) {
   const c = d.campaign;
@@ -110,6 +111,8 @@ export function SettingsTab({ d }: { d: WorkspaceData }) {
       </Card>
 
       {!isDraft && c.everPublished && c.status !== 'archived' ? <CampaignChangePanel d={d} /> : null}
+
+      {c.status !== 'archived' ? <RetargetingCard d={d} /> : null}
 
       <Card>
         <h2 className="card__title">Kontenzuordnung</h2>

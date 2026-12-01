@@ -49,6 +49,7 @@ export interface CampaignDetail {
     endDate: string | null;
     conversionPaths: Partial<Record<Platform, { path: ConversionPath; url?: string | null; recommended?: ConversionPath; reason?: string }>>;
     leadProcess: { crmConnectionId: string | null; setterEnabled: boolean; trackingChecked: boolean; consentChecked: boolean };
+    retargeting: import('@okun/shared').RetargetingSettings | null;
     automationMode: AutomationMode;
     revision: number;
     wizardState: Partial<Record<WizardStep, StepState>>;

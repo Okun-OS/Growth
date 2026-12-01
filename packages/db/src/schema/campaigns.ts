@@ -12,6 +12,8 @@ import type {
   Platform,
   PlatformCampaignType,
   PlatformStatus,
+  RetargetingAppliedState,
+  RetargetingSettings,
   StepState,
   WizardStep,
 } from '@okun/shared';
@@ -60,6 +62,8 @@ export const campaigns = pgTable(
       .$type<{ crmConnectionId: string | null; setterEnabled: boolean; trackingChecked: boolean; consentChecked: boolean }>()
       .notNull()
       .default({ crmConnectionId: null, setterEnabled: false, trackingChecked: false, consentChecked: false }),
+    /** Retargeting auf Meta (eigene Anzeigengruppe mit Anteil am Meta-Budget); null = nie eingerichtet */
+    retargeting: jsonb('retargeting').$type<RetargetingSettings>(),
     automationMode: text('automation_mode').$type<AutomationMode>().notNull().default('copilot'),
     creationMode: text('creation_mode').$type<'assistant' | 'ai'>().notNull().default('assistant'),
     wizardState: jsonb('wizard_state').$type<Partial<Record<WizardStep, StepState>>>().notNull().default({}),
@@ -100,6 +104,8 @@ export const campaignPlatforms = pgTable(
     statusConfirmedAt: ts('status_confirmed_at'),
     lastSyncedAt: ts('last_synced_at'),
     lastError: jsonb('last_error').$type<{ code: string; message: string; at: string } | null>(),
+    /** Bei der Plattform umgesetztes Retargeting (Budgetaufteilung, Zielgruppengröße laut Plattform) */
+    retargetingState: jsonb('retargeting_state').$type<RetargetingAppliedState>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

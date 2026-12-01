@@ -1,4 +1,4 @@
-import type { AutomationMode, Platform, PlatformStatus, ResolvedPeriod } from '@okun/shared';
+import type { AutomationMode, Platform, PlatformStatus, ResolvedPeriod, RetargetingAppliedState, RetargetingSettings } from '@okun/shared';
 import type { CampaignDetail } from '../CampaignSetupPage';
 
 export interface Metric {
@@ -63,6 +63,16 @@ export interface WorkspaceData extends CampaignDetail {
     rows: { platform: string; spendCents: number | null; leads: number; cplCents: number | null; partial: boolean; lastSyncedAt: string | null }[];
     total: { spendCents: number | null; leads: number; cplCents: number | null };
   };
+  /** Retargeting auf Meta: Einstellung, umgesetzter Stand, Ergebnisse der Retargeting-Anzeigengruppe */
+  retargeting: {
+    available: boolean;
+    settings: RetargetingSettings;
+    plannedSplit: { mainCents: number; retargetingCents: number; budgetType: 'daily' | 'total' } | null;
+    applied: RetargetingAppliedState | null;
+    pending: boolean;
+    sandbox: boolean;
+    metrics: { spendCents: number; impressions: number; clicks: number; platformLeads: number; days: number } | null;
+  } | null;
 }
 
 export const TABS = [

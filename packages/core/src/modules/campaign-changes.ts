@@ -26,7 +26,7 @@ import {
   type Tx,
 } from '@okun/db';
 import { ExternalServiceError } from '@okun/integrations';
-import { formatCurrencyCents, formatDateDe, PLATFORMS, todayInTimezone, type Platform } from '@okun/shared';
+import { formatCurrencyCents, formatDateDe, PLATFORMS, retargetingSplit, todayInTimezone, type Platform } from '@okun/shared';
 import { defineAction } from '../actions/framework.js';
 import { writeAudit } from '../audit.js';
 import { sha256Hex, stableStringify } from '../crypto.js';
@@ -359,7 +359,8 @@ export async function applyCampaignChange(deps: CoreDeps, tenantId: string, chan
       results[p] = { status: 'failed', mode: acc.conn.mode, error: `${NAME[p]}: Live-Änderungen sind in diesem Entwicklungsstand noch nicht freigeschaltet.`, at };
       continue;
     }
-    const target = { externalCampaignId: row.externalCampaignId, externalIds: row.externalIds };
+    // Retargeting aktiv: Budget im festen Verhältnis auf beide Meta-Anzeigengruppen verteilen
+    const target = { externalCampaignId: row.externalCampaignId, externalIds: row.externalIds, retargetingSharePercent: row.retargetingState?.enabled ? row.retargetingState.sharePercent : null };
     try {
       const ctx = adsContext(acc, deps);
       if (budgetChanged(p) && ch.after.split[p]) await publisher.updateBudget(ctx, target, { type: ch.budgetType, amountCents: ch.after.split[p]! });
@@ -378,7 +379,11 @@ export async function applyCampaignChange(deps: CoreDeps, tenantId: string, chan
     // Plattformwerte nur übernehmen, wo die Plattform bestätigt hat; Kampagnenwerte erst bei vollständigem Erfolg
     for (const p of Object.keys(results) as Platform[]) {
       if (results[p]?.status === 'applied' && budgetChanged(p)) {
-        await tx.update(campaignPlatforms).set({ budgetCents: ch.after.split[p] ?? null, updatedAt: new Date() }).where(and(eq(campaignPlatforms.campaignId, c.id), eq(campaignPlatforms.platform, p)));
+        const row = rows.find((r) => r.platform === p);
+        const cents = ch.after.split[p] ?? null;
+        // Umgesetzte Retargeting-Aufteilung mitführen (sonst gälte sie bei der nächsten Veröffentlichung als offen)
+        const rtState = row?.retargetingState?.enabled && cents ? { ...row.retargetingState, ...retargetingSplit(cents, row.retargetingState.sharePercent), appliedAt: new Date().toISOString() } : row?.retargetingState?.enabled === false && cents ? { ...row.retargetingState, mainCents: cents } : undefined;
+        await tx.update(campaignPlatforms).set({ budgetCents: cents, ...(rtState ? { retargetingState: rtState } : {}), updatedAt: new Date() }).where(and(eq(campaignPlatforms.campaignId, c.id), eq(campaignPlatforms.platform, p)));
       }
     }
     if (status === 'applied') {

@@ -515,6 +515,9 @@ nicht gegen ein echtes Konto.
 ### Was live erst nach Freigaben der Plattformen geht
 
 - **Meta**: umgesetzt (siehe oben); live nutzbar nach App-Prüfung, Live-Modus der App und Freischaltung je Kunde.
+  Retargeting (Interaktionszielgruppen) nutzt dieselbe Berechtigung `ads_management`; jeder Kunde muss einmalig die
+  Nutzungsbedingungen für Custom Audiences in seinem Werbekonto akzeptieren (die Startprüfung verlinkt die Seite).
+  Details: `RETARGETING.md`.
 - **Google Ads**: umgesetzt (siehe oben); live nutzbar mit Cloud-Projekt (Explorer), bestätigtem Zustimmungsbildschirm und
   Freischaltung je Kunde.
 - **Google Kalender**: umgesetzt (siehe oben); live nutzbar mit aktivierter Calendar API, Weiterleitungs-URI und

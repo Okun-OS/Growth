@@ -17,7 +17,7 @@ import { AdEditor } from './ads/AdEditor';
 import { NativeFormEditor } from './ads/NativeFormEditor';
 import { FormsSection } from './FormsSection';
 import { PagesSection } from './PagesSection';
-import { NAME, type AdRow, type PublishingData, type Snapshot } from './ads/types';
+import { NAME, retargetingLine, type AdRow, type PublishingData, type Snapshot } from './ads/types';
 
 const STEP_LABEL: Record<string, string> = {
   campaign: 'Kampagne',
@@ -25,6 +25,9 @@ const STEP_LABEL: Record<string, string> = {
   ad_group: 'Anzeigengruppe',
   lead_form: 'Leadformular',
   activate: 'Aktivierung',
+  audience: 'Retargeting-Zielgruppe',
+  adset_rt: 'Retargeting-Anzeigengruppe',
+  ad_rt: 'Retargeting-Anzeige',
 };
 function stepLabel(key: string) {
   const base = key.split(':')[0]!;
@@ -278,6 +281,7 @@ function PreflightSection({ d, p, canPublish }: { d: WorkspaceData; p: Publishin
             <p className="small">
               Budget: {pl.budgetCents ? `${formatCurrencyCents(pl.budgetCents)} ${d.campaign.budgetType === 'daily' ? 'pro Tag' : 'gesamt'}` : '–'} · Anzeigen: {pl.ads.length}
             </p>
+            {retargetingLine(pl.retargeting, d.campaign.budgetType === 'daily' ? 'pro Tag' : 'gesamt') ? <p className="small">{retargetingLine(pl.retargeting, d.campaign.budgetType === 'daily' ? 'pro Tag' : 'gesamt')}</p> : null}
             <ul className="issue-list">
               {pl.issues.map((i) => (
                 <li key={i.code + i.message} data-severity={i.severity}>
@@ -306,6 +310,7 @@ function PreflightSection({ d, p, canPublish }: { d: WorkspaceData; p: Publishin
               <span key={x.platform} style={{ display: 'block' }}>
                 {NAME[x.platform]}: {x.ads.length} Anzeige(n), Budget {x.budgetCents ? formatCurrencyCents(x.budgetCents) : '–'} {snapshot.budgetType === 'daily' ? 'pro Tag' : 'gesamt'}
                 {x.mode === 'sandbox' ? ' – Testverbindung, keine echte Veröffentlichung' : ''}
+                {retargetingLine(x.retargeting, snapshot.budgetType === 'daily' ? 'pro Tag' : 'gesamt') ? <span style={{ display: 'block' }}>{retargetingLine(x.retargeting, snapshot.budgetType === 'daily' ? 'pro Tag' : 'gesamt')}</span> : null}
               </span>
             ))}
             <span style={{ display: 'block', marginTop: 6 }}>

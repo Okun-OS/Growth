@@ -340,9 +340,9 @@
     "P29-P31": {
       "module": "Veröffentlichen, Status, Retry",
       "status": "teilweise",
-      "impl": "publishing.ts, MetaAdsPublisher, GoogleAdsPublisher (Status, Ablehnungsgründe/Richtlinien, Kennzahlen)",
-      "tests": "publishing.test.ts, packages/core/test/meta-live.test.ts, packages/core/test/google-live.test.ts",
-      "note": "Teilfehler, Timeout-Abgleich über Kennung im Objektnamen, Retry getestet; Meta und Google live gegen Nachbauten"
+      "impl": "publishing.ts, MetaAdsPublisher, GoogleAdsPublisher (Status, Ablehnungsgründe/Richtlinien, Kennzahlen); Retargeting auf Meta (retargetingPlan/retargetingSteps): Interaktionszielgruppe (custom_audience), Retargeting-Anzeigengruppe mit Budgetanteil, Retargeting-Variante je Anzeige, Budget-Updates (adset_update), Ausschalten",
+      "tests": "publishing.test.ts, packages/core/test/meta-live.test.ts, packages/core/test/google-live.test.ts, retargeting.test.ts, meta-retargeting.test.ts",
+      "note": "Teilfehler, Timeout-Abgleich über Kennung im Objektnamen, Retry getestet; Meta und Google live gegen Nachbauten · Retargeting siehe docs/RETARGETING.md"
     },
     "P32-P34": {
       "module": "Anzeigenverwaltung",

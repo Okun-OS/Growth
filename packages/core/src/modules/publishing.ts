@@ -36,7 +36,7 @@ import {
   type Tx,
 } from '@okun/db';
 import { ExternalServiceError, type AdsConnectionContext, type AdsPublisher, type PreflightIssue, type PublishStepSpec, type SandboxAdsScenario } from '@okun/integrations';
-import { PLATFORMS, type Platform, type PlatformStatus } from '@okun/shared';
+import { PLATFORMS, RETARGETING_MIN_DAILY_CENTS, retargetingOf, retargetingSplit, runDays, type Platform, type PlatformStatus, type RetargetingAppliedState, type RetargetingSettings } from '@okun/shared';
 import { defineAction } from '../actions/framework.js';
 import { conflict, notFound, precondition } from '../errors.js';
 import { sha256Hex, stableStringify } from '../crypto.js';
@@ -62,6 +62,8 @@ export interface PlatformPreflight {
   account: { connectionId: string; resourceId: string; name: string; externalId: string; currency: string | null; timezone: string | null; paymentStatus: string; pageExternalId: string | null } | null;
   budgetCents: number | null;
   ads: { id: string; name: string; revision: number; publishedRevision: number | null; status: string; issues: AdIssue[] }[];
+  /** Retargeting (nur Meta): Aufteilung und ausstehende Übertragung */
+  retargeting: { active: boolean; pending: boolean; sharePercent: number; split: { mainCents: number; retargetingCents: number } | null; missingRtAds: number } | null;
   issues: PreflightIssue[];
   ready: boolean;
 }
@@ -151,6 +153,50 @@ async function adsToPublish(tx: Tx, campaignId: string, platform: Platform) {
   return rows.filter((a) => a.publishedRevision === null || a.publishedRevision !== a.revision);
 }
 
+/** Bereits veröffentlichte, laufende Anzeigen, die noch keine Retargeting-Variante haben */
+async function liveAdsWithoutRetargeting(tx: Tx, campaignId: string, exclude: string[]) {
+  const rows = await tx.select().from(ads).where(and(eq(ads.campaignId, campaignId), eq(ads.platform, 'meta'), isNotNull(ads.publishedRevision), inArray(ads.status, ['active', 'in_review'])));
+  return rows.filter((a) => !exclude.includes(a.id) && a.externalIds.ad && !a.externalIds.ad_rt);
+}
+
+export interface RetargetingPlan {
+  /** Gewünschte Einstellung (Kampagne) */
+  settings: RetargetingSettings;
+  /** Retargeting soll bei Meta laufen */
+  active: boolean;
+  split: { mainCents: number; retargetingCents: number } | null;
+  /** Bei Meta umgesetzter Stand */
+  applied: RetargetingAppliedState | null;
+  existing: Record<string, string>;
+  missingRtAds: (typeof ads.$inferSelect)[];
+  /** Es gibt Retargeting-Änderungen zu übertragen, auch ohne neue Anzeigen */
+  pending: boolean;
+}
+
+/**
+ * Retargeting-Plan einer Meta-Kampagne: Was soll laufen, was läuft bereits bei Meta, was ist zu übertragen
+ * (Zielgruppe, Anzeigengruppe, Budgetaufteilung, Retargeting-Varianten bereits laufender Anzeigen)?
+ */
+export function retargetingPlan(c: CampaignRow, row: { externalIds: Record<string, string>; retargetingState: RetargetingAppliedState | null } | null, budgetCents: number, missingRtAds: AdRow[]): RetargetingPlan | null {
+  if (!c.platforms.includes('meta')) return null;
+  const settings = retargetingOf(c.retargeting);
+  const applied = row?.retargetingState ?? null;
+  if (!c.retargeting?.enabled && !applied?.enabled) return null;
+  const active = Boolean(c.retargeting?.enabled);
+  const split = active && budgetCents > 0 ? retargetingSplit(budgetCents, settings.sharePercent) : null;
+  const sameSources = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  const pending = active
+    ? !applied?.enabled ||
+      applied.sharePercent !== settings.sharePercent ||
+      applied.windowDays !== settings.windowDays ||
+      !sameSources(applied.sources, settings.sources) ||
+      applied.mainCents !== split?.mainCents ||
+      applied.retargetingCents !== split?.retargetingCents ||
+      missingRtAds.length > 0
+    : Boolean(applied?.enabled);
+  return { settings, active, split, applied, existing: row?.externalIds ?? {}, missingRtAds: active ? missingRtAds : [], pending };
+}
+
 export async function preflightCampaign(deps: CoreDeps, tx: Tx, campaignId: string, onlyPlatforms?: Platform[]) {
   const [c] = await tx.select().from(campaigns).where(eq(campaigns.id, campaignId));
   if (!c) throw notFound('Kampagne');
@@ -187,7 +233,10 @@ export async function preflightCampaign(deps: CoreDeps, tx: Tx, campaignId: stri
     if (!budgetCents) issues.push({ code: 'budget', severity: 'blocker', message: `Kein Budget für ${NAME[platform]} festgelegt.`, fixPath: `/campaigns/${c.id}/setup` });
     const list = await adsToPublish(tx, c.id, platform);
     const adRows = list.map((a) => ({ id: a.id, name: a.name, revision: a.revision, publishedRevision: a.publishedRevision, status: a.status, issues: validateAd(a) }));
-    if (!adRows.length) {
+    const [platformRow] = platform === 'meta' ? await tx.select({ externalIds: campaignPlatforms.externalIds, retargetingState: campaignPlatforms.retargetingState }).from(campaignPlatforms).where(and(eq(campaignPlatforms.campaignId, c.id), eq(campaignPlatforms.platform, 'meta'))) : [];
+    const rt = platform === 'meta' ? retargetingPlan(c, platformRow ?? null, budgetCents ?? 0, await liveAdsWithoutRetargeting(tx, c.id, list.map((a) => a.id))) : null;
+    if (rt?.active) issues.push(...retargetingIssues(c, rt));
+    if (!adRows.length && !rt?.pending) {
       const anyLive = (await tx.select({ id: ads.id }).from(ads).where(and(eq(ads.campaignId, c.id), eq(ads.platform, platform), isNotNull(ads.publishedRevision))).limit(1)).length > 0;
       issues.push(anyLive ? { code: 'nothing_new', severity: 'blocker', message: `${NAME[platform]}: Keine neuen oder geänderten Anzeigen zu übertragen.` } : { code: 'no_ads', severity: 'blocker', message: `Für ${NAME[platform]} ist noch keine Anzeige vorbereitet.`, fixPath: `/campaigns/${c.id}/ads` });
     }
@@ -198,8 +247,8 @@ export async function preflightCampaign(deps: CoreDeps, tx: Tx, campaignId: stri
       if (!f) issues.push({ code: 'form_missing', severity: 'blocker', message: `${NAME[platform]}: Das Leadformular ist noch nicht eingerichtet.`, fixPath: `/campaigns/${c.id}/ads#leadformular` });
       else if (!f.draft.settings.privacyUrl) issues.push({ code: 'privacy_url', severity: 'blocker', message: 'Für das Leadformular fehlt die Datenschutz-URL.', fixPath: `/campaigns/${c.id}/ads#leadformular` });
     }
-    if (acc && adRows.length && publisherFor(deps, platform, acc.conn.mode)) {
-      const steps = buildSteps(platform, c, list, await nativeFormFor(tx, c.id), budgetCents ?? 0, null, { pagesBaseUrl: deps.config.PAGES_BASE_URL, advertiserName: await advertiserNameOf(tx) });
+    if (acc && (adRows.length || rt?.pending) && publisherFor(deps, platform, acc.conn.mode)) {
+      const steps = buildSteps(platform, c, list, await nativeFormFor(tx, c.id), budgetCents ?? 0, null, { pagesBaseUrl: deps.config.PAGES_BASE_URL, advertiserName: await advertiserNameOf(tx), retargeting: rt });
       const adapterIssues = await publisherFor(deps, platform, acc.conn.mode)!.preflight(adsContext(acc, deps), steps);
       issues.push(...adapterIssues);
     }
@@ -209,11 +258,35 @@ export async function preflightCampaign(deps: CoreDeps, tx: Tx, campaignId: stri
       account: acc ? { connectionId: acc.conn.id, resourceId: acc.res.id, name: acc.res.name, externalId: acc.res.externalId, currency: acc.res.currency, timezone: acc.res.timezone, paymentStatus: acc.res.paymentStatus, pageExternalId: acc.pageExternalId } : null,
       budgetCents,
       ads: adRows,
+      retargeting: rt ? { active: rt.active, pending: rt.pending, sharePercent: rt.settings.sharePercent, split: rt.split, missingRtAds: rt.missingRtAds.length } : null,
       issues,
       ready: !issues.some((i) => i.severity === 'blocker') && !campaignIssues.some((i) => i.severity === 'blocker'),
     });
   }
   return { campaign: c, campaignIssues, platforms, tariff: tariff?.tariff ?? null };
+}
+
+const euro = (cents: number) => `${(cents / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
+/** Startprüfung Retargeting: Mindestbudget je Anzeigengruppe und ehrlicher Hinweis zur Auslieferung */
+function retargetingIssues(c: CampaignRow, rt: RetargetingPlan): PreflightIssue[] {
+  if (!rt.split) return [];
+  const issues: PreflightIssue[] = [];
+  const days = c.budgetType === 'total' ? runDays(c.startDate, c.endDate) : 1;
+  const perDay = (cents: number) => (days ? cents / days : cents);
+  const unit = c.budgetType === 'total' ? 'im Schnitt pro Tag' : 'pro Tag';
+  if (perDay(rt.split.retargetingCents) < RETARGETING_MIN_DAILY_CENTS) {
+    issues.push({ code: 'rt_budget', severity: 'blocker', message: `Retargeting: ${rt.settings.sharePercent} % des Meta-Budgets ergeben ${euro(Math.floor(perDay(rt.split.retargetingCents)))} ${unit} – Meta braucht mindestens ${euro(RETARGETING_MIN_DAILY_CENTS)} je Anzeigengruppe. Bitte Anteil oder Budget erhöhen.`, fixPath: `/campaigns/${c.id}/settings` });
+  }
+  if (perDay(rt.split.mainCents) < RETARGETING_MIN_DAILY_CENTS) {
+    issues.push({ code: 'rt_budget_main', severity: 'blocker', message: `Retargeting: Für die Neukunden-Anzeigengruppe blieben ${euro(Math.floor(perDay(rt.split.mainCents)))} ${unit} – zu wenig. Bitte Anteil senken oder Budget erhöhen.`, fixPath: `/campaigns/${c.id}/settings` });
+  }
+  issues.push({
+    code: 'rt_info',
+    severity: 'warning',
+    message: `Retargeting: ${rt.settings.sharePercent} % des Meta-Budgets (${euro(rt.split.retargetingCents)}${c.budgetType === 'total' ? ' gesamt' : ' pro Tag'}) gehen an Menschen, die in den letzten ${rt.settings.windowDays} Tagen interagiert, aber noch keine Anfrage abgeschickt haben. Meta liefert erst aus, wenn diese Zielgruppe groß genug ist – bis dahin wird dieser Anteil nicht ausgegeben.`,
+  });
+  return issues;
 }
 
 /** Begünstigter und Zahler der Werbung (EU-DSA-Angabe bei Meta): rechtlicher Name des Unternehmens, sonst Kontoname */
@@ -261,16 +334,70 @@ export function trackedDestination(url: string | null, opts: { pagesBaseUrl?: st
   return parsed.toString();
 }
 
+/**
+ * Retargeting-Schritte (Meta): Interaktionszielgruppe anlegen bzw. Regel aktualisieren, Retargeting-Anzeigengruppe
+ * anlegen bzw. Budget/Status setzen, Budget der Neukunden-Anzeigengruppe anpassen, je Anzeige eine Retargeting-Variante
+ * mit demselben Creative. Ausschalten pausiert die Retargeting-Anzeigengruppe und gibt das volle Budget zurück.
+ */
+function retargetingSteps(c: CampaignRow, rt: RetargetingPlan, list: AdRow[], budget: { type: 'daily' | 'total'; amountCents: number; start: string | null; end: string | null }, adsetPayload: Record<string, unknown>, formStep: string | null): PublishStepSpec[] {
+  const steps: PublishStepSpec[] = [];
+  const L = (key: string) => label(c, 'meta', key);
+  const ex = rt.existing;
+  if (!rt.active || !rt.split) {
+    // Retargeting ausgeschaltet: Retargeting-Anzeigengruppe pausieren, Neukunden-Anzeigengruppe wieder mit vollem Budget
+    if (ex.adset_rt) steps.push({ key: 'adset_rt:off', kind: 'adset_update', idempotencyLabel: L('adset-rt-off'), payload: { targetRef: 'adset_rt', status: 'paused' }, dependsOn: [] });
+    if (ex.adset) steps.push({ key: `adset:budget:${budget.type}:${budget.amountCents}`, kind: 'adset_update', idempotencyLabel: L('adset-budget'), payload: { targetRef: 'adset', budget: { type: budget.type, amountCents: budget.amountCents } }, dependsOn: [] });
+    return steps;
+  }
+  const s = rt.settings;
+  const sourcesKey = [...s.sources].sort().join('+');
+  const audienceChanged = !rt.applied?.enabled || rt.applied.windowDays !== s.windowDays || [...rt.applied.sources].sort().join('+') !== sourcesKey;
+  // Zielgruppe nur anlegen bzw. ihre Regel aktualisieren, wenn sie fehlt oder sich Quellen/Zeitfenster geändert haben
+  let audienceKey = 'audience_rt';
+  if (!ex.audience_rt || audienceChanged) {
+    audienceKey = `audience:rt:${s.windowDays}d:${sourcesKey}`;
+    steps.push({
+      key: audienceKey,
+      kind: 'custom_audience',
+      idempotencyLabel: L('aud-rt'),
+      payload: { name: `${c.name} – Retargeting`, sources: s.sources, windowDays: s.windowDays, formStep, existingId: ex.audience_rt ?? null },
+      dependsOn: formStep ? [formStep] : [],
+    });
+  }
+  const rtBudget = { type: budget.type, amountCents: rt.split.retargetingCents };
+  if (!ex.adset_rt) {
+    steps.push({ key: 'adset_rt', kind: 'adset', idempotencyLabel: L('adset-rt'), payload: { ...adsetPayload, name: `${c.name} – Retargeting`, budget: { ...budget, amountCents: rt.split.retargetingCents }, audienceStep: audienceKey, role: 'retargeting' }, dependsOn: ['campaign', audienceKey] });
+  } else if (!rt.applied?.enabled || rt.applied.retargetingCents !== rt.split.retargetingCents) {
+    steps.push({ key: `adset_rt:on:${rtBudget.type}:${rtBudget.amountCents}`, kind: 'adset_update', idempotencyLabel: L('adset-rt-on'), payload: { targetRef: 'adset_rt', budget: rtBudget, status: 'active' }, dependsOn: [] });
+  }
+  // Bestehende Neukunden-Anzeigengruppe auf ihren Anteil setzen (neu angelegte erhält ihn bereits beim Anlegen)
+  if (ex.adset && (!rt.applied?.enabled || rt.applied.mainCents !== rt.split.mainCents)) {
+    steps.push({ key: `adset:budget:${budget.type}:${rt.split.mainCents}`, kind: 'adset_update', idempotencyLabel: L('adset-budget'), payload: { targetRef: 'adset', budget: { type: budget.type, amountCents: rt.split.mainCents } }, dependsOn: [] });
+  }
+  for (const a of list) {
+    steps.push({ key: `ad_rt:${a.id}:r${a.revision}`, kind: 'ad', idempotencyLabel: L(`adrt-${a.id.slice(0, 8)}-r${a.revision}`), payload: { name: `${a.name} · Retargeting`, adsetStep: 'adset_rt', creativeStep: `creative:${a.id}:r${a.revision}` }, dependsOn: ['adset_rt', `creative:${a.id}:r${a.revision}`] });
+  }
+  for (const a of rt.missingRtAds) {
+    steps.push({ key: `ad_rt:${a.id}:r${a.publishedRevision}`, kind: 'ad', idempotencyLabel: L(`adrt-${a.id.slice(0, 8)}-r${a.publishedRevision}`), payload: { name: `${a.name} · Retargeting`, adsetStep: 'adset_rt', sourceAdId: a.externalIds.ad }, dependsOn: ['adset_rt'] });
+  }
+  return steps;
+}
+
 /** Zerlegt die Veröffentlichung in idempotente Schritte (P02/P31). */
-export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], form: FormRow | null, budgetCents: number, creativeAssets: Record<string, string> | null, opts: { pagesBaseUrl?: string; advertiserName?: string } = {}): PublishStepSpec[] {
+export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], form: FormRow | null, budgetCents: number, creativeAssets: Record<string, string> | null, opts: { pagesBaseUrl?: string; advertiserName?: string; retargeting?: RetargetingPlan | null } = {}): PublishStepSpec[] {
   const dest = (a: AdRow) => trackedDestination(a.destinationUrl, { pagesBaseUrl: opts.pagesBaseUrl, platform, campaignId: c.id, adId: a.id });
   const steps: PublishStepSpec[] = [];
   const budget = { type: c.budgetType ?? 'daily', amountCents: budgetCents, start: c.startDate, end: c.endDate };
   const geo = c.audience?.regions ?? [];
   const native = platform === 'meta' ? c.conversionPaths.meta?.path === 'meta_instant_form' : c.conversionPaths.google?.path === 'google_lead_form';
   if (platform === 'meta') {
+    const rt = opts.retargeting ?? null;
+    const rtOn = Boolean(rt?.active && rt.split);
+    // Mit Retargeting erhält die Neukunden-Anzeigengruppe nur ihren Anteil – zusammen nie mehr als das Meta-Budget
+    const mainBudget = rtOn ? { ...budget, amountCents: rt!.split!.mainCents } : budget;
+    const adsetPayload = { name: `${c.name} – Zielgruppe`, budget: mainBudget, optimizationGoal: native ? 'LEAD_GENERATION' : 'LINK_CLICKS', destination: native ? 'instant_form' : 'website', billingEvent: 'IMPRESSIONS', geo, audience: c.audience, advertiserName: opts.advertiserName ?? null };
     steps.push({ key: 'campaign', kind: 'campaign', idempotencyLabel: label(c, platform, 'campaign'), payload: { name: c.name, objective: native ? 'OUTCOME_LEADS' : 'OUTCOME_TRAFFIC', specialAdCategories: [], status: 'PAUSED' }, dependsOn: [] });
-    steps.push({ key: 'adset', kind: 'adset', idempotencyLabel: label(c, platform, 'adset'), payload: { name: `${c.name} – Zielgruppe`, budget, optimizationGoal: native ? 'LEAD_GENERATION' : 'LINK_CLICKS', destination: native ? 'instant_form' : 'website', billingEvent: 'IMPRESSIONS', geo, audience: c.audience, advertiserName: opts.advertiserName ?? null }, dependsOn: ['campaign'] });
+    steps.push({ key: 'adset', kind: 'adset', idempotencyLabel: label(c, platform, 'adset'), payload: adsetPayload, dependsOn: ['campaign'] });
     if (native && form) steps.push({ key: 'lead_form', kind: 'lead_form', idempotencyLabel: label(c, platform, `form-r${form.revision}`), payload: { name: form.name, definition: form.draft }, dependsOn: [] });
     for (const a of list) {
       const r = `${a.id.slice(0, 8)}-r${a.revision}`;
@@ -279,6 +406,7 @@ export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], fo
       steps.push({ key: `creative:${a.id}:r${a.revision}`, kind: 'creative', idempotencyLabel: label(c, platform, `cr-${r}`), payload: { name: a.name, content: a.content, destination: a.destination, destinationUrl: dest(a), imageStep: `image_asset:${a.id}:r${a.revision}` }, dependsOn: [`image_asset:${a.id}:r${a.revision}`, ...(native && form ? ['lead_form'] : [])] });
       steps.push({ key: `ad:${a.id}:r${a.revision}`, kind: 'ad', idempotencyLabel: label(c, platform, `ad-${r}`), payload: { name: a.name, status: 'ACTIVE', imageStep: `image_asset:${a.id}:r${a.revision}`, creativeStep: `creative:${a.id}:r${a.revision}` }, dependsOn: ['adset', `creative:${a.id}:r${a.revision}`] });
     }
+    if (rt) steps.push(...retargetingSteps(c, rt, list, budget, adsetPayload, native && form ? 'lead_form' : null));
   } else {
     steps.push({ key: 'campaign', kind: 'campaign', idempotencyLabel: label(c, platform, 'campaign'), payload: { name: c.name, channel: 'SEARCH', destination: native ? 'lead_form' : 'website', budget, geo, status: 'PAUSED' }, dependsOn: [] });
     steps.push({ key: 'ad_group', kind: 'ad_group', idempotencyLabel: label(c, platform, 'adgroup'), payload: { name: `${c.name} – Anzeigengruppe` }, dependsOn: ['campaign'] });
@@ -289,7 +417,9 @@ export function buildSteps(platform: Platform, c: CampaignRow, list: AdRow[], fo
       steps.push({ key: `ad:${a.id}:r${a.revision}`, kind: 'responsive_search_ad', idempotencyLabel: label(c, platform, `rsa-${r}`), payload: { headlines: a.content.headlines, descriptions: a.content.descriptions, finalUrl: dest(a) }, dependsOn: ['ad_group'] });
     }
   }
-  steps.push({ key: 'activate', kind: 'activate', idempotencyLabel: label(c, platform, `activate-${list.map((a) => `${a.id.slice(0, 4)}r${a.revision}`).join('')}`), payload: {}, dependsOn: ['campaign'] });
+  // Nur Retargeting ausschalten schaltet eine (ggf. pausierte) Kampagne nicht wieder ein
+  const onlyRetargetingOff = platform === 'meta' && !list.length && opts.retargeting && !opts.retargeting.active;
+  if (!onlyRetargetingOff) steps.push({ key: 'activate', kind: 'activate', idempotencyLabel: label(c, platform, `activate-${list.map((a) => `${a.id.slice(0, 4)}r${a.revision}`).join('')}${opts.retargeting?.active ? `-rt${opts.retargeting.settings.sharePercent}` : ''}`), payload: {}, dependsOn: ['campaign'] });
   return steps;
 }
 
@@ -305,7 +435,9 @@ function snapshotOf(pre: Awaited<ReturnType<typeof preflightCampaign>>) {
     endDate: c.endDate,
     hardSpendLimitCents: c.hardSpendLimitCents,
     tariff: pre.tariff,
-    platforms: pre.platforms.map((p) => ({ platform: p.platform, accountResourceId: p.account?.resourceId ?? null, mode: p.mode, budgetCents: p.budgetCents, ads: p.ads.map((a) => ({ id: a.id, revision: a.revision })) })),
+    platforms: pre.platforms.map((p) => ({ platform: p.platform, accountResourceId: p.account?.resourceId ?? null, mode: p.mode, budgetCents: p.budgetCents, ads: p.ads.map((a) => ({ id: a.id, revision: a.revision })), ...(p.retargeting ? { retargeting: p.retargeting } : {}) })),
+    // Freigabe gilt nur für genau diese Retargeting-Einstellung
+    ...(c.retargeting && c.platforms.includes('meta') ? { retargeting: retargetingOf(c.retargeting) } : {}),
   };
 }
 
@@ -384,7 +516,7 @@ export const publishCampaign = defineAction({
       else await ctx.tx.insert(campaignPlatforms).values({ tenantId: ctx.tenantId, campaignId: snap.campaignId, platform: p.platform, ...values });
       const [job] = await ctx.tx.insert(publishJobs).values({ tenantId: ctx.tenantId, publishRequestId: req!.id, campaignId: snap.campaignId, platform: p.platform, mode: p.mode ?? 'sandbox', status: 'queued' }).returning({ id: publishJobs.id });
       jobIds.push(job!.id);
-      await ctx.tx.update(ads).set({ status: 'submitting', updatedAt: new Date() }).where(inArray(ads.id, p.ads.map((a) => a.id)));
+      if (p.ads.length) await ctx.tx.update(ads).set({ status: 'submitting', updatedAt: new Date() }).where(inArray(ads.id, p.ads.map((a) => a.id)));
       await enqueueJob(ctx.tx, 'publishing.run', { tenantId: ctx.tenantId, payload: { publishJobId: job!.id }, singletonKey: `publish:${job!.id}` });
     }
     await ctx.tx.update(campaigns).set({ status: pre.campaign.status === 'draft' ? 'active' : pre.campaign.status, everPublished: true, updatedAt: new Date() }).where(eq(campaigns.id, snap.campaignId));
@@ -560,14 +692,16 @@ export async function runPublishJob(deps: CoreDeps, tenantId: string, publishJob
     const acc = await accountFor(tx, job.platform);
     const list = await adsToPublish(tx, job.campaignId, job.platform);
     const form = await nativeFormFor(tx, job.campaignId);
+    const missingRt = job.platform === 'meta' ? await liveAdsWithoutRetargeting(tx, job.campaignId, list.map((a) => a.id)) : [];
     const versionIds = list.flatMap((a) => a.creativeVersionIds);
     const versions = versionIds.length ? await tx.select({ id: creativeVersions.id, render: creativeVersions.renderAssetId, base: creativeVersions.baseAssetId }).from(creativeVersions).where(inArray(creativeVersions.id, versionIds)) : [];
     await tx.update(publishJobs).set({ status: 'submitting', attempt: job.attempt + 1, startedAt: job.startedAt ?? new Date(), updatedAt: new Date() }).where(eq(publishJobs.id, job.id));
-    return { done: false as const, job, c: c!, row: row ?? null, acc, list, form, creativeAssets: Object.fromEntries(versions.map((v) => [v.id, v.render ?? v.base ?? ''])), advertiserName: await advertiserNameOf(tx) };
+    return { done: false as const, job, c: c!, row: row ?? null, acc, list, form, missingRt, creativeAssets: Object.fromEntries(versions.map((v) => [v.id, v.render ?? v.base ?? ''])), advertiserName: await advertiserNameOf(tx) };
   });
   if (!loaded) return { skipped: 'job_not_found' };
   if (loaded.done) return { skipped: 'already_submitted' };
-  const { job, c, row, acc, list, form, creativeAssets, advertiserName } = loaded;
+  const { job, c, row, acc, list, form, missingRt, creativeAssets, advertiserName } = loaded;
+  const rt = job.platform === 'meta' ? retargetingPlan(c, row, row?.budgetCents ?? 0, missingRt) : null;
 
   const fail = async (code: string, message: string, retryable: boolean, blocked = false) => {
     await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
@@ -594,7 +728,7 @@ export async function runPublishJob(deps: CoreDeps, tenantId: string, publishJob
     return { failed: 'not_configured' };
   }
   const ctxA = adsContext(acc, deps, tenantId);
-  const specs = buildSteps(job.platform, c, list, form, row?.budgetCents ?? 0, creativeAssets, { pagesBaseUrl: deps.config.PAGES_BASE_URL, advertiserName });
+  const specs = buildSteps(job.platform, c, list, form, row?.budgetCents ?? 0, creativeAssets, { pagesBaseUrl: deps.config.PAGES_BASE_URL, advertiserName, retargeting: rt });
   // Bereits bestehende Plattformobjekte (frühere Veröffentlichungen) nicht erneut anlegen
   const refs: Record<string, string> = { ...(row?.externalIds ?? {}) };
   const previous = new Map(job.steps.map((s) => [s.key, s]));
@@ -626,18 +760,32 @@ export async function runPublishJob(deps: CoreDeps, tenantId: string, publishJob
 
   await withTenant(deps.db.app, { tenantId, userId: null }, async (tx) => {
     const externalIds: Record<string, string> = {};
-    for (const [k, v] of Object.entries(refs)) if (['campaign', 'adset', 'ad_group', 'lead_form'].includes(k)) externalIds[k] = v;
+    for (const [k, v] of Object.entries(refs)) {
+      if (['campaign', 'adset', 'ad_group', 'lead_form', 'adset_rt', 'audience_rt'].includes(k)) externalIds[k] = v;
+      else if (k.startsWith('audience:rt:')) externalIds.audience_rt = v;
+    }
+    // Umgesetzte Retargeting-Einstellung festhalten (Grundlage für Folgeveröffentlichungen und Budgetänderungen)
+    const retargetingState: RetargetingAppliedState | null = rt
+      ? rt.active && rt.split
+        ? { enabled: true, sharePercent: rt.settings.sharePercent, windowDays: rt.settings.windowDays, sources: rt.settings.sources, mainCents: rt.split.mainCents, retargetingCents: rt.split.retargetingCents, appliedAt: new Date().toISOString(), audience: rt.applied?.audience ?? null }
+        : { ...rt.applied!, enabled: false, mainCents: row?.budgetCents ?? 0, retargetingCents: 0, appliedAt: new Date().toISOString() }
+      : (row?.retargetingState ?? null);
     await tx.update(publishJobs).set({ status: 'in_review', finishedAt: new Date(), lastError: null, updatedAt: new Date() }).where(eq(publishJobs.id, job.id));
     await tx
       .update(campaignPlatforms)
-      .set({ status: 'in_review', statusDetail: `Übermittelt – Prüfung durch ${NAME[job.platform]}`, externalCampaignId: refs.campaign ?? null, externalIds, lastError: null, updatedAt: new Date() })
+      .set({ status: 'in_review', statusDetail: `Übermittelt – Prüfung durch ${NAME[job.platform]}`, externalCampaignId: refs.campaign ?? null, externalIds, retargetingState, lastError: null, updatedAt: new Date() })
       .where(and(eq(campaignPlatforms.campaignId, job.campaignId), eq(campaignPlatforms.platform, job.platform)));
     for (const a of list) {
       const adExternal = refs[`ad:${a.id}:r${a.revision}`];
+      const rtExternal = refs[`ad_rt:${a.id}:r${a.revision}`];
       await tx
         .update(ads)
-        .set({ status: 'in_review', publishedRevision: a.revision, externalIds: { ...a.externalIds, ad: adExternal ?? '', [`r${a.revision}`]: adExternal ?? '' }, campaignPlatformId: row?.id ?? null, updatedAt: new Date() })
+        .set({ status: 'in_review', publishedRevision: a.revision, externalIds: { ...a.externalIds, ad: adExternal ?? '', [`r${a.revision}`]: adExternal ?? '', ...(rtExternal ? { ad_rt: rtExternal } : {}) }, campaignPlatformId: row?.id ?? null, updatedAt: new Date() })
         .where(eq(ads.id, a.id));
+    }
+    for (const a of rt?.missingRtAds ?? []) {
+      const rtExternal = refs[`ad_rt:${a.id}:r${a.publishedRevision}`];
+      if (rtExternal) await tx.update(ads).set({ externalIds: { ...a.externalIds, ad_rt: rtExternal }, updatedAt: new Date() }).where(eq(ads.id, a.id));
     }
     if (form && refs.lead_form) {
       const [ver] = await tx.select().from(formVersions).where(and(eq(formVersions.formId, form.id), eq(formVersions.versionNo, form.revision)));
@@ -671,14 +819,25 @@ export async function syncCampaignPlatform(deps: CoreDeps, tenantId: string, cam
   const publisher = publisherFor(deps, platform, acc.conn.mode);
   if (!publisher) return { skipped: 'publisher_unavailable' };
   const ctxA = adsContext(acc, deps);
-  const adExternal = live.map((a) => a.externalIds.ad).filter((x): x is string => Boolean(x));
+  const adExternal = live.flatMap((a) => [a.externalIds.ad, a.externalIds.ad_rt]).filter((x): x is string => Boolean(x));
   const to = new Date().toISOString().slice(0, 10);
   const from = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
   let snap: Awaited<ReturnType<AdsPublisher['fetchStatus']>>;
   let metrics: Awaited<ReturnType<AdsPublisher['fetchMetrics']>>;
+  let audience: RetargetingAppliedState['audience'] = null;
   try {
     snap = await publisher.fetchStatus(ctxA, row.externalCampaignId!, adExternal);
     metrics = await publisher.fetchMetrics(ctxA, row.externalCampaignId!, from, to);
+    // Größe der Retargeting-Zielgruppe laut Plattform (Hinweis, kein Abbruchgrund)
+    const audienceId = row.externalIds.audience_rt;
+    if (audienceId && publisher.audienceStatus) {
+      try {
+        const st = (await publisher.audienceStatus(ctxA, [audienceId]))[audienceId];
+        if (st) audience = { ...st, checkedAt: new Date().toISOString() };
+      } catch {
+        audience = null;
+      }
+    }
   } catch (err) {
     // Abgelaufene Anmeldung: Verbindung markieren statt endloser Wiederholungen
     if (err instanceof ExternalServiceError && err.code === 'token_invalid') {
@@ -705,16 +864,21 @@ export async function syncCampaignPlatform(deps: CoreDeps, tenantId: string, cam
       await notify(tx, { tenantId, type: 'publish_status', title: `${NAME[platform]}: „${name}“ ${newStatus === 'active' ? 'ist aktiv' : 'wurde abgelehnt'}`, body: snap.detail ?? '', linkPath: `/campaigns/${campaignId}/ads`, dedupeKey: `status:${row.id}:${newStatus}` });
     }
     await tx.update(publishJobs).set({ status: newStatus === 'active' ? 'active' : newStatus === 'rejected' ? 'rejected' : 'in_review', updatedAt: new Date() }).where(and(eq(publishJobs.campaignId, campaignId), eq(publishJobs.platform, platform), inArray(publishJobs.status, ['in_review', 'submitted', 'active'])));
-    // Kennzahlen nur aus Plattformdaten; der Testadapter liefert bewusst keine (keine erfundenen Werte)
+    // Kennzahlen nur aus Plattformdaten; der Testadapter liefert bewusst keine (keine erfundenen Werte).
+    // Retargeting-Anzeigen zählen zur selben OKUN-Anzeige, aber getrennt als Segment „retargeting“.
     for (const m of metrics) {
-      const ad = live.find((a) => a.externalIds.ad === m.externalAdId);
+      const ad = live.find((a) => a.externalIds.ad === m.externalAdId) ?? live.find((a) => a.externalIds.ad_rt === m.externalAdId);
+      const segment = ad && ad.externalIds.ad_rt === m.externalAdId ? ('retargeting' as const) : ('prospecting' as const);
       await tx
         .insert(platformMetricsDaily)
-        .values({ tenantId, campaignId, platform, adId: ad?.id ?? null, date: m.date, impressions: m.impressions, clicks: m.clicks, spendCents: m.spendCents, platformLeads: m.leads, source: acc.conn.mode === 'sandbox' ? 'sandbox' : 'api', syncedAt: new Date() })
+        .values({ tenantId, campaignId, platform, adId: ad?.id ?? null, segment, date: m.date, impressions: m.impressions, clicks: m.clicks, spendCents: m.spendCents, platformLeads: m.leads, source: acc.conn.mode === 'sandbox' ? 'sandbox' : 'api', syncedAt: new Date() })
         .onConflictDoUpdate({
-          target: [platformMetricsDaily.tenantId, platformMetricsDaily.campaignId, platformMetricsDaily.platform, platformMetricsDaily.adId, platformMetricsDaily.date],
+          target: [platformMetricsDaily.tenantId, platformMetricsDaily.campaignId, platformMetricsDaily.platform, platformMetricsDaily.adId, platformMetricsDaily.segment, platformMetricsDaily.date],
           set: { impressions: m.impressions, clicks: m.clicks, spendCents: m.spendCents, platformLeads: m.leads, syncedAt: new Date() },
         });
+    }
+    if (audience && row.retargetingState) {
+      await tx.update(campaignPlatforms).set({ retargetingState: { ...row.retargetingState, audience } }).where(eq(campaignPlatforms.id, row.id));
     }
     // Gesamtstatus der Kampagne aus Plattformständen
     const rows = await tx.select({ status: campaignPlatforms.status }).from(campaignPlatforms).where(eq(campaignPlatforms.campaignId, campaignId));

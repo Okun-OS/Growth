@@ -60,4 +60,18 @@ test('Kampagne Schritt für Schritt als Entwurf vorbereiten', async ({ page, con
   const detail = (await (await context.request.get(`/api/campaigns/${campaignId}`)).json()) as { campaign: { status: string; platforms: string[]; budget: { amountCents?: number } | null } };
   expect(detail.campaign.status).toBe('draft');
   expect(detail.campaign.platforms).toContain('meta');
+
+  // Retargeting auf Meta: Anteil und Quellen einstellen – wirkt erst mit der nächsten freigegebenen Veröffentlichung
+  await page.goto(`/campaigns/${campaignId}/settings`);
+  const rt = page.locator('section, .card', { has: page.getByRole('heading', { name: 'Retargeting auf Meta' }) }).first();
+  await expect(rt).toBeVisible();
+  await rt.getByRole('switch', { name: 'Retargeting einschalten' }).click();
+  await rt.getByLabel('Anteil am Meta-Budget').selectOption('30');
+  await expect(rt.getByText(/12,00\s€ pro Tag für Retargeting · 28,00\s€ pro Tag für neue Interessenten/)).toBeVisible();
+  await expect(rt.getByText('Formular geöffnet, aber nicht abgeschickt')).toBeVisible();
+  await rt.getByRole('button', { name: 'Retargeting speichern' }).click();
+  await expect(rt.getByText(/mit der nächsten Veröffentlichung an Meta übertragen/)).toBeVisible();
+  const after = (await (await context.request.get(`/api/campaigns/${campaignId}`)).json()) as { retargeting: { settings: { enabled: boolean; sharePercent: number }; pending: boolean } };
+  expect(after.retargeting.settings).toMatchObject({ enabled: true, sharePercent: 30 });
+  expect(after.retargeting.pending).toBe(true);
 });

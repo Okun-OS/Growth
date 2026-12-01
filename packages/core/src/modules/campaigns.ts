@@ -32,6 +32,7 @@ import {
   CONVERSION_PATHS,
   PLATFORMS,
   campaignDraftPatch,
+  retargetingOf,
   type CampaignDraftPatch,
   type ConversionPath,
   type Platform,
@@ -289,6 +290,15 @@ async function applyPatch(ctx: ActionContext, c: CampaignRow, patch: CampaignDra
     changed.push('Automatisierungsmodus');
   }
 
+  if (patch.retargeting !== undefined) {
+    // Wirkt erst mit der nächsten freigegebenen Veröffentlichung bei Meta (Zielgruppe, Anzeigengruppe, Budgetaufteilung)
+    const next = retargetingOf(patch.retargeting);
+    const platformsAfter = set.platforms ?? c.platforms;
+    if (next.enabled && !platformsAfter.includes('meta')) throw new AppError('validation', 'Retargeting gibt es derzeit nur für Meta – bitte Meta als Plattform wählen.');
+    set.retargeting = next;
+    changed.push(next.enabled ? `Retargeting (${next.sharePercent} % des Meta-Budgets)` : 'Retargeting aus');
+  }
+
   if (!changed.length) return { changed };
   await ctx.tx
     .update(campaigns)
@@ -404,6 +414,7 @@ export const duplicateCampaign = defineAction({
         hardSpendLimitCents: src.hardSpendLimitCents,
         conversionPaths: src.conversionPaths,
         leadProcess: src.leadProcess,
+        retargeting: src.retargeting,
         automationMode: src.automationMode,
         creationMode: src.creationMode,
         duplicatedFromId: src.id,

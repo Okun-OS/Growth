@@ -1,0 +1,56 @@
+# Retargeting
+
+Ziel: Menschen erneut ansprechen, die schon Interesse gezeigt, aber noch keine Anfrage abgeschickt haben – ohne
+erfundene Kennzahlen, mit ehrlicher Darstellung und nur auf zulässiger Rechtsgrundlage. Umsetzung in drei Stufen.
+
+| Stufe | Was | Rechtsgrundlage / Voraussetzung | Stand |
+|---|---|---|---|
+| 1 | Meta-Interaktionszielgruppen + eigene Retargeting-Anzeigengruppe | Interaktionen auf Facebook/Instagram verarbeitet Meta; OKUN überträgt keine personenbezogenen Daten | umgesetzt |
+| 2 | Einwilligungsbanner, Meta-Pixel + Conversions API, Google-Tag (Consent Mode v2) auf OKUN-Seiten und -Formularen | Einwilligung nach § 25 TDDDG / Art. 6 Abs. 1 lit. a DSGVO, vorab blockiert | siehe unten |
+| 3 | Kundenlisten (Meta Custom Audiences, Google Customer Match) | nur Leads mit ausdrücklicher Werbe-Einwilligung | siehe unten |
+
+## Stufe 1 – Retargeting auf Meta
+
+**Einstellung je Kampagne** (Einstellungen → „Retargeting auf Meta“, auch für Growth AI über `campaign.updateDraft`):
+Anteil am Meta-Budget (10–50 %), Zeitfenster (7–180 Tage) und Quellen:
+
+- *Formular geöffnet, aber nicht abgeschickt* – Meta-Ereignis `lead_generation_dropoff` am Sofortformular
+  (Meta berücksichtigt Formular-Interaktionen höchstens 90 Tage),
+- *Interaktion mit der Facebook-Seite oder ihren Anzeigen* – `page_engaged`,
+- *Interaktion mit dem Instagram-Profil oder seinen Anzeigen* – `ig_business_profile_engaged`
+  (nur mit verbundenem Instagram-Konto).
+
+Mit Sofortformular werden alle, die das Formular abgeschickt haben (`lead_generation_submitted`, 90 Tage), aus der
+Zielgruppe ausgeschlossen. Messaging-Ereignisse werden bewusst nicht genutzt (in Europa teils nicht verfügbar).
+
+**Veröffentlichung** (Publishing Engine, idempotente Schritte, nur nach Freigabe):
+
+1. Interaktionszielgruppe anlegen (`POST act_…/customaudiences`, Regel mit `inclusions`/`exclusions`, `prefill=1`) bzw.
+   bei geänderten Quellen/Zeitfenster die Regel der bestehenden Zielgruppe aktualisieren.
+2. Retargeting-Anzeigengruppe: gleiche Optimierung und Orte wie die Neukunden-Anzeigengruppe, `custom_audiences` =
+   Interaktionszielgruppe, ohne Erweiterung durch Meta (`advantage_audience: 0`).
+3. Budgetaufteilung: Neukunden + Retargeting = Meta-Budget der Kampagne (kaufmännisch gerundet, nie mehr als geplant).
+   Bei laufenden Kampagnen wird die bestehende Anzeigengruppe angepasst.
+4. Je Anzeige eine Retargeting-Variante mit demselben Creative (bei laufenden Anzeigen wird das Creative der
+   bestehenden Anzeige übernommen).
+
+Ausschalten pausiert die Retargeting-Anzeigengruppe und gibt der Neukunden-Anzeigengruppe das volle Budget zurück
+(die Kampagne wird dabei nicht wieder eingeschaltet). Budgetänderungen über den Änderungsvorschlag teilen im
+eingestellten Verhältnis auf. Änderungen an der Einstellung wirken erst mit der nächsten freigegebenen
+Veröffentlichung; die Freigabe ist an genau diese Einstellung gebunden (Snapshot-Hash).
+
+**Startprüfung:** Mindestens 1 € pro Tag je Anzeigengruppe (bei Gesamtbudget im Schnitt der Laufzeit); die
+Nutzungsbedingungen für Custom Audiences müssen im Werbekonto akzeptiert sein (Link auf
+`business.facebook.com/ads/manage/customaudiences/tos/?act=…`); Hinweis, dass Meta erst ausliefert, wenn die
+Zielgruppe groß genug ist (bis dahin wird der Anteil nicht ausgegeben); ohne Sofortformular kein automatischer
+Ausschluss bereits gewonnener Leads.
+
+**Ergebnisse:** Kennzahlen der Retargeting-Anzeigen werden getrennt gespeichert (`platform_metrics_daily.segment =
+'retargeting'`) und in den Einstellungen angezeigt; alle Kampagnensummen bleiben unverändert (Summe beider Segmente).
+Die Größe der Zielgruppe (`approximate_count_lower_bound/upper_bound`) und ihr Zustand (`delivery_status` 200 bereit,
+300 zu klein, ab 400 nicht nutzbar) kommen beim Statusabgleich von Meta. Der Testmodus liefert bewusst keine Größe
+und keine Kennzahlen.
+
+**Grenzen:** nur Meta (Google-Suchkampagnen brauchen für Remarketing Stufe 2 oder 3); Formular-Interaktionen beziehen
+sich auf das mit der Kampagne veröffentlichte Sofortformular. Getestet gegen einen Nachbau der Graph API
+(`packages/core/test/retargeting.test.ts`), noch nicht gegen ein echtes Werbekonto.
