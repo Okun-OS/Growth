@@ -1578,10 +1578,10 @@
     },
     "WA22": {
       "module": "Kalender verbinden",
-      "status": "teilweise",
-      "impl": "calendarFor; Google Kalender live: OAuth mit Offline-Zugriff (gleicher Client wie Google Ads), Kalenderliste (beschreibbar, Hauptkalender vorausgewählt), Auswahl im Integrationscenter und im Setter; Testkalender",
-      "tests": "google-calendar.test.ts (integrations, core), google-calendar-api.test.ts, setter.test.ts",
-      "note": "Google gegen API-Nachbau getestet; Outlook (Microsoft Graph) folgt, Cal.com nur Testkalender"
+      "status": "umgesetzt",
+      "impl": "calendarFor; Google Kalender live: OAuth mit Offline-Zugriff (gleicher Client wie Google Ads), Kalenderliste (beschreibbar, Hauptkalender vorausgewählt), Auswahl im Integrationscenter und im Setter; Outlook-Kalender live (Microsoft Graph, Refresh-Token-Erneuerung verschlüsselt nachgeführt); Testkalender",
+      "tests": "google-calendar.test.ts (integrations, core), google-calendar-api.test.ts, setter.test.ts, outlook-calendar.test.ts, microsoft-calendar.test.ts, outlook-calendar-api.test.ts",
+      "note": "Google und Outlook gegen Nachbauten getestet; Cal.com nur Testkalender"
     },
     "WA23": {
       "module": "Buchungsregeln",
@@ -2097,9 +2097,9 @@
     "I21": {
       "module": "Kalender",
       "status": "teilweise",
-      "impl": "Google Kalender live (Verfügbarkeit, Buchung, Stornierung, Widerruf beim Trennen); Testkalender mit Verfügbarkeitsprüfung, Buchung nur in freien Zeiten, Nutzung je Verbindung",
-      "tests": "setter.test.ts, integrations.test.ts, google-calendar.test.ts",
-      "note": "Outlook (Microsoft Graph) folgt; Cal.com nach OAuth-Freigabe"
+      "impl": "Google Kalender und Outlook-Kalender live (Verfügbarkeit, Buchung, Stornierung, Widerruf beim Trennen); Testkalender mit Verfügbarkeitsprüfung, Buchung nur in freien Zeiten, Nutzung je Verbindung",
+      "tests": "setter.test.ts, integrations.test.ts, google-calendar.test.ts, outlook-calendar.test.ts",
+      "note": "Cal.com nach OAuth-Freigabe"
     },
     "I22": {
       "module": "Tracking",

@@ -26,6 +26,10 @@ import {
   WhatsAppSignup,
   GoogleCalendarApi,
   GoogleCalendarConnector,
+  MicrosoftCalendarConnector,
+  MicrosoftCalendarProvider,
+  MicrosoftGraphCalendar,
+  MicrosoftOAuth,
   MetaConversionsApi,
   MetaCustomerLists,
   SandboxCustomerLists,
@@ -99,10 +103,16 @@ export function createExternalAdapters(config: AppConfig): ExternalAdapters {
     config.GOOGLE_OAUTH_CLIENT_ID && config.GOOGLE_OAUTH_CLIENT_SECRET
       ? new GoogleCalendarApi(new GoogleOAuth({ clientId: config.GOOGLE_OAUTH_CLIENT_ID, clientSecret: config.GOOGLE_OAUTH_CLIENT_SECRET, authUrl: config.GOOGLE_OAUTH_AUTH_URL, tokenUrl: config.GOOGLE_OAUTH_TOKEN_URL }), { apiBase: config.GOOGLE_CALENDAR_API_BASE_URL })
       : undefined;
+  // Outlook-Kalender über Microsoft Graph (Entra-App von OKUN, delegierte Berechtigungen)
+  const msCalendar =
+    config.MICROSOFT_CLIENT_ID && config.MICROSOFT_CLIENT_SECRET
+      ? new MicrosoftGraphCalendar(new MicrosoftOAuth({ clientId: config.MICROSOFT_CLIENT_ID, clientSecret: config.MICROSOFT_CLIENT_SECRET, tenant: config.MICROSOFT_TENANT, authBase: config.MICROSOFT_AUTH_BASE_URL }), { graphBase: config.MICROSOFT_GRAPH_BASE_URL })
+      : undefined;
   const connectors: ExternalAdapters['connectors'] = {};
   if (metaGraph && config.META_LOGIN_CONFIG_ID) connectors.meta_ads = new MetaConnector(metaGraph, config.META_LOGIN_CONFIG_ID);
   if (googleAds) connectors.google_ads = new GoogleConnector(googleAds);
   if (googleCalendar) connectors.google_calendar = new GoogleCalendarConnector(googleCalendar);
+  if (msCalendar) connectors.microsoft_calendar = new MicrosoftCalendarConnector(msCalendar);
   return {
     metaCapi: new MetaConversionsApi({ graphVersion: config.META_GRAPH_VERSION ?? 'v27.0', graphBase: config.META_GRAPH_BASE_URL }),
     customerLists: { meta: { ...(metaGraph ? { live: new MetaCustomerLists(metaGraph) } : {}), sandbox: new SandboxCustomerLists() } },
@@ -121,7 +131,7 @@ export function createExternalAdapters(config: AppConfig): ExternalAdapters {
       ...(config.META_APP_ID && config.META_GRAPH_VERSION ? { live: new WhatsAppCloudApi(config.META_GRAPH_VERSION, { appSecret: config.META_APP_SECRET, graphBase: config.META_GRAPH_BASE_URL }) } : {}),
       sandbox: new SandboxWhatsApp(),
     },
-    calendar: { live: { ...(googleCalendar ? { google_calendar: new GoogleCalendarProvider(googleCalendar) } : {}) }, sandbox: new SandboxCalendar() },
+    calendar: { live: { ...(googleCalendar ? { google_calendar: new GoogleCalendarProvider(googleCalendar) } : {}), ...(msCalendar ? { microsoft_calendar: new MicrosoftCalendarProvider(msCalendar) } : {}) }, sandbox: new SandboxCalendar() },
     crm: { live: {}, sandbox: new SandboxCrm() },
     domains: config.CLOUDFLARE_API_TOKEN && config.CLOUDFLARE_ZONE_ID ? new CloudflareDomains(config.CLOUDFLARE_API_TOKEN, config.CLOUDFLARE_ZONE_ID) : new SandboxDomains(),
     sandboxScenarios,

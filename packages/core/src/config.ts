@@ -111,6 +111,11 @@ const envSchema = z.object({
   GOOGLE_LEAD_FORM_WEBHOOK_KEY: optional,
   MICROSOFT_CLIENT_ID: optional,
   MICROSOFT_CLIENT_SECRET: optional,
+  /** Mandant der Microsoft-Anmeldung (Standard „common“: Arbeits-/Schulkonten und private Konten) */
+  MICROSOFT_TENANT: optional,
+  /** Nur Tests: abweichende Adressen der Microsoft-Anmeldung bzw. von Microsoft Graph */
+  MICROSOFT_AUTH_BASE_URL: optional,
+  MICROSOFT_GRAPH_BASE_URL: optional,
 
   CLOUDFLARE_API_TOKEN: optional,
   CLOUDFLARE_ZONE_ID: optional,

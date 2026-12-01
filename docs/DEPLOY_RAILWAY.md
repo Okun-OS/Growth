@@ -512,6 +512,30 @@ Störungen bei Google werden einmal wiederholt (ohne Doppeltermin, die Termin-ID
 übernimmt ein Mensch das Gespräch. Trennen widerruft den Zugriff bei Google. Getestet gegen einen Nachbau der API, noch
 nicht gegen ein echtes Konto.
 
+### Outlook-Kalender live einrichten (Microsoft Graph)
+
+Kunden verbinden ihren Outlook-/Microsoft-365-Kalender im Integrationscenter („Outlook-Kalender → Verbinden“) und
+wählen ihn im KI-Setter unter *Einstellungen → Terminbuchung*. Einmalig von OKUN einzurichten
+(entra.microsoft.com → *Anwendungen → App-Registrierungen → Neue Registrierung*):
+
+1. Name „OKUN Growth“, unterstützte Kontotypen **„Konten in einem beliebigen Organisationsverzeichnis und persönliche
+   Microsoft-Konten“** (mehrinstanzenfähig). Umleitungs-URI Plattform *Web*:
+   `https://okun-growth.com/api/integrations/microsoft_calendar/callback`.
+2. *Zertifikate & Geheimnisse → Neuer geheimer Clientschlüssel* (Laufzeit notieren, rechtzeitig erneuern). Anwendungs-ID
+   (Client) in `MICROSOFT_CLIENT_ID`, den Wert des Geheimnisses in `MICROSOFT_CLIENT_SECRET` eintragen;
+   `MICROSOFT_TENANT` leer lassen (Standard `common`).
+3. *API-Berechtigungen*: Microsoft Graph, **delegiert**: `Calendars.ReadWrite`, `User.Read`, `offline_access`
+   (keine Administratorzustimmung nötig; manche Firmen erlauben Nutzern aber nur Apps verifizierter Herausgeber).
+4. *Branding & Eigenschaften*: Startseite, Datenschutz- und Nutzungsbedingungen-Link; **Herausgeberüberprüfung**
+   (Microsoft Partner Network) abschließen, damit Kunden keine Warnung „nicht überprüft“ sehen.
+
+**Ablauf beim Kunden:** Anmeldung mit Offline-Zugriff → alle Kalender mit Schreibrecht (Standardkalender
+vorausgewählt). Belegte Zeiten über die Kalenderansicht (UTC), Buchung mit Einladung an den Lead (Outlook versendet sie),
+idempotent über `transactionId`; Absage löscht den Termin (Outlook informiert die Teilnehmer). Microsoft erneuert den
+Refresh-Token bei jeder Verwendung – OKUN speichert den neuen verschlüsselt. Trennen löscht die Zugangsdaten bei OKUN;
+den Zugriff selbst entzieht der Kunde unter myapps.microsoft.com bzw. account.microsoft.com. Getestet gegen einen
+Nachbau, noch nicht gegen ein echtes Konto.
+
 ### Was live erst nach Freigaben der Plattformen geht
 
 - **Meta**: umgesetzt (siehe oben); live nutzbar nach App-Prüfung, Live-Modus der App und Freischaltung je Kunde.
@@ -522,6 +546,8 @@ nicht gegen ein echtes Konto.
   Freischaltung je Kunde.
 - **Google Kalender**: umgesetzt (siehe oben); live nutzbar mit aktivierter Calendar API, Weiterleitungs-URI und
   bestätigten Kalender-Berechtigungen im Zustimmungsbildschirm.
+- **Outlook-Kalender**: umgesetzt (siehe oben); live nutzbar mit Entra-App (`MICROSOFT_CLIENT_ID`/`_SECRET`) und
+  Herausgeberüberprüfung.
 - **WhatsApp**: umgesetzt (siehe oben); live nutzbar mit Tech-Provider-Registrierung, App-Prüfung und
   `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID`. Eigene Formulare, Landingpages, Lead Center, Growth AI und Abrechnung funktionieren
   unabhängig davon.

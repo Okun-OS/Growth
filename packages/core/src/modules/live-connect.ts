@@ -132,12 +132,17 @@ export async function applyConnectResult(tx: Tx, deps: CoreDeps, tenantId: strin
   const current = await tx.select().from(integrationResources).where(eq(integrationResources.connectionId, conn!.id));
   const stale = current.filter((r) => !keep.includes(`${r.resourceType}:${r.externalId}`)).map((r) => r.id);
   if (stale.length) await tx.delete(integrationResources).where(inArray(integrationResources.id, stale));
-  // Je Art genau eine Auswahl (erstes nutzbares Konto, falls noch nichts gewählt ist)
+  // Je Art genau eine Auswahl, falls noch nichts gewählt ist: Haupt-/Standardkalender bzw. die vom Anbieter zuerst
+  // gelieferte nutzbare Ressource (Reihenfolge des Connectors – nicht die zufällige Reihenfolge der Datenbank)
   const fresh = await tx.select().from(integrationResources).where(eq(integrationResources.connectionId, conn!.id));
+  const rank = (r: (typeof fresh)[number]) => {
+    const i = result.resources.findIndex((x) => x.resourceType === r.resourceType && x.externalId === r.externalId);
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
   for (const type of [...new Set(fresh.map((r) => r.resourceType))]) {
-    const ofType = fresh.filter((r) => r.resourceType === type);
+    const ofType = fresh.filter((r) => r.resourceType === type).sort((a, b) => rank(a) - rank(b));
     if (ofType.some((r) => r.selected)) continue;
-    const pick = ofType.find((r) => r.permissionsOk) ?? ofType[0];
+    const pick = ofType.find((r) => r.permissionsOk && (r.capabilities as { primary?: boolean }).primary) ?? ofType.find((r) => r.permissionsOk) ?? ofType[0];
     if (pick) await tx.update(integrationResources).set({ selected: 1 }).where(eq(integrationResources.id, pick.id));
   }
   const counts = {

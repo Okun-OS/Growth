@@ -8,7 +8,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 
 ## Zusammenfassung
 
-547 Funktions-IDs erkannt. ✅ umgesetzt: 366 · 🟡 teilweise: 118 · 🧪 Testadapter: 13 · ⬜ offen: 35 · 📄 dokumentiert: 3 · ⛔ blockiert: 12
+547 Funktions-IDs erkannt. ✅ umgesetzt: 367 · 🟡 teilweise: 117 · 🧪 Testadapter: 13 · ⬜ offen: 35 · 📄 dokumentiert: 3 · ⛔ blockiert: 12
 
 | Bereich | IDs | Status |
 |---|---|---|
@@ -23,7 +23,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | Growth Autopilot, Tracking & Optimierung (S. 39, 62–63) | 12 | ✅ umgesetzt: 6 · 🟡 teilweise: 6 |
 | Technischer Freigabeplan (S. 40) | 3 | ⛔ blockiert: 3 |
 | Lead Center (S. 71–77) | 40 | ✅ umgesetzt: 32 · 🟡 teilweise: 7 · 🧪 Testadapter: 1 |
-| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 36 · 🟡 teilweise: 2 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
+| KI-WhatsApp-Setter (S. 78–84) | 40 | ✅ umgesetzt: 37 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 · ⬜ offen: 1 |
 | Unternehmensprofil & Wissensbasis (S. 85–91) | 40 | ✅ umgesetzt: 36 · 🟡 teilweise: 3 · ⛔ blockiert: 1 |
 | Integrationscenter (S. 92–98) | 40 | ✅ umgesetzt: 27 · 🟡 teilweise: 9 · ⛔ blockiert: 3 · 🧪 Testadapter: 1 |
 | Abrechnung & Preismodelle (S. 99–101) | 12 | ✅ umgesetzt: 10 · 🟡 teilweise: 1 · 🧪 Testadapter: 1 |
@@ -420,7 +420,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | WA19 | Unsicherheit & Übergabe | 80 | Unsicherheit & Übergabe | ✅ umgesetzt | planReply/handOver (KI pausiert, Benachrichtigung); Übergabepunkt an den Vertrieb ab einstellbarem Score (handoff.atScore), KI pausiert | setter.test.ts, setter-vertrieb.test.ts |  |
 | WA20 | Follow-up-Sequenzen | 81 | Follow-up-Sequenzen | ✅ umgesetzt | runFollowup, scheduleFollowup (bis 5 Stufen) | setter.test.ts |  |
 | WA21 | Stopp & Ruhezeiten | 81 | Stopp & Ruhezeiten | ✅ umgesetzt | Antwort/Opt-out/Buchung/Übernahme stoppen Sequenz; Sperrliste, Widerruf; No-Show-Nachfassen (noShow) und Reaktivierung zählen auf das Tageslimit; keine Follow-up-Sequenz danach | setter.test.ts, setter-vertrieb.test.ts |  |
-| WA22 | Kalender verbinden | 81 | Kalender verbinden | 🟡 teilweise | calendarFor; Google Kalender live: OAuth mit Offline-Zugriff (gleicher Client wie Google Ads), Kalenderliste (beschreibbar, Hauptkalender vorausgewählt), Auswahl im Integrationscenter und im Setter; Testkalender | google-calendar.test.ts (integrations, core), google-calendar-api.test.ts, setter.test.ts | Google gegen API-Nachbau getestet; Outlook (Microsoft Graph) folgt, Cal.com nur Testkalender |
+| WA22 | Kalender verbinden | 81 | Kalender verbinden | ✅ umgesetzt | calendarFor; Google Kalender live: OAuth mit Offline-Zugriff (gleicher Client wie Google Ads), Kalenderliste (beschreibbar, Hauptkalender vorausgewählt), Auswahl im Integrationscenter und im Setter; Outlook-Kalender live (Microsoft Graph, Refresh-Token-Erneuerung verschlüsselt nachgeführt); Testkalender | google-calendar.test.ts (integrations, core), google-calendar-api.test.ts, setter.test.ts, outlook-calendar.test.ts, microsoft-calendar.test.ts, outlook-calendar-api.test.ts | Google und Outlook gegen Nachbauten getestet; Cal.com nur Testkalender |
 | WA23 | Buchungsregeln | 81 | Buchungsregeln | ✅ umgesetzt | computeFreeSlots (Dauer, Puffer, Vorlauf, Zeiten, Qualifizierungspflicht) | shared setter.test.ts |  |
 | WA24 | Termin anbieten & buchen | 81 | Termin anbieten & buchen | ✅ umgesetzt | Nur geprüfte Slots (freeBusy), erneute Prüfung vor Buchung, Alternativen bei Konflikt, idempotente Anlage (feste Termin-ID), einmalige Wiederholung bei kurzer Störung, Einladung an den Lead per E-Mail (abschaltbar), Erfolg erst nach Bestätigung des Kalenders; sonst Übergabe | setter.test.ts (Kalenderkonflikt), google-calendar.test.ts | Live mit Google Kalender; echte Abnahme nach Bestätigung der Kalender-Berechtigungen bei Google |
 | WA25 | Erinnerungen & Umbuchung | 81 | Erinnerungen & Umbuchung | ✅ umgesetzt | Terminbestätigung, Erinnerung per Vorlage; Absage und Umbuchung im Chat bei bestätigtem Termin: Kalenderstornierung vor Bestätigung, Umbuchung mit Alternativen (alter Termin bleibt bis zur neuen Buchung), Erinnerungen werden gestoppt, CRM/Webhooks informiert; ohne Kalender oder bei Fehlern Übergabe; No-show im Lead Center; No-Show-Nachfassen: nach Markierung „nicht erschienen“ genehmigte Vorlage, neuer Termin im Chat (Reterminierung) | setter.test.ts, setter-vertrieb.test.ts | Erkennung der Absage-/Umbuchungswünsche regelbasiert (OFFENE_PUNKTE) |
@@ -509,7 +509,7 @@ Ein Testadapter ist kein Nachweis einer funktionierenden Produktionsintegration.
 | I18 | Google Ads | 94 | Meta, Google, WhatsApp | ⛔ blockiert | Testadapter | publishing.test.ts | Live-Zugänge fehlen |
 | I19 | WhatsApp Business | 94 | Meta, Google, WhatsApp | ⛔ blockiert | Testadapter | publishing.test.ts | Live-Zugänge fehlen |
 | I20 | CRM-Anbindung | 94 | CRM | 🧪 Testadapter | lead-followups.ts | lead-followups.test.ts |  |
-| I21 | Kalender | 95 | Kalender | 🟡 teilweise | Google Kalender live (Verfügbarkeit, Buchung, Stornierung, Widerruf beim Trennen); Testkalender mit Verfügbarkeitsprüfung, Buchung nur in freien Zeiten, Nutzung je Verbindung | setter.test.ts, integrations.test.ts, google-calendar.test.ts | Outlook (Microsoft Graph) folgt; Cal.com nach OAuth-Freigabe |
+| I21 | Kalender | 95 | Kalender | 🟡 teilweise | Google Kalender und Outlook-Kalender live (Verfügbarkeit, Buchung, Stornierung, Widerruf beim Trennen); Testkalender mit Verfügbarkeitsprüfung, Buchung nur in freien Zeiten, Nutzung je Verbindung | setter.test.ts, integrations.test.ts, google-calendar.test.ts, outlook-calendar.test.ts | Cal.com nach OAuth-Freigabe |
 | I22 | Tracking | 95 | Tracking | 🟡 teilweise | Einstellungen → Tracking & Einwilligung: Meta-Pixel + Conversions API (Schlüssel verschlüsselt, nur schreibbar, gemeinsame Ereignis-ID, gehashte Kontaktdaten), Google-Tag GA4/Google Ads mit Consent Mode v2, Einwilligungs-Version; Katalogeinträge GTM/GA4 Data API weiterhin nicht verfügbar; Kundenlisten bei Meta nur mit Werbe-Einwilligung (Formular-Häkchen, gehashte E-Mail/Telefon, stündlicher Abgleich, Widerruf/Löschung entfernen, Ausschluss aus neuen Anzeigengruppen) | tracking-api.test.ts, e2e/tracking.spec.ts, customer-lists.test.ts | GTM, GA4-Berichte und Google Customer Match offen; Banner- und Einwilligungstexte rechtlich prüfen |
 | I23 | Automatisierung | 95 | Automatisierung | ✅ umgesetzt | Make, Zapier und eigene Systeme über signierte Webhooks (freigegebene Ereignisse) und REST-API mit eingeschränkten Schlüsseln | public-api.test.ts |  |
 | I24 | Feldzuordnung | 95 | Feldzuordnung | ✅ umgesetzt | Editor: Quell-/Zielfelder, Pflichtfelder, Statusmapping, führendes System, Vorschau mit Testlead bzw. gekennzeichneten Beispieldaten; Validierung (Dubletten-Schlüssel, doppelte Ziele); Pflichtfelder blockieren unvollständige Übertragung | packages/core/test/integrations.test.ts |  |

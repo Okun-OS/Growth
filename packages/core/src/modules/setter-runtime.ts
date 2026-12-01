@@ -184,7 +184,12 @@ export async function calendarFor(deps: CoreDeps, tx: Tx, connectionId: string |
     provider,
     ctx: (() => {
       const creds = decryptCredentials(deps, conn.credentialsEncrypted);
-      return { connectionId: conn.id, provider: conn.mode === 'sandbox' ? 'sandbox' : (conn.provider as CalendarContext['provider']), mode: conn.mode === 'sandbox' ? ('sandbox' as const) : ('live' as const), accessToken: creds?.accessToken ?? null, refreshToken: creds?.refreshToken ?? null, calendarId: cal?.externalId ?? 'primary' };
+      // Microsoft erneuert den Refresh-Token bei jeder Verwendung → verschlüsselt nachführen (eigene Transaktion)
+      const tenantId = conn.tenantId;
+      const onRefreshTokenRotated = async (refreshToken: string) => {
+        await withTenant(deps.db.app, { tenantId, userId: null }, (t) => t.update(integrationConnections).set({ credentialsEncrypted: deps.crypto.encrypt(JSON.stringify({ ...(creds ?? {}), refreshToken })), updatedAt: new Date() }).where(eq(integrationConnections.id, conn.id)));
+      };
+      return { connectionId: conn.id, provider: conn.mode === 'sandbox' ? 'sandbox' : (conn.provider as CalendarContext['provider']), mode: conn.mode === 'sandbox' ? ('sandbox' as const) : ('live' as const), accessToken: creds?.accessToken ?? null, refreshToken: creds?.refreshToken ?? null, onRefreshTokenRotated, calendarId: cal?.externalId ?? 'primary' };
     })(),
   };
 }

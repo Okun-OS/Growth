@@ -11,6 +11,8 @@ export interface CalendarContext {
   accessToken: string | null;
   /** Google/Microsoft: dauerhafter Zugriff (Refresh-Token), aus dem kurzlebige Zugriffs-Token erzeugt werden */
   refreshToken?: string | null;
+  /** Microsoft erneuert Refresh-Tokens bei jeder Verwendung → neuen Token verschlüsselt speichern */
+  onRefreshTokenRotated?: (refreshToken: string) => Promise<void>;
   calendarId: string;
 }
 

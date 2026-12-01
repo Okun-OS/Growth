@@ -46,7 +46,7 @@ export const INTEGRATION_CATALOG: CatalogEntry[] = [
   { provider: 'pipedrive', name: 'Pipedrive', category: 'crm', description: 'Personen und Deals synchronisieren.', dataTypes: ['Personen', 'Deals', 'Status'], requirement: 'Pipedrive-App (OAuth)', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Personen', 'Deals & Status'] },
   { provider: 'salesforce', name: 'Salesforce', category: 'crm', description: 'Geplanter Adapter.', dataTypes: ['Leads', 'Opportunities'], requirement: 'Connected App, Adapter noch nicht umgesetzt', liveAdapter: false, sandboxAdapter: false, core: false },
   { provider: 'google_calendar', name: 'Google Kalender', category: 'calendar', description: 'Verfügbarkeiten prüfen und Termine buchen.', dataTypes: ['Verfügbarkeit', 'Termine'], requirement: 'Google-OAuth-Client von OKUN (wie bei Google Ads) mit den Berechtigungen calendar.readonly und calendar.events im bestätigten Zustimmungsbildschirm', liveAdapter: true, sandboxAdapter: true, core: false , syncScope: ['Verfügbarkeit', 'Termine'] },
-  { provider: 'microsoft_calendar', name: 'Outlook-Kalender', category: 'calendar', description: 'Verfügbarkeiten prüfen und Termine buchen.', dataTypes: ['Verfügbarkeit', 'Termine'], requirement: 'Microsoft-Entra-App mit Calendars.ReadWrite', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Verfügbarkeit', 'Termine'] },
+  { provider: 'microsoft_calendar', name: 'Outlook-Kalender', category: 'calendar', description: 'Verfügbarkeiten prüfen und Termine buchen.', dataTypes: ['Verfügbarkeit', 'Termine'], requirement: 'Microsoft-Entra-App von OKUN mit den delegierten Berechtigungen Calendars.ReadWrite, User.Read und offline_access', liveAdapter: true, sandboxAdapter: true, core: false , syncScope: ['Verfügbarkeit', 'Termine'] },
   { provider: 'calcom', name: 'Cal.com', category: 'calendar', description: 'Buchungsseiten und Termine.', dataTypes: ['Verfügbarkeit', 'Termine'], requirement: 'Cal.com-API-Schlüssel bzw. OAuth', liveAdapter: false, sandboxAdapter: true, core: false , syncScope: ['Verfügbarkeit', 'Termine'] },
   { provider: 'gtm', name: 'Google Tag Manager', category: 'tracking', description: 'Tags auf eigenen Seiten verwalten.', dataTypes: ['Tags', 'Ereignisse'], requirement: 'Konzept zur Einwilligung und Tag-Konfiguration', liveAdapter: false, sandboxAdapter: false, core: false },
   { provider: 'ga4', name: 'Google Analytics 4', category: 'tracking', description: 'Ereignisse und Conversions messen.', dataTypes: ['Ereignisse', 'Conversions'], requirement: 'GA4-Property und Measurement-Protocol-Schlüssel', liveAdapter: false, sandboxAdapter: false, core: false },
@@ -71,6 +71,7 @@ export function liveConfigured(config: AppConfig, provider: IntegrationProvider)
   if (provider === 'google_ads') return Boolean(config.GOOGLE_OAUTH_CLIENT_ID && config.GOOGLE_OAUTH_CLIENT_SECRET);
   if (provider === 'whatsapp') return Boolean(config.META_APP_ID && config.META_APP_SECRET && config.META_GRAPH_VERSION && config.WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID);
   if (provider === 'google_calendar') return Boolean(config.GOOGLE_OAUTH_CLIENT_ID && config.GOOGLE_OAUTH_CLIENT_SECRET);
+  if (provider === 'microsoft_calendar') return Boolean(config.MICROSOFT_CLIENT_ID && config.MICROSOFT_CLIENT_SECRET);
   return false;
 }
 
