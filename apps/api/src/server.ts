@@ -1,6 +1,7 @@
 /**
  * HTTP-API von OKUN Growth.
  * Sicherheit: httpOnly-Sitzungscookie (SameSite=Lax), CSRF-Schutz über Pflicht-Header + Origin-Prüfung
+ * Auslieferung: ein Image für API, Web-App und Worker (siehe docs/DEPLOY_RAILWAY.md).
  * für zustandsändernde Requests, Rate Limits, Helmet-Header, strukturierte Fehler ohne interne Details.
  */
 import { existsSync } from 'node:fs';
